@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#6EC6FF">
+<meta name="theme-color" content="#1B2350">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="نطّة">
-<meta name="application-name" content="نطّة">
+<meta name="apple-mobile-web-app-title" content="سَما">
+<meta name="application-name" content="سَما">
 <meta name="format-detection" content="telephone=no">
-<meta name="description" content="نطّة — جزيرة 3D مفتوحة 75 كم²: اطلع جبل الهيبة، دوّر بالمناطق، وجيب طلبات أبو جاسم للقمة. ووياها وضع القفز الكلاسيكي.">
-<meta property="og:title" content="نطّة 🚀 — تكدر تغلبني؟">
-<meta property="og:description" content="جزيرة 3D مفتوحة تنلعب من المتصفح: جبال، أنهار، هور، قرية، وقمة بيها تاجر.">
+<meta name="description" content="سَما — الرجعة للسما: 100 لاعب على جزيرة 3D. اجمع عقد أبو جاسم، أطلق الشعلة الذهبية، وارجع للسما قبل غيرك. تنلعب من المتصفح.">
+<meta property="og:title" content="سَما ☁️ — الرجعة للسما">
+<meta property="og:description" content="100 لاعب، عقد واحد، وبس 3 فرق ترجع للسما. تكدر؟">
 <meta property="og:image" content="icon-512.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<title>نطّة — اصعد لأعلى ما تكدر</title>
+<title>سَما — الرجعة للسما</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
@@ -262,6 +262,106 @@ body{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 30%,#2237
 .skin .buy.no{background:#b9bfd6}
 
 @media (max-height:640px){.logo{font-size:72px}#home{padding-top:calc(env(safe-area-inset-top) + 4vh)}.big-score{font-size:56px}}
+/* ================= ☁️ سَما — اللوبي ================= */
+#app{left:0!important;width:100%!important;height:100%!important;transform:none!important;box-shadow:none!important}
+#lobby{position:absolute;inset:0;overflow:hidden;color:#fff;font-weight:700}
+.lb-bg{position:absolute;inset:0;background:linear-gradient(#1B2350 0%,#5A4C8C 34%,#E58A62 64%,#F7C27A 80%,#F9DDA6 100%);transition:opacity .8s}
+#lobby.l3d .lb-bg{opacity:0}
+.lb-bg .sun{position:absolute;right:16%;top:44%;width:180px;height:180px;border-radius:50%;background:radial-gradient(#FFF3C9,rgba(255,200,110,.55) 35%,rgba(255,170,80,0) 70%)}
+.lb-bg .cl{position:absolute;bottom:-4%;width:70%;height:22%;border-radius:50%;background:#FFF1E2;filter:blur(2px);opacity:.92}
+.lb-bg .c1{left:-12%}.lb-bg .c2{right:-18%;bottom:-8%;background:#F6D3C0}.lb-bg .c3{left:25%;bottom:-12%;width:60%}
+#lbStage{position:absolute;inset:0;touch-action:none;z-index:1}
+#lobby>*:not(.lb-bg):not(#lbStage){z-index:2}
+.lb-top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:calc(env(safe-area-inset-left) + 12px);right:calc(env(safe-area-inset-right) + 12px);display:flex;align-items:flex-start;justify-content:space-between;gap:10px;pointer-events:none}
+.lb-top>*{pointer-events:auto}
+.lb-prof{display:flex;align-items:center;gap:9px;background:linear-gradient(90deg,rgba(18,22,52,.72),rgba(18,22,52,.25));border:1px solid rgba(255,215,130,.35);border-radius:14px;padding:6px 12px 6px 8px;min-width:150px}
+.lb-av{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-size:22px;background:linear-gradient(135deg,#FFD36B,#E07A3A);box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.lb-pi b{font-size:15px;display:block;line-height:1.2}
+.lb-lv{display:flex;align-items:center;gap:6px;font-size:11px;color:#FFE3A1;direction:ltr;justify-content:flex-end}
+.lb-lv i{display:block;width:74px;height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}
+.lb-lv u{display:block;height:100%;width:0;background:linear-gradient(90deg,#FFD36B,#FF9D1B)}
+.lb-logo{position:absolute;left:50%;transform:translateX(-50%);top:0;text-align:center;line-height:1;pointer-events:none}
+.lb-word{display:block;font-size:46px;font-weight:900;letter-spacing:1px;background:linear-gradient(#FFF6D8,#FFD36B 55%,#E58A2C);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(90,40,10,.55)) drop-shadow(0 8px 18px rgba(0,0,0,.35))}
+.lb-sub{display:block;margin-top:3px;font-size:10px;letter-spacing:2px;color:#FFE9C2;opacity:.9;direction:ltr}
+.lb-cur{display:flex;align-items:center;gap:7px}
+.lb-c{display:flex;align-items:center;gap:5px;background:rgba(18,22,52,.62);border:1px solid rgba(255,215,130,.35);border-radius:20px;padding:5px 11px 5px 9px;font-size:14px;direction:ltr}
+.lb-c em{font-style:normal}
+.lb-ic{width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,215,130,.4);background:rgba(18,22,52,.62);color:#fff;font-size:18px}
+.lb-side{position:absolute;left:calc(env(safe-area-inset-left) + 12px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
+.lb-side button{width:64px;padding:8px 0 6px;border-radius:14px;border:1px solid rgba(255,215,130,.35);background:linear-gradient(rgba(30,30,70,.75),rgba(18,22,52,.6));color:#fff;font:inherit;font-size:11px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.lb-side button i{font-style:normal;font-size:24px}
+.lb-news{position:absolute;left:calc(env(safe-area-inset-left) + 12px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:min(330px,44vw);display:flex;gap:9px;align-items:center;text-align:right;padding:9px 12px;border-radius:14px;border:1px solid rgba(255,215,130,.4);background:linear-gradient(90deg,rgba(18,22,52,.25),rgba(18,22,52,.78));color:#fff;font:inherit}
+.lb-news i{font-style:normal;font-size:26px}
+.lb-news b{display:block;font-size:14px;color:#FFD36B}
+.lb-news small{display:block;font-size:11px;font-weight:600;opacity:.92;line-height:1.35}
+.lb-play{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;align-items:stretch;gap:8px;width:250px}
+.lb-mode{display:flex;background:rgba(18,22,52,.7);border:1px solid rgba(255,215,130,.35);border-radius:14px;padding:3px}
+.lb-mode button{flex:1;border:0;background:none;color:#cfd3ef;font:inherit;font-size:14px;font-weight:800;padding:8px 0;border-radius:11px}
+.lb-mode button.on{background:linear-gradient(#FFD36B,#F29B2B);color:#3a1d00;box-shadow:0 2px 8px rgba(255,160,40,.45)}
+.lb-opt{display:flex;align-items:center;gap:7px;border:1px solid rgba(255,215,130,.3);background:rgba(18,22,52,.6);color:#fff;border-radius:12px;padding:7px 10px;font:inherit;font-size:11px;font-weight:700;text-align:right}
+.lb-opt em{font-style:normal}
+.lb-start{position:relative;overflow:hidden;border:0;border-radius:16px;padding:12px 0 10px;background:linear-gradient(#FFE07A,#FFB52E 55%,#F08A1C);color:#4a2300;font:inherit;box-shadow:0 6px 0 #B95E0B,0 14px 30px rgba(255,150,40,.45);animation:lbglow 2.2s ease-in-out infinite}
+.lb-start b{display:block;font-size:30px;font-weight:900;line-height:1}
+.lb-start small{display:block;font-size:11px;font-weight:800;margin-top:3px;opacity:.85}
+.lb-start::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:lbshine 2.8s ease-in-out infinite}
+.lb-start:active{transform:translateY(4px);box-shadow:0 2px 0 #B95E0B,0 6px 16px rgba(255,150,40,.4)}
+@keyframes lbshine{0%,55%{left:-60%}100%{left:130%}}
+@keyframes lbglow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.08)}}
+.lb-panel{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 190px);width:min(330px,86vw);background:linear-gradient(#262b5e,#181c42);border:1px solid rgba(255,215,130,.45);border-radius:16px;padding:10px 12px;box-shadow:0 18px 40px rgba(0,0,0,.45);animation:pop .25s}
+.lb-ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;color:#FFD36B}
+.lb-ph button,.sh-h button{border:0;background:rgba(255,255,255,.12);color:#fff;width:30px;height:30px;border-radius:10px;font-size:15px}
+.lb-panel .mrow{margin:7px 0}.lb-panel .mrow>b{display:block;font-size:12px;margin-bottom:4px}
+.lb-panel .opts{display:flex;flex-wrap:wrap;gap:5px}
+.lb-panel .opts button{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:12px;font-weight:700;padding:6px 9px;border-radius:9px}
+.lb-panel .opts button.on{background:linear-gradient(#FFD36B,#F29B2B);color:#3a1d00;border-color:transparent}
+.lb-hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 18px);font-size:11px;color:rgba(255,255,255,.75);pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+#lobby #a2hs{position:absolute;top:calc(env(safe-area-inset-top) + 74px);left:50%;transform:translateX(-50%);width:min(360px,90vw);background:rgba(18,22,52,.85);border:1px solid rgba(255,215,130,.4);border-radius:12px;padding:8px 34px 8px 10px;font-size:12px}
+#lobby #a2hs button{position:absolute;right:6px;top:6px;border:0;background:none;color:#fff;font-size:15px}
+/* الطولي: الشعار فوك، الشخصية بالنص، والجولة تحت */
+html.port .lb-logo{top:62px}
+html.port .lb-prof{min-width:0}.html.port .lb-pi b{font-size:13px}
+html.port .lb-side{top:auto;bottom:calc(env(safe-area-inset-bottom) + 250px);transform:none;flex-direction:column}
+html.port .lb-play{left:calc(env(safe-area-inset-left) + 14px);right:calc(env(safe-area-inset-right) + 14px);width:auto}
+html.port .lb-news{bottom:auto;top:calc(env(safe-area-inset-top) + 150px);width:auto;right:calc(env(safe-area-inset-right) + 12px)}
+html.port .lb-panel{bottom:calc(env(safe-area-inset-bottom) + 200px);left:50%;right:auto;transform:translateX(-50%)}
+html.port .lb-hint{bottom:calc(env(safe-area-inset-bottom) + 182px)}
+html.port .lb-start b{font-size:34px}
+/* الصفحات المنبثقة */
+.sheet{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);background:rgba(8,10,28,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);color:#fff}
+.sh-box{width:min(640px,100%);max-height:100%;overflow:auto;background:linear-gradient(#262b5e,#14183a);border:1px solid rgba(255,215,130,.45);border-radius:18px;padding:12px 14px;box-shadow:0 24px 60px rgba(0,0,0,.5);animation:pop .25s}
+.sh-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.sh-h>b{font-size:18px;color:#FFD36B;flex:1}
+.ward-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:9px}
+.wcard{border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;border-radius:14px;padding:10px 6px 8px;font:inherit;display:flex;flex-direction:column;align-items:center;gap:5px}
+.wcard i{display:block;width:44px;height:52px;border-radius:12px 12px 6px 6px;position:relative;box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.wcard i u{position:absolute;left:8px;right:8px;bottom:-12px;height:16px;border-radius:0 0 6px 6px}
+.wcard b{margin-top:10px;font-size:13px}.wcard small{font-size:11px;color:#FFE3A1}
+.wcard.on{border-color:#FFD36B;background:rgba(255,211,107,.16);box-shadow:0 0 0 2px rgba(255,211,107,.35)}
+.wcard.lock{opacity:.72}
+.how-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:9px}
+.how-grid div{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:13px;padding:9px 10px}
+.how-grid i{font-style:normal;font-size:24px}.how-grid b{display:block;color:#FFD36B;margin:2px 0}.how-grid span{font-size:12px;font-weight:600;line-height:1.45;opacity:.95}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08);font-size:15px}
+.set-row.note{font-size:12px;opacity:.85;border:0}
+.set-row input{flex:1;max-width:220px;font:inherit;font-size:15px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;-webkit-user-select:text;user-select:text;outline:none}
+.tg{width:52px;height:30px;border-radius:15px;border:0;background:rgba(255,255,255,.2);position:relative}
+.tg i{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:right .15s}
+.tg.on{background:linear-gradient(#FFD36B,#F29B2B)}.tg.on i{right:25px}
+#pause.screen{background:rgba(8,10,28,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+/* العرضي داخل الجولة: كل شي يلزم الحواف */
+html.land #mres .mbox,html.land #mboard .bwrap,html.land #mapv{max-height:100%}
+
+/* 📱↔ العرضي داخل الجولة: أزرار أصغر وأوطى، والخريطة الصغيرة فوك */
+html.land #jumpBtn{width:70px;height:70px;bottom:calc(env(safe-area-inset-bottom) + 20px);right:calc(env(safe-area-inset-right) + 22px)}
+html.land #mbtns{right:calc(env(safe-area-inset-right) + 104px);bottom:calc(env(safe-area-inset-bottom) + 16px);gap:7px}
+html.land #mbtns button{width:52px;height:52px;font-size:21px}
+html.land #actBtn{bottom:calc(env(safe-area-inset-bottom) + 100px);right:calc(env(safe-area-inset-right) + 14px);padding:9px 14px;font-size:14px}
+html.land #brakeBtn{right:calc(env(safe-area-inset-right) + 104px);bottom:calc(env(safe-area-inset-bottom) + 22px);width:60px;height:60px}
+html.land #hornBtn{right:calc(env(safe-area-inset-right) + 172px);bottom:calc(env(safe-area-inset-bottom) + 26px)}
+html.land #fallHud{top:calc(env(safe-area-inset-top) + 58px)}
+html.land #pingBar{bottom:calc(env(safe-area-inset-bottom) + 6px)}
+html.land #pingBar button{padding:6px 9px;font-size:12px}
+html.land #mhud{top:calc(env(safe-area-inset-top) + 54px)}
+html.land #vbar{padding-top:calc(env(safe-area-inset-top) + 6px);padding-left:calc(env(safe-area-inset-left) + 14px);padding-right:calc(env(safe-area-inset-right) + 14px)}
 </style>
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
@@ -274,41 +374,65 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   <canvas id="g3d" hidden aria-hidden="true"></canvas>
   <div id="vign" hidden></div>
   <canvas id="game" aria-label="ساحة اللعب"></canvas>
-
-  <!-- الرئيسية -->
-  <section id="home" class="screen">
-    <h1 class="logo out">نطّة</h1>
-    <div class="tag out" id="tag" style="--o:#24305e">جزيرة مفتوحة… اطلع للقمة! 🏝️</div>
-    <div class="stats"><span class="chip">🏆 <b id="hBest">0</b></span><span class="chip">🪙 <b id="hCoins">0</b></span><span class="chip hero-chip" id="hHero" hidden>🦸 بطل</span><span class="chip" id="hSum">🏔️</span><button class="chip" id="hMis" style="border:0;font:inherit;font-weight:800">📋 المهام</button></div>
-    <button class="btn primary big" id="play">العب ▶</button>
-    <button class="btn" id="newTrip" hidden>🔄 رحلة جديدة</button>
-    <button class="btn primary" id="playMatch">⚔️ سباق أبو جاسم (100 لاعب)</button>
-    <button class="btn" id="playJump">🦘 وضع القفز</button>
-    <div class="row">
-      <button class="btn" id="openShop">🎨 الشخصيات</button>
-      <button class="btn" id="ctrl">👆 لمس</button>
-      <button class="btn icon" id="mus" aria-label="الموسيقى">🎵</button>
-      <button class="btn icon" id="snd" aria-label="الصوت">🔊</button>
+  <!-- ☁️ اللوبي -->
+  <section id="lobby">
+    <div class="lb-bg"><i class="sun"></i><i class="isl"></i><i class="cl c1"></i><i class="cl c2"></i><i class="cl c3"></i></div>
+    <div id="lbStage" aria-label="اسحب حتى تلف الشخصية"></div>
+    <header class="lb-top">
+      <div class="lb-prof"><div class="lb-av">☁️</div><div class="lb-pi"><b id="lbName">بطل السما</b><div class="lb-lv"><span>Lv <b id="lbLv">1</b></span><i><u id="lbXp"></u></i></div></div></div>
+      <div class="lb-logo"><span class="lb-word">سَما</span><span class="lb-sub">SAMA · الرجعة للسما</span></div>
+      <div class="lb-cur"><span class="lb-c"><em>🪙</em><b id="lbCoins">0</b></span><span class="lb-c"><em>🏆</em><b id="lbWins">0</b></span><button class="lb-ic" id="lbSet" aria-label="الإعدادات">⚙️</button></div>
+    </header>
+    <nav class="lb-side">
+      <button id="lbWard"><i>👕</i><span>الخزانة</span></button>
+      <button id="lbHow"><i>📖</i><span>شلون تلعب</span></button>
+    </nav>
+    <button class="lb-news" id="lbNews"><i id="lbNewsI">☁️</i><span><b id="lbNewsT"></b><small id="lbNewsS"></small></span></button>
+    <div class="lb-play">
+      <div class="lb-mode" id="lbMode"><button data-v="solo">فردي</button><button data-v="duo">ثنائي</button><button data-v="squad">رباعي</button></div>
+      <button class="lb-opt" id="lbOpts"><em>⚙️</em><span id="lbOptsTxt"></span></button>
+      <button class="lb-start" id="lbStart"><b>ابدأ</b><small><span id="lbModeTxt">رباعي</span> · 100 لاعب · 40 دقيقة</small></button>
     </div>
-    <div class="how" id="how">اضغط يمين أو يسار الشاشة حتى تتحرك — القفز تلقائي 🦘</div>
-    <div id="a2hs" hidden>📲 حتى تلعب بملء الشاشة: اضغط زر المشاركة <b>⬆︎</b> بسفاري، بعدين «إضافة إلى الشاشة الرئيسية»<button id="a2hsX" aria-label="إغلاق">×</button></div>
+    <div class="lb-panel" id="lbPanel" hidden>
+      <div class="lb-ph"><b>إعدادات الجولة</b><button id="lbPanelX" aria-label="سكّر">✕</button></div>
+      <div class="mrow"><b>🧺 منو يصعد بالسلّة؟</b><div class="opts" data-k="ride"><button data-v="carrier">بس الحامل (والباقين يحمونه)</button><button data-v="all">كلنا نصعد</button></div></div>
+      <div class="mrow"><b>🌙 الوقت</b><div class="opts" data-k="time"><button data-v="rnd">عشوائي</button><button data-v="day">نهار</button><button data-v="night">ليل</button></div></div>
+      <div class="mrow"><b>🌦️ الطقس</b><div class="opts" data-k="weather"><button data-v="rnd">عشوائي</button><button data-v="clear">صافي</button><button data-v="rain">مطر</button><button data-v="fog">ضباب</button></div></div>
+    </div>
+    <div class="lb-hint">↔ اسحب حتى تلف شخصيتك</div>
+    <div id="a2hs" hidden>📲 للعب بملء الشاشة: زر المشاركة <b>⬆︎</b> بسفاري ← «إضافة إلى الشاشة الرئيسية»<button id="a2hsX" aria-label="سكّر">✕</button></div>
   </section>
 
-  <!-- أثناء اللعب -->
-  <div id="hud" hidden>
-    <div class="hud-top">
-      <div id="score" class="out">0</div>
-      <div class="chip">🪙 <b id="runCoins">0</b></div>
-      <div class="chip hero-chip" id="heroChip" hidden>🦸</div>
-      <button class="hud-btn" id="pauseBtn" aria-label="إيقاف">II</button>
+  <section id="ward" class="sheet" hidden><div class="sh-box">
+    <div class="sh-h"><b>👕 الخزانة</b><span class="lb-c"><em>🪙</em><b id="wardCoins">0</b></span><button data-back aria-label="رجوع">✕</button></div>
+    <div class="ward-grid" id="wardGrid"></div>
+  </div></section>
+
+  <section id="howto" class="sheet" hidden><div class="sh-box">
+    <div class="sh-h"><b>📖 شلون تلعب</b><button data-back aria-label="رجوع">✕</button></div>
+    <div class="how-grid">
+      <div><i>🪂</i><b>انزل</b><span>تنط من جزيرة السما. دفع خفيف تطير لبعيد، دفع كامل تغطس، وافتح المظلة وين ما تريد.</span></div>
+      <div><i>📜</i><b>اجمع العقد</b><span>أبو جاسم يطلب أغراض معيّنة (عادي، نادر، ملحمي، أسطوري). زر «طلباتي» يبيّن شنو ضل ويتتبّعه.</span></div>
+      <div><i>🤼</i><b>اصطدم بلا سلاح</b><span>اضرب وادفع حتى توگّعه ويطيح كيسه، أو اسرق. والأدوات: عصا، مقلاع، شبكة، عجاجة، فخ، منظار، درع.</span></div>
+      <div><i>🌿</i><b>اكمن</b><span>الحشيش الطويل والصخور جنب طريق القمة تخبّيك — محد يشوفك إلا من قريب.</span></div>
+      <div><i>🎆</i><b>أطلق الشعلة</b><span>من الدقيقة 16: كمّلتوا العقد؟ أطلقوا الشعلة الذهبية وأبو جاسم ينزّل السلّة.</span></div>
+      <div><i>☁️</i><b>ارجع للسما</b><span>بس 3 فرق ترجع وتقبض. اختاروا: الحامل وحده يصعد والجماعة تحميه، أو كلكم.</span></div>
     </div>
-    <div class="hud-row"><span class="fi">🔥</span><div id="fbar"><i></i></div><div id="combo" class="out" hidden></div><div class="chip" id="evChip" hidden></div><div class="chip" id="sumChip" hidden></div></div>
-    <div id="pbar" hidden><i></i></div>
-  </div>
+  </div></section>
+
+  <section id="settings" class="sheet" hidden><div class="sh-box">
+    <div class="sh-h"><b>⚙️ الإعدادات</b><button data-back aria-label="رجوع">✕</button></div>
+    <label class="set-row"><span>✏️ اسمك</span><input id="setName" maxlength="18" placeholder="بطل السما" autocomplete="off"></label>
+    <div class="set-row"><span>🔊 الصوت</span><button class="tg" id="setSnd"><i></i></button></div>
+    <div class="set-row"><span>🎵 الموسيقى</span><button class="tg" id="setMus"><i></i></button></div>
+    <div class="set-row note">📱 الشاشة تدور وحدها: لف التلفون عرضي أو طولي والواجهة تتظبط.</div>
+  </div></section>
+
+
+  
+  <!-- أثناء اللعب -->
   <div id="banner"><div id="bnIcon"></div><div><div id="bnTitle"></div><div id="bnSub"></div></div></div>
   <div id="count" class="out" hidden>3</div>
-  <button id="turbo" hidden aria-label="طيران">🚀</button>
-  <div id="tut" hidden><div>اضغط هنا ⬅️</div><div>➡️ اضغط هنا</div></div>
   <div id="toast" class="out"></div>
   <div id="glLost" hidden>⏳ نرجّع الرسم… رحلتك محفوظة 💾</div>
   <button id="skip" hidden>تخطّى ⏩</button>
@@ -323,34 +447,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   <!-- إيقاف مؤقت -->
   <section id="pause" class="screen" hidden>
     <div class="card stack">
-      <div class="over-title">متوقفة ⏸</div>
+      <div class="over-title">متوقفة ⏸</div><div class="lbl" style="opacity:.75;font-size:13px">الجولة واكفة لحد ما ترجع</div>
       <button class="btn primary" id="resume">كمّل ▶</button>
-      <button class="btn" id="rest" hidden>🚩 رجوع لآخر استراحة</button>
-      <button class="btn" id="quit">إنهاء الجولة 🏁</button>
+      <button class="btn" id="quit">طلع للوبي 🏠</button>
     </div>
   </section>
 
-  <!-- نهاية الجولة -->
-  <section id="over" class="screen" hidden>
-    <div class="card">
-      <div class="over-title" id="oTitle">وكعت! 😵</div>
-      <div class="badge" id="oRecord" hidden>🏆 رقم قياسي جديد</div>
-      <div class="big-score" id="oScore">0</div>
-      <div class="lbl">النتيجة</div>
-      <div class="boxes">
-        <div>أفضل نتيجة<b id="oBest">0</b></div>
-        <div>عملات هالجولة<b id="oCoins" dir="ltr">0</b></div>
-      </div>
-      <div class="ostats" id="oStats"></div>
-      <div class="lbl" id="oHero" hidden style="margin:-4px 0 12px">🦸 جولة بوضع البطل: ما تدخل بأفضل نتيجة</div>
-      <div class="next" id="oNext" hidden></div>
-      <div id="oMisWrap" hidden><div class="mhead">📋 المهام</div><div class="mlist mini" id="oMis"></div></div>
-      <div class="stack">
-        <button class="btn primary" id="again" style="font-size:22px">مرة ثانية ↻</button>
-        <div class="row"><button class="btn" id="toHome">الرئيسية</button><button class="btn" id="share">شارك 📤</button></div>
-      </div>
-    </div>
-  </section>
 
   <!-- 🗺️ خريطة الوادي -->
   <!-- 🛒 دكان أبو جاسم بقمة السحاب -->
@@ -368,15 +470,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   </section>
   <!-- 📜 لوحة طلبات أبو جاسم (بساحة السماء، ونسختها بدكانه بالقمة) -->
   <div id="mstorm"></div><div id="mrain"></div>
-  <section id="mpick" hidden><div class="mbox">
-    <h2>⚔️ سباق أبو جاسم</h2>
-    <div class="msub">100 لاعب · جولة 40 دقيقة. اجمع عقد أبو جاسم، أطلق الشعلة الذهبية، وارجع للسما ☁️<br>بس <b>3 فرق</b> ترجع وتقبض — والأغراض تنسرق!</div>
-    <div class="mrow"><b>👥 الوضع</b><div class="opts" data-k="mode"><button data-v="solo">فردي</button><button data-v="duo">ثنائي</button><button data-v="squad" class="on">رباعي</button></div></div>
-    <div class="mrow"><b>🧺 منو يصعد بالسلّة؟</b><div class="opts" data-k="ride"><button data-v="carrier" class="on">بس الحامل (والباقين يحمونه)</button><button data-v="all">كلنا نصعد</button></div></div>
-    <div class="mrow"><b>🌙 الوقت</b><div class="opts" data-k="time"><button data-v="rnd" class="on">عشوائي</button><button data-v="day">نهار</button><button data-v="night">ليل</button></div></div>
-    <div class="mrow"><b>🌦️ الطقس</b><div class="opts" data-k="weather"><button data-v="rnd" class="on">عشوائي</button><button data-v="clear">صافي</button><button data-v="rain">مطر</button><button data-v="fog">ضباب</button></div></div>
-    <button class="btn primary big" id="mGo">يلّا نبدي ▶</button><button class="btn" id="mPickX">رجوع ↩</button>
-  </div></section>
   <div id="mhud" hidden><div class="mtop"><span class="tm" id="mTime">20:00</span><span id="mPhase">☁️</span><span id="mWins">🏆 0/3</span><span class="st" id="mStorm"></span></div><div class="mteam" id="mTeam"></div><div class="mbag" id="mBag"></div></div>
   <div id="mbtns" hidden><button id="atkBtn" aria-label="ضربة">👊</button><button id="toolBtn" aria-label="أداة">➖<small></small></button><button id="toolNext" aria-label="بدّل الأداة">🔄</button></div>
   <div id="pingBar" hidden><button data-ping="item">🎒 غرض</button><button data-ping="enemy">⚠️ عدو</button><button data-ping="come">📣 تعالوا</button><button data-ping="guard">🛡️ احموني</button><button id="rideBtn">🧺 بس الحامل</button><button id="specBtn" hidden>👁️ تفرّج</button><button id="clipBtn" hidden>🎬 اللقطة</button></div>
@@ -401,78 +494,11 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     </div>
   </section>
 
-  <!-- 🏔️ نهاية المغامرة -->
-  <section id="ending" class="screen" hidden>
-    <div class="card">
-      <div class="e-path">🏔️ 💨 🪂 🦌 🏕️</div>
-      <div class="e-title">خلّصت المغامرة! 🎉</div>
-      <div class="lbl" style="margin-top:6px">وصلت أعلى قمة، طرت بالمظلة، ولزمت الغزال لأبو جاسم</div>
-      <div class="boxes">
-        <div>الجائزة<b id="eCoins" dir="ltr">+500</b></div>
-        <div>شخصية جديدة<b>المغامر 🤠</b></div>
-      </div>
-      <div class="stack">
-        <button class="btn primary" id="eWear" style="font-size:20px">البس المغامر 🤠</button>
-        <button class="btn primary" id="eCont" hidden>🌍 كمّل تمشّى بالعالم</button>
-        <button class="btn" id="eAgain">جولة جديدة ↻</button>
-        <div class="row"><button class="btn" id="eHome">الرئيسية</button><button class="btn" id="eShare">شارك 📤</button></div>
-      </div>
-    </div>
-  </section>
 
-  <!-- فرصة ثانية -->
-  <section id="revive" class="screen" hidden>
-    <div class="card stack">
-      <div class="over-title">تريد تكمّل؟ 💪</div>
-      <div class="ring"><svg viewBox="0 0 100 100"><defs><linearGradient id="rvGrad" x1="0" x2="1"><stop offset="0" stop-color="#ffb703"/><stop offset="1" stop-color="#ff5d8f"/></linearGradient></defs><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="rvArc" cx="50" cy="50" r="44"/></svg><b id="rvNum">4</b></div>
-      <div class="lbl" id="rvInfo">ترجع فوك منصة إنقاذ ذهبية</div>
-      <button class="btn primary" id="rvYes" style="font-size:21px">كمّل بـ 🪙 <span id="rvCost">50</span></button>
-      <button class="btn" id="rvNo">لا، خلّص الجولة</button>
-    </div>
-  </section>
 
-  <!-- المهام -->
-  <section id="missions" class="screen" hidden>
-    <div class="card shop-card">
-      <div class="shop-head"><span>📋 المهام</span><span class="chip">🪙 <b id="mCoins">0</b></span></div>
-      <div class="shop-hint">كمّل المهام بالجولات وخذ عملات، وكل مهمة تخلصها تجيك أصعب منها بجائزة أكبر</div>
-      <div class="mlist" id="mList"></div>
-      <button class="btn primary" id="mBack">رجوع</button>
-    </div>
-  </section>
 
-  <!-- الكود السري (اضغط على شعار «نطّة» 5 مرات) -->
-  <section id="code" class="screen" hidden>
-    <div class="card stack">
-      <div class="over-title">🔐 كود سري</div>
-      <div id="codeOff" class="stack">
-        <input id="codeIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="اكتب الكود" dir="auto">
-        <button class="btn primary" id="codeGo">تفعيل</button>
-      </div>
-      <div id="codeWarp" class="stack" hidden>
-        <div class="lbl" style="font-size:15px;color:#24305e">🚀 انتقال سريع (بس إلك)<br>تروح كبل للقمة، أو تنزل كبل بالوادي</div>
-        <div class="row"><button class="btn primary" id="warpSummit">🏔️ القمة</button><button class="btn primary" id="warpValley">🏞️ الوادي</button></div>
-        <button class="btn" id="warpKill" style="font-size:15px">اقفل الانتقال</button>
-      </div>
-      <div id="codeOn" class="stack" hidden>
-        <div class="lbl" style="font-size:15px;color:#24305e">🦸 وضع البطل شغّال<br>ما تطيح، الوحوش ما تأذيك، وزر 🚀 يطيّرك وقت ما تريد</div>
-        <button class="btn" id="codeKill">اطفي وضع البطل</button>
-      </div>
-      <button class="btn" id="codeX">رجوع</button>
-    </div>
-  </section>
 
-  <!-- الشخصيات -->
-  <section id="shop" class="screen" hidden>
-    <div class="card shop-card">
-      <div class="shop-head"><span>🎨 الشخصيات</span><span class="chip">🪙 <b id="sCoins">0</b></span></div>
-      <div class="shop-hint">🔊 اضغط على أي شخصية حتى تسمع صوتها</div>
-      <div class="grid" id="grid"></div>
-      <button class="btn primary" id="shopBack">رجوع</button>
-    </div>
-  </section>
 </div>
-<script src="core.js"></script>
-<script src="game.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

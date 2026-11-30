@@ -44,11 +44,11 @@ await page.goto(`http://localhost:${server.address().port}/natta/`);
 await wait(500);
 ok(await until(() => window.__natta.r3State === 'ready', 30000), 'ملف العالم نزل');
 // 2.1) الواجهة: زر السباق ← الاختيارات ← البداية
-ok(await G(() => !document.getElementById('playMatch').hidden), '⚔️ زر «سباق أبو جاسم» بالرئيسية');
-await page.tap('#playMatch', { force: true }); await wait(200);
-ok(await G(() => !document.getElementById('mpick').hidden && document.querySelectorAll('#mpick .opts button').length === 12), 'اختيار الوضع (فردي/ثنائي/رباعي)، منو يصعد، الوقت، والطقس');
-await G(() => { window.__mseed = 777; }); await page.tap('#mpick [data-k="weather"] [data-v="clear"]', { force: true }); await page.tap('#mpick [data-k="time"] [data-v="day"]', { force: true });
-await page.tap('#mGo', { force: true });
+ok(await G(() => window.__natta.state === 'lobby' && !document.getElementById('lobby').hidden && !document.getElementById('lbStart').hidden), '☁️ اللوبي: زر «ابدأ» السباق');
+ok(await G(() => document.querySelectorAll('#lbMode button').length === 3 && document.querySelectorAll('#lbPanel .opts button').length === 9), 'اختيار الوضع (فردي/ثنائي/رباعي)، ومنو يصعد، والوقت، والطقس');
+await page.tap('#lbMode [data-v="squad"]', { force: true }); await page.tap('#lbOpts', { force: true }); await wait(150);
+await G(() => { window.__mseed = 777; }); await page.tap('#lbPanel [data-k="weather"] [data-v="clear"]', { force: true }); await page.tap('#lbPanel [data-k="time"] [data-v="day"]', { force: true }); await page.tap('#lbPanelX', { force: true });
+await page.tap('#lbStart', { force: true });
 ok(await until(() => window.__natta.state === 'world' && window.__natta.WD.S.match, 60000), 'السباق بدا');
 await fast(1e-6); // الوقت يمشي بس بخطواتنا (حتى الفحص يطلع نفسه كل مرة)
 await wait(600); await shot('01-lobby');
@@ -66,13 +66,14 @@ ok((ai.modes.walk || 0) > 70 && ai.picks > 15 && ai.carIn > 0, `🤖 الآلي�
 // 2.3) الصراع: ضربة، وگعة، كيس، سرقة، أدوات، وحرس السلّة
 const cb = await G(() => {
   const W = window.__natta.WD, X = W.match.X, MA = W.match, h = W.S.hero, me = X.P[0];
+  Object.assign(me, { mode: 'walk', knocks: 0, bal: 100, outT: 0, downT: 0, rejumpOK: false }); // (لو الآليين وگّعوه وهو واكف ينتظر)
   const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); foe.bag = { [X.c.orders[0].id]: 2 }; foe.ai.calmUntil = 1e9; foe.aggro = 0; foe.skill = 0; const fx = foe.x, fz = foe.z;
   Object.assign(h, { mode: 'walk', x: fx - 1.6, z: fz, y: W.G.H(fx - 1.6, fz) + 0.05, air: false, vx: 0, vz: 0, face: 0 }); W.sim.step(1 / 60, {});
   let hits = 0, ev = []; for (let k = 0; k < 40 && foe.mode === 'walk'; k++) { foe.x = fx; foe.z = fz; foe.ai.wp = null; h.face = Math.atan2(foe.z - h.z, foe.x - h.x); me.face = h.face; if (MA.attack()) hits++; for (let j = 0; j < 24; j++) { foe.x = fx; foe.z = fz; foe.cd = 9; me.bal = 100; ev = ev.concat(W.step(1 / 30, {})); } }
   const down = foe.mode === 'down', bag = X.bags.find((b) => Math.hypot(b.x - fx, b.z - fz) < 3);
-  let took = false; if (bag) { h.x = bag.x + 0.5; h.z = bag.z; W.step(1 / 60, {}); const n = W.nearInteract(); if (n && n.id === 'mbag') { W.interact('mbag'); took = !X.bags.includes(bag); } }
+  let took = false; if (bag) { Object.assign(h, { x: bag.x + 0.5, z: bag.z, y: W.G.H(bag.x + 0.5, bag.z) + 0.05, air: false, vy: 0 }); W.step(1 / 60, {}); const n = W.nearInteract(); if (n && n.id === 'mbag') { W.interact('mbag'); took = !X.bags.includes(bag); } }
   // أداة من صندوق
-  const c = X.crates.find((q) => !q.taken); h.x = c.x + 0.8; h.z = c.z; h.y = W.G.H(h.x, h.z) + 0.05; me.bag = {}; W.step(1 / 60, {}); const nc = W.nearInteract(); if (nc && nc.id === 'mcrate') W.interact('mcrate');
+  const c = X.crates.find((q) => !q.taken); h.x = c.x + 0.8; h.z = c.z; h.y = W.G.H(h.x, h.z) + 0.05; h.air = false; h.vy = 0; me.bag = {}; W.step(1 / 60, {}); const nc = W.nearInteract(); if (nc && nc.id === 'mcrate') W.interact('mcrate');
   return { hits, down, bag: !!bag, took, steal: me.stats.steals, tool: me.tools.length, pts: me.pts };
 });
 ok(cb.hits >= 4 && cb.down, `🤼 بلا سلاح: ${cb.hits} ضربات وگّعت العدو (مدوّخ)`);
@@ -82,6 +83,7 @@ await shot('02-fight');
 // 2.4) الرجعة للسما بالتنافس: نكمّل عقد فريقك، الشعلة (من الدقيقة 8)، السلّة، الحرس، الصعود، الفوز والاحتفال
 const rs = await G(() => {
   const W = window.__natta.WD, X = W.match.X, MA = W.match, h = W.S.hero, me = X.P[0], T = X.teams[0];
+  Object.assign(me, { mode: 'walk', knocks: 0, bal: 100, outT: 0, downT: 0 }); Object.assign(h, { mode: 'walk', air: false, vy: 0, y: W.G.H(h.x, h.z) + 0.05 });
   const early = (() => { if (X.t >= self.NattaWorld3D.MT.FLARES) return null; for (const q of X.c.orders) me.bag[q.id] = q.need; return W.nearInteract(); })();
   let ev = []; while (X.t < self.NattaWorld3D.MT.FLARES + 2) ev = ev.concat(W.step(1 / 30, {}));
   for (const q of X.c.orders) me.bag[q.id] = q.need; for (const i of T.members) if (i) X.P[i].bag = {};
@@ -95,7 +97,7 @@ const rs = await G(() => {
   let win = null, t0 = X.t; for (let k = 0; k < 30 * 80 && !win; k++) { for (const e of W.step(1 / 30, {})) if (e[0] === 'mWin' && e[1] === 0) win = e; }
   return { early: early && early.label, n1: n1 && n1.label, rider, win: !!win, rank: win && win[2], t: Math.round(X.t - t0), mode: h.mode, won: T.won, cheer: X.cheerUntil };
 });
-ok(rs.early && rs.early.includes('بعد'), `🔒 قبل الدقيقة 8: «${rs.early}»`);
+ok(rs.early && rs.early.includes('بعد'), `🔒 قبل الدقيقة 16: «${rs.early}»`);
 ok(rs.n1 && rs.n1.includes('الشعلة') && rs.rider, `🎆 «${rs.n1}» ← الجزيرة جت ← 🧺 ركبت السلّة (بس الحامل)`);
 ok(rs.win && rs.rank >= 1 && rs.won && rs.mode === 'sky', `☁️ صعدت ورجعت للسما بـ ${rs.t} ث — فريقك بالمركز ${rs.rank} 🏆`);
 await G(() => window.__natta.worldEvent('mWin', [0, 1, [0]])); await wait(1500); await shot('03-win');
@@ -117,6 +119,7 @@ ok(await until(() => !document.getElementById('mres').hidden, 8000), '🏁 شا�
 await shot('04-results');
 // 2.10/2.11) الليل والطقس
 await page.tap('#mResHome', { force: true }); await wait(400);
+ok(await G(() => window.__natta.state === 'lobby' && !document.getElementById('lobby').hidden && !window.__natta.WS), '🏠 «رجوع» يرجعك للوبي');
 const env = await G(() => { const N = window.__natta; N.startWorld({ fresh: true, noSky: true, match: { mode: 'solo', ride: 'carrier', night: true, weather: 'rain', seed: 5 } }); return true; });
 await until(() => window.__natta.WD.S.match && window.__natta.WD.match.X.night, 20000);
 await G(() => { const W = window.__natta.WD; for (let n = 0; n < 30 * 160; n++) W.step(1 / 30, {}); W.cam.init = false; });
