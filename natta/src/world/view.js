@@ -13,6 +13,7 @@ import {
 } from '../lib3d.js';
 import { createIslandView } from './viewIsland.js';
 import { createRoadsView } from './viewRoads.js';
+import { createSkyView } from './viewSky.js';
 import { createHeroAnimator } from './heroAnim.js';
 import { makeBuggy } from './buggyModel.js';
 import { HARD, BUGGY } from './vehicle.js';
@@ -24,7 +25,7 @@ export function createView(cfg, G, sim) {
   const scene = new Scene();
   const FOG = new Color('#CFDFE8');
   scene.background = FOG; scene.fog = new Fog(FOG, 320, 3600);
-  const camera = new PerspectiveCamera(62, 0.5, 0.25, 7000);
+  const camera = new PerspectiveCamera(62, 0.5, 0.25, 16000); // بعيد: حتى ساحة السماء (1750 م) تنشاف من الأرض
   const U = { time: { value: 0 }, wind: { value: 0 }, see: { value: new Vector4(0, 0, 0, 0) } };
   const R = rng(4242);
   const hemi = new HemisphereLight('#D2E6FF', '#6A8A4E', 1.0); scene.add(hemi);
@@ -191,6 +192,7 @@ export function createView(cfg, G, sim) {
   }
   IV = createIslandView({ scene, G, U, camera, waterN, glowTex, colorBase: colorAt, S });
   const RV = createRoadsView({ scene, G }); IV.mapExtra = RV.drawMap; // 🛣️ الطرق المعبّدة والسفاري
+  const SV = createSkyView({ scene, G, sim, mapShot: (n) => IV.mapShot(n) }); // ☁️ ساحة السماء العايمة
   // ================================================================ الجسور، الحجار، الدرج، اللافتات، الاستراحات، صخور الجرف، الجذوع
   const signTex = (text, w = 256, h = 64, size = 34) => canvasTex(w, h, (g) => { g.fillStyle = '#8B5A2B'; g.fillRect(0, 0, w, h); g.strokeStyle = '#E8C170'; g.lineWidth = Math.max(4, h / 16); g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#FFF3D6'; g.font = `900 ${size}px -apple-system, "Geeza Pro", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; try { g.direction = 'rtl'; } catch (e) { /* */ } g.fillText(text, w / 2, h / 2 + 2); });
   const flags = new Map();
@@ -531,7 +533,7 @@ export function createView(cfg, G, sim) {
   function updateCamera(dt) {
     const h = S.hero; if (!h) return;
     if (S.scope) { const ex = M.x + RP + 4.75, ey = HS + 1.45, ez = M.z, yaw = cam.scopeYaw, pt = cam.scopePitch; cam.pos.set(ex, ey, ez); cam.tgt.set(ex + Math.cos(yaw) * 100 * Math.cos(pt), ey + Math.sin(pt) * 100, ez + Math.sin(yaw) * 100 * Math.cos(pt)); return; }
-    const f = S.focus, story = h.mode === 'lift' || h.mode === 'carry' || h.mode === 'zip', glide = h.mode === 'glide';
+    const f = S.focus, story = h.mode === 'lift' || h.mode === 'carry' || h.mode === 'zip', glide = h.mode === 'glide' || h.mode === 'skyfall';
     _ct.set(f && f.x != null ? f.x : h.x, h.y + (story || glide ? 0.9 : h.mode === 'zip' ? 1.6 : 1.42), f && f.z != null ? f.z : h.z); // نباوع على صدر/كتوف إنسان 1.72 م
     if (f) cam.yaw = dampAngle(cam.yaw, f.yaw, 2.2, dt);
     if (h.mode === 'carry') cam.yaw = dampAngle(cam.yaw, Math.atan2(h.z - cam.pos.z, h.x - cam.pos.x), 1.5, dt);
@@ -587,7 +589,8 @@ export function createView(cfg, G, sim) {
       const q = seatPose(_sw); h.root.position.copy(_sw); h.root.quaternion.copy(q); h.turn = heroYaw(e.face);
     } else {
       h.root.position.set(e.x, e.y + P.by, e.z);
-      h.turn = dampAngle(h.turn, heroYaw(e.face), e.mode === 'walk' ? 11 : e.mode === 'getin' || e.mode === 'getout' ? 9 : 6, dt); h.root.rotation.set(0, h.turn, 0);
+      h.turn = dampAngle(h.turn, heroYaw(e.face), e.mode === 'walk' || e.mode === 'sky' ? 11 : e.mode === 'getin' || e.mode === 'getout' ? 9 : 6, dt); h.root.rotation.set(0, h.turn, 0);
+      if (e.mode === 'skyfall') { h.root.rotation.order = 'YXZ'; h.root.rotation.x = 1.25 + (e.dive || 0) * 0.3; h.root.position.y += 0.9; } else h.root.rotation.order = 'XYZ'; // بطنه للأرض
     }
     // الوجه: يرمش، ويتخرّع إذا وكع أو عضّه شي
     const scared = e.mode === 'lift' || e.mode === 'carry' || e.stun > 0 || (e.air && e.vy < -7) || e.mode === 'faint';
@@ -746,7 +749,8 @@ export function createView(cfg, G, sim) {
     // الضباب: كثيف بالغابة، خفيف بالسهل والوادي، ويصفى بالعالي
     const r = M.rad(e.x, e.z), inForest = smooth(195 * M.S, 170 * M.S, r) * smooth(M.B0 + 92 * M.S, M.B0 + 76 * M.S, e.y), alt = smooth(M.B0 + 64 * M.S, M.HS, e.y) * smooth(200 * M.S, 120 * M.S, r);
     const altSea = Math.max(0, camera.position.y - G.SEA), hiK = smooth(20, 420, altSea);
-    const fNear = S.scope ? 900 : lerp(lerp(320, 90, inForest), 900, hiK), fFar = S.scope ? 6500 : lerp(lerp(3600, 1200, inForest), 6200, hiK);
+    const skyK = smooth(700, 1500, altSea); // ☁️ بالعالي (ساحة السماء والسقوط الحر): الجزيرة كلها تبين تحتك
+    const fNear = S.scope ? 900 : lerp(lerp(lerp(320, 90, inForest), 900, hiK), 2600, skyK), fFar = S.scope ? 6500 : lerp(lerp(lerp(3600, 1200, inForest), 6200, hiK), 13000, skyK);
     scene.fog.near = damp(scene.fog.near, fNear, 2, dt); scene.fog.far = damp(scene.fog.far, fFar, 2, dt);
     fx.scope.visible = !S.scope; const vCar = e.mode === 'drive' ? Math.abs(S.car.vf) : 0; camFov = damp(camFov, S.scope ? 13 : 62 + clamp(vCar - 8, 0, 22) * 0.35, 3, dt); if (S.scope) camFov = 13; camera.fov = camFov; camera.updateProjectionMatrix(); // السرعة توسّع النظر
     camera.position.copy(cam.pos); camera.lookAt(cam.tgt);
@@ -757,7 +761,7 @@ export function createView(cfg, G, sim) {
       const d2 = (c.x - cx) ** 2 + (c.z - cz) ** 2, far = c.small ? c.far : c.far + bonus, vis = d2 < far * far;
       if (c.lo) { const near = d2 < c.lodAt * c.lodAt && !S.scope; c.m.visible = vis && near; c.lo.visible = vis && !near; } else c.m.visible = vis;
     }
-    IV.update(t, dt, camera.position, e, opts.budget != null ? opts.budget : 6); RV.update(camera.position, dt);
+    IV.update(t, dt, camera.position, e, opts.budget != null ? opts.budget : 6); RV.update(camera.position, dt); SV.update(t, dt, camera.position);
     const sx = Math.round(e.x / 0.25) * 0.25, sz = Math.round(e.z / 0.25) * 0.25;
     sun.target.position.set(sx, e.y, sz); sun.position.set(sx + SUN.x * 90, e.y + SUN.y * 90, sz + SUN.z * 90);
     updateSee(e);

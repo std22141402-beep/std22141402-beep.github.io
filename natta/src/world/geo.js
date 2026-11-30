@@ -609,8 +609,34 @@ export function buildGeo(map = NATTA_ISLAND) {
       gate.coll = addColl({ x: p.x, z: p.z, box: 1, c: -dz, s: dx, hw: road.hw + 1.6, hd: 0.35, carOnly: 1, open: false });
       for (const sd of [-1, 1]) addColl({ x: p.x - dz * sd * (road.hw + 1.1), z: p.z + dx * sd * (road.hw + 1.1), r: 0.55 }); // عمودين البوابة
       const kx = p.x - dz * (road.hw + 3.6), kz = p.z + dx * (road.hw + 3.6); gate.booth = { x: kx, z: kz }; addColl({ x: kx, z: kz, box: 1, c: dx, s: dz, hw: 1.2, hd: 1.2 }); } } }
+  // ================================================================ 🏝️☁️ ساحة السماء: جزيرة عايمة عالية جداً (1750 م فوك البحر) ترفعها محرّكات،
+  // تلف ببطء فوك الجزيرة. اللاعب يبدي منها (ساحة انتظار تساع 100+ شخص)، ينط من منصة ويفتح المظلة وينزل وين ما يريد — وما يرجع لها أبد
+  const SKY = (() => {
+    const R = 78, PADS = [0, 60, 120, 180, 240, 300].map((d) => (d + 15) * D2R), PAD_W = 4.2, PAD_L = 11, Y = SEA + 1750, ORB = 1250, PERIOD = 1500;
+    const items = [], col = [];
+    const at = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
+    // الجناح الوسطاني: قبة على 8 أعمدة، وبالنص طاولة خريطة الجزيرة
+    for (let k = 0; k < 8; k++) { const [x, z] = at((k / 8) * TAU, 8.5); col.push({ x, z, r: 0.55 }); }
+    items.push({ t: 'pavilion', x: 0, z: 0 }); col.push({ x: 0, z: 0, r: 2.1 });
+    // ممرات من النص للمنصات، وبين الممرات: حدائق، نخل، مصاطب انتظار، فوانيس
+    PADS.forEach((pa, i) => {
+      const mid = pa + Math.PI / 6;
+      const [gx, gz] = at(mid, 50); items.push({ t: 'garden', x: gx, z: gz, a: mid }); col.push({ x: gx, z: gz, r: 5.2 });
+      for (const off of [-0.17, 0.17]) { const [px, pz] = at(mid + off, 33); items.push({ t: 'palm', x: px, z: pz }); col.push({ x: px, z: pz, r: 0.5 }); }
+      for (const off of [-0.32, 0, 0.32]) { const [bx, bz] = at(mid + off, 22); items.push({ t: 'bench', x: bx, z: bz, a: mid + off }); col.push({ x: bx, z: bz, r: 0.8 }); }
+      for (const off of [-0.11, 0.11]) { const [lx, lz] = at(pa + off, 66); items.push({ t: 'lamp', x: lx, z: lz }); col.push({ x: lx, z: lz, r: 0.2 }); }
+      items.push({ t: 'pad', a: pa, i });
+    });
+    { const a = 195 * D2R, [x, z] = at(a, 62); items.push({ t: 'cafe', x, z, a }); col.push({ x, z, r: 3.2 }); } // كشك قهوة وشاي
+    // ناس ينتظرون (لاعبين): مجاميع صغيرة
+    const rr = rng(4242), people = [];
+    for (let g = 0; g < 11; g++) { const a = rr() * TAU, r = 14 + rr() * 50, [cx, cz] = at(a, r); if (col.some((c) => Math.hypot(c.x - cx, c.z - cz) < c.r + 2.5)) continue; const n = 2 + Math.floor(rr() * 3);
+      for (let k = 0; k < n; k++) { const b = (k / n) * TAU + rr(), x = cx + Math.cos(b) * 1.1, z = cz + Math.sin(b) * 1.1; people.push({ x, z, face: Math.atan2(cz - z, cx - x), act: Math.floor(rr() * 4), seed: rr() }); col.push({ x, z, r: 0.42 }); } }
+    const pos = (t) => { const w = (t / PERIOD) * TAU; return { x: Math.cos(w) * ORB, z: Math.sin(w) * ORB, y: Y + Math.sin(t * 0.21) * 1.2, vx: -Math.sin(w) * ORB * (TAU / PERIOD), vz: Math.cos(w) * ORB * (TAU / PERIOD) }; };
+    return { R, PADS, PAD_W, PAD_L, Y, ORB, PERIOD, items, col, people, pos };
+  })();
   return {
-    gate, CAR_F,
+    SKY, gate, CAR_F,
     map, HALF, M, V, H, slope, plains, surfaceAt, groundKind, water, collide, colliders, addColl, removeColl: (c) => { cgrid.remove(c); const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }, tallNear, cgrid,
     veg, forestAt, restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors,
   };

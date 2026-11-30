@@ -155,7 +155,71 @@ export function createSim(G, opts = {}) {
     const fx = h.x + Math.cos(h.face) * 3.5, fz = h.z + Math.sin(h.face) * 3.5, g = G.H(fx, fz), w = G.water(fx, fz, g + 0.05);
     return w && (w.kind === 'lake' || w.kind === 'sea' || w.kind === 'marsh') && w.level - g > 0.3 ? w : null;
   }
+  // ================================================================ 🏝️☁️ ساحة السماء والقفز بالمظلة
+  const SKY = G.SKY;
+  function skyPlace(h) { const p = SKY.pos(S.t); h.x = p.x + h.lx; h.z = p.z + h.lz; h.y = p.y + (h.hy || 0); }
+  function enterSky() {
+    const h = S.hero; S.summit = null; S.carry = null;
+    const a = 0.35; Object.assign(h, { mode: 'sky', lx: Math.cos(a) * 15, lz: Math.sin(a) * 15, hy: 0, vx: 0, vy: 0, vz: 0, air: false, face: a + Math.PI, speed: 0, chute: 0, rot: 0, skyGlide: false, swim: false });
+    skyPlace(h); S.sky = { on: true, t: 0 }; emit('skyStart');
+  }
+  function stepSky(h, c, dt) {
+    let mag = clamp(c.mag || 0, 0, 1); const run = mag > 0.62;
+    const spd = mag < 0.08 ? 0 : run ? (mag >= 0.9 ? SPEED.sprint : lerp(SPEED.jog, SPEED.run, clamp((mag - 0.62) / 0.26, 0, 1))) : lerp(SPEED.walkMin, SPEED.walk, clamp((mag - 0.08) / 0.54, 0, 1));
+    const ml = Math.hypot(c.mx || 0, c.mz || 0), wx = ml > 1e-4 ? c.mx / ml : 0, wz = ml > 1e-4 ? c.mz / ml : 0;
+    const k = h.air ? 2.5 : 9; h.vx = damp(h.vx, wx * spd, k, dt); h.vz = damp(h.vz, wz * spd, k, dt);
+    if (c.jump && !h.air) { h.air = true; h.vy = SPEED.jumpV; emit('jump'); }
+    let nx = h.lx + h.vx * dt, nz = h.lz + h.vz * dt;
+    for (const o of SKY.col) { const dx = nx - o.x, dz = nz - o.z, d = Math.hypot(dx, dz), m = o.r + h.r; if (d < m && d > 1e-6) { nx = o.x + (dx / d) * m; nz = o.z + (dz / d) * m; } }
+    // الحافة: سياج زجاج إلا عند منصات القفز (ممر عرضه 8 م يطلع 11 م برّا)؛ آخر المنصة = تنزل
+    const r = Math.hypot(nx, nz); let onPad = null;
+    for (const pa of SKY.PADS) { const u = nx * Math.cos(pa) + nz * Math.sin(pa), v = -nx * Math.sin(pa) + nz * Math.cos(pa); if (u > SKY.R - 6 && Math.abs(v) < SKY.PAD_W) { onPad = { pa, u, v }; break; } }
+    if (onPad) {
+      const lim = SKY.PAD_W - 0.35; if (onPad.u > SKY.R - 1 && Math.abs(onPad.v) > lim) { const v = Math.sign(onPad.v) * lim; nx = Math.cos(onPad.pa) * onPad.u - Math.sin(onPad.pa) * v; nz = Math.sin(onPad.pa) * onPad.u + Math.cos(onPad.pa) * v; }
+      if (onPad.u > SKY.R + SKY.PAD_L) { h.lx = nx; h.lz = nz; skyPlace(h); const p = SKY.pos(S.t); h.mode = 'skyfall'; h.air = true; h.vx += p.vx; h.vz += p.vz; h.vy = Math.max(h.vy || 0, 0.5); S.sky.jumped = true; emit('skyJump'); return; }
+    } else if (r > SKY.R - 0.7) { nx *= (SKY.R - 0.7) / r; nz *= (SKY.R - 0.7) / r; }
+    h.lx = nx; h.lz = nz;
+    if (h.air) { h.vy -= GRAV * dt; h.hy += h.vy * dt; if (h.hy <= 0) { h.hy = 0; h.vy = 0; h.air = false; h.landT = 0.2; emit(['land', 0]); } }
+    h.speed = Math.hypot(h.vx, h.vz); h.run = run && h.speed > 2.6; h.sprint = spd >= SPEED.sprint - 0.01;
+    if (h.speed > 0.3) h.face = dampAngle(h.face, Math.atan2(h.vz, h.vx), 12, dt);
+    const prev = h.hopPh; h.hopPh = h.speed < 0.25 || h.air ? 0 : h.hopPh + (h.speed / stepLen(h.speed)) * Math.PI * dt;
+    if (h.hopPh && Math.floor(prev / Math.PI) !== Math.floor(h.hopPh / Math.PI)) emit(['step', h.run, 'plaza']);
+    h.landT = Math.max(0, (h.landT || 0) - dt); h.surf = 'plaza'; h.water = null;
+    skyPlace(h); S.sky.t += dt;
+  }
+  /** ارتفاع السطح تحته (أرض أو ماي) */
+  function aglOf(h) { const g = G.H(h.x, h.z), w = G.water(h.x, h.z, g + 0.05); return h.y - Math.max(g, w ? w.level : -1e9); }
+  function openChute(h) { if (h.mode !== 'skyfall') return; h.mode = 'glide'; h.skyGlide = true; h.chute = 0; h.rot = 0; emit('chute'); }
+  function stepSkyFall(h, c, dt) {
+    const mag = clamp(c.mag || 0, 0, 1), ml = Math.hypot(c.mx || 0, c.mz || 0), wx = ml > 1e-4 ? c.mx / ml : 0, wz = ml > 1e-4 ? c.mz / ml : 0;
+    // سقوط حر: بطن للأرض ~50 م/ث، وإذا تدفع للقدّام تغطس بزاوية (أسرع بالعرض ~26 م/ث)
+    h.vx = damp(h.vx, wx * mag * 26, 0.9, dt); h.vz = damp(h.vz, wz * mag * 26, 0.9, dt);
+    const vyT = -(50 - 12 * mag); h.vy -= GRAV * dt; if (h.vy < vyT) h.vy = damp(h.vy, vyT, 1.5, dt);
+    h.x += h.vx * dt; h.z += h.vz * dt; h.y += h.vy * dt;
+    if (Math.hypot(h.vx, h.vz) > 2) h.face = dampAngle(h.face, Math.atan2(h.vz, h.vx), 3, dt);
+    h.dive = damp(h.dive || 0, mag, 3, dt); h.speed = Math.hypot(h.vx, h.vz); h.air = true;
+    const agl = aglOf(h);
+    if (c.jump || agl < 170) return openChute(h); // المظلة تنفتح وحدها على 170 م (أمان)
+    if (agl <= 0) { h.mode = 'walk'; h.air = false; h.vy = 0; hurt(h, 40, 'fall'); }
+  }
+  function stepSkyGlide(h, c, dt) {
+    h.chute = Math.min(1, h.chute + dt * 2.2); h.rot *= Math.pow(0.015, dt);
+    const mag = clamp(c.mag || 0, 0, 1), ml = Math.hypot(c.mx || 0, c.mz || 0), wx = ml > 1e-4 ? c.mx / ml : 0, wz = ml > 1e-4 ? c.mz / ml : 0;
+    // مظلة مربّعة: تمشي لقدّام ~15 م/ث وتنزل ~3.6 م/ث (تقطع ~7 كم من فوك). الجويستك يلفّها، ولقدّام أسرع، ولورا تبطّي
+    let fwd = 0; if (mag > 0.1) { const tg = Math.atan2(wz, wx), da = angDiff(h.face, tg); h.face += clamp(da, -1.25 * dt * mag, 1.25 * dt * mag); fwd = Math.cos(da) * mag; }
+    const agl = aglOf(h), flare = agl < 9;
+    let sp = fwd > 0 ? 15 + 8 * fwd : 15 + 5 * fwd, sink = 3.6 + (sp - 15) * 0.3;
+    if (flare) { sp *= 0.55; sink = 1.8; }
+    h.vx = damp(h.vx, Math.cos(h.face) * sp, 1.4, dt); h.vz = damp(h.vz, Math.sin(h.face) * sp, 1.4, dt); h.vy = damp(h.vy, -sink, 1.3, dt);
+    h.x += h.vx * dt; h.z += h.vz * dt; h.y += h.vy * dt; h.speed = Math.hypot(h.vx, h.vz);
+    [h.x, h.z] = G.collide(h.x, h.z, 0.4, (o) => o.tall);
+    const s = G.surfaceAt(h.x, h.z, h.y + 0.5), w = G.water(h.x, h.z, s.y + 0.05), floor = w ? Math.max(s.y, w.level - 0.8) : s.y;
+    if (h.y <= floor) { h.y = floor; h.vy = 0; h.vx *= 0.2; h.vz *= 0.2; h.rot = 0; h.chute = 0; h.landT = 0.35; h.mode = 'walk'; h.air = false; h.surf = s.kind; h.skyGlide = false; S.sky && (S.sky.landed = { x: h.x, z: h.z }); S.drop = { x: h.x + Math.cos(h.face) * 1.2, z: h.z + Math.sin(h.face) * 1.2, t: 0, face: h.face }; emit(['land', 1]); emit('skyLand'); }
+  }
   function stepHero(h, c, dt) {
+    if (h.mode === 'sky') return stepSky(h, c, dt);
+    if (h.mode === 'skyfall') return stepSkyFall(h, c, dt);
+    if (h.mode === 'glide' && h.skyGlide) return stepSkyGlide(h, c, dt);
     if (h.mode === 'faint') { h.faintT += dt; if (h.faintT > 1.6) respawn(h, 'faint'); return; }
     if (h.mode === 'zip') return stepZip(h, dt);
     if (h.mode === 'climb') return stepClimb(h, dt);
@@ -658,6 +722,7 @@ export function createSim(G, opts = {}) {
   function setTools(t) { S.tools = { ...(t || {}) }; if (S.hero) S.hero.boots = !!S.tools.boots; }
   function interact(id) {
     const [kind, n] = String(id).split(':');
+    if (kind === 'chute') { openChute(S.hero); return true; }
     if (kind === 'zip') { const z = G.zips[+n]; if (z && S.hero.mode === 'walk') startZip(z); return true; }
     if (kind === 'rope') { const a = G.anchors[+n]; if (!a) return false; if (!S.tools.rope) { emit(['needTool', 'rope']); return false; } if (S.hero.mode === 'walk') startClimb(a); return true; }
     if (kind === 'fish') { const w = fishWater(S.hero); if (!S.tools.rod) { emit(['needTool', 'rod']); return false; } if (w) startFish(w); return true; }
@@ -671,6 +736,7 @@ export function createSim(G, opts = {}) {
   }
   function nearInteract() {
     const h = S.hero;
+    if (h.mode === 'skyfall') return { id: 'chute', label: '🪂 افتح المظلة' };
     if (h.mode === 'drive') return Math.abs(car.vf) < 3 ? { id: 'car', label: '🚪 انزل' } : null;
     if (h.mode !== 'walk' || h.air) return null;
     if (canEnter(h)) return { id: 'car', label: '🚙 اركب البكي', r: 1.9 };
@@ -690,6 +756,9 @@ export function createSim(G, opts = {}) {
   function objective() {
     const h = S.hero, vq = S.vq;
     if (h.mode === 'faint') return '😵 …';
+    if (h.mode === 'sky') return '🏝️ ساحة السماء — امشِ لمنصة قفز 🪂 ونط';
+    if (h.mode === 'skyfall') return '🪂 افتح المظلة وين ما تريد';
+    if (h.mode === 'glide' && h.skyGlide) return '🪂 وجّه المظلة: لقدّام أسرع، لورا أبطأ — انزل وين ما تريد';
     if (vq.caught && !vq.delivered) return gz.state === 'ride' ? '🚙🦌 الغزال وياك بالبكي — سوق للجبل ونزّله وطلّعه لأبو جاسم' : '🏔️ رجّع الغزال لأبو جاسم بالقمة';
     if (!S.boardRead && !vq.met && !S.track) return '📜 اقرا لوحة الطلبات بساحة الفجر';
     const t = tracked(); if (!t) return '🌍 كمّلت كل الطلبات! استكشف الجزيرة';
@@ -729,5 +798,5 @@ export function createSim(G, opts = {}) {
   }
   S.tools = {}; S.fish = 0; S.tasks = []; S.items = [];
   const setTrack = (id) => { S.track = id; };
-  return { S, ents, beasts, gz, merchant, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
+  return { S, ents, beasts, gz, merchant, enterSky, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
 }

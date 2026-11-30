@@ -3394,7 +3394,11 @@
     if (WS.resumed) { const zz = WD.G.zoneAt(WD.S.hero.x, WD.S.hero.z); banner('🔄', 'رجعت لرحلتك', zz && zz.name ? `📍 ${zz.name}` : 'نفس مكانك وطلباتك', 'gold', 2800); WS.zone = zz && zz.id; }
     else if (opts.at === 'summit') toast('🚀 للقمة!', 1300);
     else if (opts.at === 'valley') toast('🚀 للوادي!', 1300);
-    else {
+    else if (!window.__noSky && !opts.noSky) { // 🏝️☁️ كل رحلة جديدة تبدي من ساحة السماء
+      WD.sim.enterSky(); WD.cam.yaw = WD.S.hero.face; WD.cam.init = false;
+      banner('☁️', 'ساحة السماء', 'جزيرة عايمة فوك نطّة — امشِ لمنصة قفز 🪂 ونط وين ما تريد', 'gold', 4200);
+      setTimeout(() => { if (WS && state === 'world' && WD.S.hero.mode === 'sky') toast('🕹️ امشِ لأي منصة بالحافة (🪂) ونط منها — وما تگدر ترجع لفوك', 3800); }, 4600);
+    } else {
       banner('🏝️', 'جزيرة نطّة', '🌅 ساحة الفجر — قدّامك لوحة طلبات أبو جاسم 📜', 'gold', 3600);
       setTimeout(() => { if (WS && state === 'world' && !WD.S.boardRead) toast('📜 اضغط «اقرا لوحة الطلبات» وشوف شيريد التاجر', 3400); }, 3800);
       setTimeout(() => { if (WS && state === 'world' && !WS.usedJ) toast('🕹️ إبهامك اليسار يمشي، ودفعة كاملة = ركض', 3400); }, 7600);
@@ -3408,7 +3412,7 @@
   /** 💾 يحفظ الرحلة بالجهاز (مكانك، الطلبات، الأغراض، الخريطة) */
   function saveWorld() {
     if (!WS || !WD || !WD.S.hero) return;
-    try { payCoins(); const sn = WD.snapshot(); if (!sn) return; sn.at = Date.now(); sn.trail = WS.trail.slice(-3000); save.ws = sn; WS.saveT = 0; persist(); } catch (e) { console.warn('save', e); }
+    try { payCoins(); const hm = WD.S.hero.mode; if (hm === 'sky' || hm === 'skyfall' || (hm === 'glide' && WD.S.hero.skyGlide)) return; const sn = WD.snapshot(); if (!sn) return; sn.at = Date.now(); sn.trail = WS.trail.slice(-3000); save.ws = sn; WS.saveT = 0; persist(); } catch (e) { console.warn('save', e); }
   }
   function payCoins() { const S3 = WD.S, due = Math.max(0, S3.coinsGot - WS.paid); if (due) { save.coins += due; WS.paid += due; persist(); } return due; }
   function leaveWorld() {
@@ -3502,7 +3506,10 @@
       case 'windStart': Sfx.wind(9); banner('💨', 'الريح هبّت!', 'كلشي ديتحرك… تمسّك!', 'danger', 3200); if (m.dlg) m.dlg.t = Math.min(m.dlg.t, 0.5); break;
       case 'lift': Sfx.gust(); Sfx.whoosh(); shake = 0.25; banner('🌪️', 'الريح شالتك!', 'رايح وين؟! 😱', '', 2600); break;
       case 'carry': Sfx.whoosh(); break;
-      case 'chute': Sfx.chute(); banner('🪂', 'انفتحت المظلة!', 'وجّه بالإبهام اليسار 🕹️ واجمع العملات', '', 2600); break;
+      case 'chute': Sfx.chute(); if (WD.S.hero.skyGlide) banner('🪂', 'انفتحت المظلة!', 'لف بالإبهام اليسار 🕹️ — لقدّام أسرع، لورا أبطأ. انزل وين ما تريد', '', 3200); else banner('🪂', 'انفتحت المظلة!', 'وجّه بالإبهام اليسار 🕹️ واجمع العملات', '', 2600); break;
+      case 'skyStart': break;
+      case 'skyJump': toast('🪂 سقوط حر! وجّه بالإبهام، واضغط «افتح المظلة» وين ما تريد (تنفتح وحدها قريب الأرض)', 3400); break;
+      case 'skyLand': { const zz = WD.G.zoneAt(WD.S.hero.x, WD.S.hero.z); banner('🪂', 'نزلت بالجزيرة!', zz && zz.name ? `📍 ${zz.name}` : 'وين ما ردت', 'gold', 3000); } break;
       case 'landChute':
         Sfx.thud(); shake = 0.15; m.landedT = m.t;
         banner('🏞️', 'وادي الغزلان', 'دوّر على الغزال 🦌 وعلى خيمة التاجر 🏕️', 'gold', 3200);

@@ -27,7 +27,7 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 3).join(' ')));
 page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errors.push('console: ' + m.text()); });
-await page.addInitScript(() => { window.__r3dPR = 1; window.__seed = 7; if (!localStorage.getItem('natta.v1')) localStorage.setItem('natta.v1', JSON.stringify({ tut: true, coins: 40, best: 3000, games: 9 })); });
+await page.addInitScript(() => { window.__noSky = true;  window.__r3dPR = 1; window.__seed = 7; if (!localStorage.getItem('natta.v1')) localStorage.setItem('natta.v1', JSON.stringify({ tut: true, coins: 40, best: 3000, games: 9 })); });
 
 let fails = 0;
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails++; };
@@ -78,10 +78,10 @@ const tk = await G(() => { const W = window.__natta.WD, t = W.trackTarget(), h =
 ok(tk.icon === '🌿' && tk.items.length === 5 && tk.items.every((z) => z === 'thyme'), `البوصلة تدل على 🌿 (${tk.d} م)، و٥ باقات زعتر كلها بتلال الزعتر`);
 const picks = await G(() => { const W = window.__natta.WD, h = W.S.hero; let n = 0; for (const it of W.S.items.filter((i) => i.task === 'thyme')) { Object.assign(h, { x: it.x + 0.6, z: it.z, y: it.y, air: false, vx: 0, vz: 0, mode: 'walk' }); for (let i = 0; i < 6; i++) for (const e of W.sim.step(1 / 60, {})) if (Array.isArray(e) && e[0] === 'pick') n++; } return { n, have: W.have(W.S.tasks.find((t) => t.id === 'thyme')), obj: W.objective() }; });
 ok(picks.n === 5 && picks.have === 5 && picks.obj.includes('سلّم'), `🌿 جمع ${picks.n} باقات زعتر، والهدف: «${picks.obj}»`);
-const c0 = await G(() => { const W = window.__natta.WD, M = W.info.M, mw = W.S.vq.merW, h = W.S.hero; Object.assign(h, { x: M.x + (mw.x - M.x) * (1 - 2.4 / Math.hypot(mw.x - M.x, mw.z - M.z)), z: M.z + (mw.z - M.z) * (1 - 2.4 / Math.hypot(mw.x - M.x, mw.z - M.z)), y: M.HS, air: false, vx: 0, vz: 0, mode: 'walk' }); W.warm(h.x, h.z, h.y); return window.__natta.save.coins; });
-const handed = await until(() => window.__natta.WD.S.tasks.find((t) => t.id === 'thyme').done && /سلّمت/.test(document.getElementById('bnTitle').textContent), 8000);
+const c0 = await G(() => { window.__bnSeen = []; { const el = document.getElementById('bnTitle'); new MutationObserver((recs) => { for (const r of recs) for (const n of r.addedNodes) window.__bnSeen.push(n.textContent); }).observe(el, { childList: true, characterData: true, subtree: true }); } const W = window.__natta.WD, M = W.info.M, mw = W.S.vq.merW, h = W.S.hero; Object.assign(h, { x: M.x + (mw.x - M.x) * (1 - 2.4 / Math.hypot(mw.x - M.x, mw.z - M.z)), z: M.z + (mw.z - M.z) * (1 - 2.4 / Math.hypot(mw.x - M.x, mw.z - M.z)), y: M.HS, air: false, vx: 0, vz: 0, mode: 'walk' }); W.warm(h.x, h.z, h.y); return window.__natta.save.coins; });
+const handed = await until(() => window.__natta.WD.S.tasks.find((t) => t.id === 'thyme').done && (window.__bnSeen || []).some((x) => /سلّمت/.test(x)), 8000);
 const c1 = await G(() => window.__natta.save.coins);
-ok(handed && c1 >= c0 + 150, `🎁 سلّم الزعتر لأبو جاسم بالقمة: «${await G(() => document.getElementById('bnTitle').textContent)}» (+${c1 - c0} 🪙 مع مكافأة القمة)`);
+ok(handed && c1 >= c0 + 150, `🎁 سلّم الزعتر لأبو جاسم بالقمة: «${await G(() => window.__bnSeen.join(' | '))}» (+${c1 - c0} 🪙 مع مكافأة القمة)`);
 await shot('01c-handin');
 await G(() => window.__natta.WD.interact('board')); await until(() => !document.getElementById('mboard').hidden, 3000);
 ok(await G(() => [...document.querySelectorAll('#mboard .note.done .nm')].map((e) => e.textContent).includes('باقات زعتر بري')), '📜 الطلب صار «✔ تم» باللوحة');
@@ -380,6 +380,27 @@ ok(water.landed && water.mode === 'drive', `🏖️ لف ورجع طلع للش�
   ok(sr.yes.plaza && !sr.yes.flips, `🚙 ويّا طلب كامل: انفتحت وطلع البكي دبابيس الشعر لحد ساحة القمة (${sr.yes.t} ث، طريق ${(sr.len / 1000).toFixed(1)} كم)`);
   ok(sr.walk > 3, `🚶 البوابة للسيارات بس: الماشي يعبر (${sr.walk} م)`);
   ok(sr.mud >= 3 && sr.mudKind === 'mud' && sr.dirt >= 20, `🟤 ${sr.dirt} طريق ترابي، و${sr.mud} بيها طين (الأرض «${sr.mudKind}»)`);
+}
+
+{ // ☁️ ساحة السماء: تبدي فوك (1750 م)، تمشي لمنصة وتنط، سقوط حر، مظلة، وتنزل لأبعد مكان بالجزيرة — وما في رجعة لفوك
+  const sk = await G(() => {
+    const W = window.__natta.WD, S = W.sim.S, h = S.hero, SKY = W.G.SKY, SEA = W.G.SEA, f = W.G.I.light || W.G.zoneAt;
+    W.sim.enterSky(); const y0 = h.y - SEA, m0 = h.mode;
+    const pa = SKY.PADS[2]; const ev = []; let t = 0;
+    // يحاول يعبر السياج بعيد عن المنصة: ما يطيح
+    const side = pa + Math.PI / 6; for (let i = 0; i < 60 * 30; i++) { const dx = Math.cos(side) * 200 - h.lx, dz = Math.sin(side) * 200 - h.lz, l = Math.hypot(dx, dz); W.sim.step(1 / 60, { mx: dx / l, mz: dz / l, mag: 1 }); }
+    const railOK = h.mode === 'sky' && Math.hypot(h.lx, h.lz) < SKY.R;
+    for (; t < 60 * 60 && h.mode === 'sky'; t++) { const dx = Math.cos(pa) * 200 - h.lx, dz = Math.sin(pa) * 200 - h.lz, l = Math.hypot(dx, dz); for (const e of W.sim.step(1 / 60, { mx: dx / l, mz: dz / l, mag: 1 })) ev.push(Array.isArray(e) ? e[0] : e); }
+    const jumped = h.mode === 'skyfall', btn = W.sim.nearInteract();
+    // أبعد منطقة عن مكان القفز
+    let far = null, fd = 0; for (const z of W.G.I.zones) { if (z.id === 'summit' || z.id === 'shoulder' || z.id === 'mount') continue; const d = Math.hypot(z.x - h.x, z.z - h.z); if (d > fd) { fd = d; far = z; } }
+    let opened = null; for (t = 0; t < 60 * 900 && h.mode !== 'walk'; t++) { const dx = far.x - h.x, dz = far.z - h.z, l = Math.hypot(dx, dz); const c = { mx: dx / l, mz: dz / l, mag: 1 }; if (h.mode === 'skyfall' && t === 90) W.sim.interact('chute'); for (const e of W.sim.step(1 / 60, c)) ev.push(Array.isArray(e) ? e[0] : e); if (!opened && h.mode === 'glide') opened = Math.round(h.y - SEA); }
+    const res = { y0: Math.round(y0), m0, railOK, jumped, btn: btn && btn.label, opened, far: far.name, fd: Math.round(fd), land: Math.round(Math.hypot(far.x - h.x, far.z - h.z)), mode: h.mode, tmin: +(t / 3600).toFixed(1), hp: h.hp, ev: [...new Set(ev)].filter((e) => /sky|chute|land/.test(e)), yEnd: Math.round(h.y - SEA), skyNow: W.sim.nearInteract() };
+    W.sim.respawn ? 0 : 0; return res;
+  });
+  ok(sk.m0 === 'sky' && sk.y0 > 1700, `☁️ تبدي بساحة السماء على ${sk.y0} م فوك البحر`);
+  ok(sk.railOK && sk.jumped && sk.btn && sk.btn.includes('المظلة'), `🪂 السياج يمسك، والنطة بس من منصة القفز، وطلع زر «${sk.btn}»`);
+  ok(sk.mode === 'walk' && sk.land < 120 && sk.hp > 90 && sk.ev.includes('skyLand'), `🏝️ فتح المظلة على ${sk.opened} م ونزل بأبعد منطقة «${sk.far}» (${(sk.fd / 1000).toFixed(1)} كم) بـ ${sk.tmin} دقيقة، على بعد ${sk.land} م منها`);
 }
 
 // 11ج) 🛣️ الطرق المعبّدة: شبكة تربط كل المناطق، جسور، لوحات، انحدار معقول، والأرض تحتها مضبوطة
