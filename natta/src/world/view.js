@@ -683,6 +683,7 @@ export function createView(cfg, G, sim) {
   }
   function animateGazelle(t, dt) {
     const g = sim.gz, m = gzM, st = g.state, moving = Math.hypot(g.vx, g.vz) > 0.25;
+    if (st === 'gone') { m.root.visible = false; BG.setCargo(false); return; } // 🚫 مهمة الغزال انشالت
     if (st === 'ride') { m.root.visible = true; rideGazelle(t, dt); return; }
     BG.setCargo(st === 'load' || st === 'unload'); if (m.lie !== 0) { m.lie = 0; m.body.rotation.x = 0; m.body.position.y = 0; m.root.rotation.set(0, m.yaw, 0); m.head.rotation.y = 0; }
     m.root.visible = (g.x - camera.position.x) ** 2 + (g.z - camera.position.z) ** 2 < 260 * 260; if (!m.root.visible) return;

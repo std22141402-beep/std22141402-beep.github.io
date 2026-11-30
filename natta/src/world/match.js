@@ -1,7 +1,7 @@
 /**
  * ⚔️ «سباق أبو جاسم» — جولة تنافسية لـ 100 لاعب (اللاعب + 99 آلي) على نفس الجزيرة
  *
- * الحلقة: ساحة السماء (انتظار) ← القفز ← الجمع والصيد ← 🎆 الشعلات (من الدقيقة 8) ← ⛰️ الرسو على القمة (17:00) ← النهاية (20:00)
+ * الحلقة: ساحة السماء (انتظار) ← القفز ← الجمع والصيد ← 🎆 الشعلات (من الدقيقة 20) ← ⛰️ الرسو على القمة (36:00) ← النهاية (20:00)
  * - العقد: 6 أغراض للكل. الأسطوري 3 قطع بس ⇒ بس 3 فرق تگدر تكمّل وترجع للسما.
  * - الصراع بلا سلاح: شريط توازن، وگعة تطيّح نص الأغراض بكيس، إنعاش، و3 وگعات ⇒ ترجع لساحة السماء وتنط من جديد بعد 40 ث.
  * - الشعلة: الجزيرة تجاوب شعلة وحدة بالمرة (الأقرب أول) ← سلّة ← أول 8 ث من الصعود الحبل مفتوح للكل ← على 25 م الحبل يطرد اللي فريقه ناقص.
@@ -13,13 +13,13 @@
 import { makeContract, spawnContract, byId as ORD, TIERS, CATALOG } from './orders.js';
 
 export const MT = {
-  LOBBY: 60, JUMP_END: 150, FLARES: 480, DOCK: 1020, END: 1200,
+  LOBBY: 60, JUMP_END: 150, FLARES: 960, DOCK: 2160, END: 2400, // ⏱️ جولة 40 دقيقة: ~13 دقيقة جمع قبل الشعلات (والأغراض متفرّقة)، ورسو القمة بالدقيقة 36
   BAL: 100, REGEN: 10, REGEN_DELAY: 3.5, DOWN: 6, REVIVE: 3, OUT: 40, KNOCKS: 3,
   HIT: 18, HIT_CD: 0.7, HIT_R: 2.4,
   WAIT: 45, LOWER: 9, LIFT: 16, GRAB: 8, KICK_H: 25,
   POT: [10000, 6000, 3500], FLOOR: 0.1, AFK: 180,
   PTS: [1, 3, 6, 10],
-  SPECIAL_AT: [600, 780], SPECIAL_DUR: 180, SPECIAL_PRIZE: 1000,
+  SPECIAL_AT: [1080, 1380], SPECIAL_DUR: 240, SPECIAL_PRIZE: 1000,
 };
 /** أدوات الصراع (تنلگى بصناديق 🧰 بالجزيرة، كل لاعب يشيل 3) */
 export const TOOLS = {
@@ -52,14 +52,14 @@ export function createMatch(G, sim) {
     const seed = (o.seed != null ? o.seed : (Math.random() * 4294967295)) >>> 0, R = rng(seed);
     const size = o.mode === 'duo' ? 2 : o.mode === 'squad' ? 4 : 1, nT = Math.floor(100 / size);
     const c0 = [3000, 3600, 4400, 0].reduce((cc, k) => cc || makeContract(o.day || seed, G.I.zones, { ...(o.live || {}), compact: k || undefined }), null); // عقد الجولة: متفرّق بس ينگطع بـ 20 دقيقة
-    // بالجولة الكميات أخف (20 دقيقة): العادي ×2 بالأكثر، والنادر قطعة وحدة
-    const c = { ...c0, orders: c0.orders.map((q) => ({ ...q, need: ORD[q.id].tier === 0 ? Math.min(2, q.need) : 1 })) };
+    // جولة 40 دقيقة: العادي 2–3، النادر 2، الملحمي والأسطوري قطعة — يحتاج بحث وتخطيط، بس يلحگ بالوقت
+    const c = { ...c0, orders: c0.orders.map((q) => ({ ...q, need: ORD[q.id].tier === 0 ? 3 : ORD[q.id].tier === 1 ? 2 : 1 })) };
     // الندرة تحدد الكمية بالجزيرة: العادي يكفي ~10 فرق، النادر ~6، الملحمي 5 قطع، الأسطوري 3 قطع بس
     // الوفرة: العادي يكفي كل الفرق تقريباً، النادر ~نصهم، الملحمي 5 قطع، الأسطوري 3 بس ⇒ الصراع على الأندر
     const nT0 = Math.floor(100 / size), copies = (ord, need) => (ord.tier === 3 ? 3 : ord.tier === 2 ? Math.min(14, Math.ceil(nT0 * 0.5)) : need * Math.min(26, nT0)); // الأسطوري وحده النادر الحقيقي (3 قطع = 3 فايزين)
-    const items = spawnContract(G, c, seed, copies, 0.5, null, 7, true); // بقلب المنطقة الأساسية لكل طلب (بؤر صراع، والعقد يبقى متقارب)
+    const items = spawnContract(G, c, seed, copies, 0.85, null, 9, false); // متفرّقة بكل مناطق الطلب: يحتاج بحث وتخطيط // بقلب المنطقة الأساسية لكل طلب (بؤر صراع، والعقد يبقى متقارب)
     // 🧰 صناديق أدوات متفرّقة
-    const crates = []; { const RR = rng(seed ^ 0x5bd1); for (let k = 0; k < 140 && crates.length < 90; k++) { const x = (RR() - 0.5) * (G.HALF * 1.7), z = (RR() - 0.5) * (G.HALF * 1.7), y = G.H(x, z); if (y - G.SEA < 0.6 || G.water(x, z, y + 0.05) || G.slope(x, z) > 0.6 || G.I.reserved(x, z)) continue; crates.push({ x, y, z, tool: TOOL_IDS[Math.floor(RR() * TOOL_IDS.length)], taken: false }); } }
+    const crates = []; { const RR = rng(seed ^ 0x5bd1); for (let k = 0; k < 140 && crates.length < 90; k++) { const x = (RR() - 0.5) * (G.HALF * 1.7), z = (RR() - 0.5) * (G.HALF * 1.7), y = G.H(x, z); if (y - G.SEA < 0.6 || G.water(x, z, y + 0.05) || G.slope(x, z) > 0.6 || G.I.reserved(x, z)) continue; { const [cx2, cz2] = G.collide(x, z, 0.9); if (Math.hypot(cx2 - x, cz2 - z) > 0.01) continue; const vc = G.vegCell(Math.floor(x / G.VC), Math.floor(z / G.VC)); if (vc.colls.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1.1)) continue; } /* ما يتداخل ويّا شجرة أو بناية */ crates.push({ x, y, z, tool: TOOL_IDS[Math.floor(RR() * TOOL_IDS.length)], taken: false }); } }
     // 🛻 30 بكب بالمناطق الحيوية (البكب الأول = سيارة الكراج الفيزيائية)
     const cars = []; { const RR = rng(seed ^ 0xca75), hubs0 = ['fajr', 'village', 'mudhif', 'huts', 'light', 'groves', 'safari', 'fort', 'wheat', 'bay', 'plateau', 'lake', 'pearl', 'oaks', 'thyme', 'valley', 'falls', 'marsh', 'kohl', 'shadows'];
       const hubs = [...c.orders.flatMap((q) => ORD[q.id].zones), ...hubs0]; // بكبات أكثر يم مناطق العقد
@@ -101,6 +101,8 @@ export function createMatch(G, sim) {
   const bagCount = (p) => Object.values(p.bag).reduce((a, b) => a + b, 0);
   const carrierOf = (t) => { let best = null, bv = -1; for (const i of X.teams[t].members) { const p = X.P[i]; if (p.mode === 'out' || p.mode === 'won') continue; const v = Object.entries(p.bag).reduce((s, [k, n]) => s + (ORD[k] ? TIERS[ORD[k].tier].unit * n : 0), 0) + (p.bot ? 0 : 0.5); if (v > bv) { bv = v; best = p; } } return best; };
   const ground = (p) => p.mode === 'walk' || p.mode === 'down';
+  /** 🌾 مختبي بالحشيش الطويل (واكف أو يمشي بهدوء): ما ينشاف إلا من قريب */
+  const hid = (q, d) => d > 6.5 && (q.speed || 0) < 3.8 && G.tallGrassAt && G.tallGrassAt(q.x, q.z) > 0.5;
   const enemies = (p) => X.P.filter((q) => q.team !== p.team && ground(q) && q.mode !== 'down');
   const phaseOf = (t) => (t < MT.LOBBY ? 'lobby' : t < MT.JUMP_END ? 'jump' : t < MT.FLARES ? 'collect' : t < MT.DOCK ? 'flares' : t < MT.END ? 'dock' : 'end');
   const PHASE_NAME = { lobby: '☁️ ساحة السماء', jump: '🪂 القفز', collect: '🔎 الجمع والصيد', flares: '🎆 الشعلات', dock: '⛰️ الرسو على القمة', end: '🏁 النهاية' };
@@ -349,7 +351,7 @@ export function createMatch(G, sim) {
 
   // ================================================================ 🌪️ العجاجة
   function stormR(t) {
-    const st = [[0, 6500], [MT.FLARES, 6500], [600, 3000], [720, 3000], [840, 1800], [900, 1800], [1000, 900], [1080, 900], [1150, 360], [1200, 360]];
+    const st = [[0, 6500], [MT.FLARES, 6500], [1300, 3000], [1550, 3000], [1800, 1800], [1950, 1800], [2120, 900], [2250, 900], [2360, 360], [2400, 360]];
     for (let i = 1; i < st.length; i++) if (t <= st[i][0]) { const [t0, r0] = st[i - 1], [t1, r1] = st[i]; return lerp(r0, r1, smooth(t0, t1, t)); }
     return 360;
   }
@@ -410,7 +412,7 @@ export function createMatch(G, sim) {
       A.goal = 'guard'; A.wp = { x: car.x + Math.cos(p.i * 1.7) * 7, z: car.z + Math.sin(p.i * 1.7) * 7 }; return;
     }
     // 1) العاصفة
-    const busyRare = ((A.goal === 'item' || A.goal === 'bag') && ((A.item && !A.item.taken && D(p, A.item) < 700) || (A.bag && X.bags.includes(A.bag)))) || (A.goal === 'search' && A.wp && D(p, A.wp) < 900 && X.t < 1080) || (p.mode === 'drive');
+    const busyRare = ((A.goal === 'item' || A.goal === 'bag') && ((A.item && !A.item.taken && D(p, A.item) < 700) || (A.bag && X.bags.includes(A.bag)))) || (A.goal === 'search' && A.wp && D(p, A.wp) < 900 && X.t < MT.DOCK + 60) || (p.mode === 'drive');
     if (outStorm(p) && !busyRare && Math.hypot(p.x - X.storm.x, p.z - X.storm.z) > X.storm.r + 60) { A.goal = 'storm'; A.wp = { x: X.storm.x + (X.R() - 0.5) * X.storm.r * 0.5, z: X.storm.z + (X.R() - 0.5) * X.storm.r * 0.5 }; return; }
     // 5) فريقي مو كامل، بس عندي أغراض وزميلي الحامل قريب: أعطيه (نجمع عند الحامل)
     const car = carrierOf(p.team);
@@ -431,7 +433,7 @@ export function createMatch(G, sim) {
     const sense = (X.night ? 0.7 : 1) * (X.weather === 'fog' && p.y > M.HS - 200 ? 0.6 : 1);
     if (p.aggro > 0.3) {
       let tgt = null, td = 22 * sense * (0.6 + p.aggro);
-      for (const q of X.P) { if (q.team === p.team || q.mode !== 'walk' || inSmoke(q.x, q.z)) continue; const d = D(p, q); if (d > td) continue; const prize = Object.keys(q.bag).filter((k) => needIds.has(k)).reduce((m, k) => Math.max(m, ORD[k].tier + 1), 0); const revenge = p.lastHitBy === q.i && p.hitT < 6; if (!revenge && (prize < 3 || (prize < 4 && p.aggro < 0.45) || X.t < (A.calmUntil || 0))) continue; if (q.sneak && d > 7) continue; td = d; tgt = q; }
+      for (const q of X.P) { if (q.team === p.team || q.mode !== 'walk' || inSmoke(q.x, q.z)) continue; const d = D(p, q); if (d > td) continue; const prize = Object.keys(q.bag).filter((k) => needIds.has(k)).reduce((m, k) => Math.max(m, ORD[k].tier + 1), 0); const revenge = p.lastHitBy === q.i && p.hitT < 6; if (!revenge && (prize < 3 || (prize < 4 && p.aggro < 0.45) || X.t < (A.calmUntil || 0))) continue; if (q.sneak && d > 7) continue; if (hid(q, d)) continue; td = d; tgt = q; }
       if (tgt) { A.goal = 'fight'; A.target = tgt.i; A.wp = { x: tgt.x, z: tgt.z }; return; }
     }
     // 7) كيس بالگاع بيه شي نحتاجه
@@ -444,7 +446,7 @@ export function createMatch(G, sim) {
       const nearDone = needIds.size <= gone.length + 1; // الصيد يستاهل بس إذا فريقي قريب يكمّل
       if (X.eye && gone.length && nearDone && p.aggro > 0.25) { let bm = null, bd = 1500; for (const m of X.eye.marks) { if (m.team === p.team) continue; const q = X.P[m.i]; if (!gone.some((id) => q.bag[id])) continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < bd) { bd = d; bm = m; } } if (bm) { A.goal = 'hunt'; A.target = bm.i; A.wp = { x: bm.x, z: bm.z }; return; } }
       if (A.goal === 'hunt' && A.wp && D(p, A.wp) > 25 && X.t - (A.huntT || X.t) < 60) return;
-      if ((goneNL.length && (nearDone || p.aggro > 0.7)) || (gone.length && (nearDone || p.aggro > 0.85))) { let tgt = null, td = (goneNL.length ? 90 : 70) * sense * (X.night ? 1.6 : 1); /* الأسطوري يلمع على ظهر حامله */ for (const q of X.P) { if (q.team === p.team || q.mode !== 'walk' || inSmoke(q.x, q.z)) continue; const d = D(p, q); if (d < td && gone.some((id) => q.bag[id])) { td = d; tgt = q; } } if (tgt) { A.goal = 'fight'; A.target = tgt.i; A.wp = { x: tgt.x, z: tgt.z }; A.fightT = 0; return; } } }
+      if ((goneNL.length && (nearDone || p.aggro > 0.7)) || (gone.length && (nearDone || p.aggro > 0.85))) { let tgt = null, td = (goneNL.length ? 90 : 70) * sense * (X.night ? 1.6 : 1); /* الأسطوري يلمع على ظهر حامله */ for (const q of X.P) { if (q.team === p.team || q.mode !== 'walk' || inSmoke(q.x, q.z)) continue; const d = D(p, q); if (hid(q, d)) continue; if (d < td && gone.some((id) => q.bag[id])) { td = d; tgt = q; } } if (tgt) { A.goal = 'fight'; A.target = tgt.i; A.wp = { x: tgt.x, z: tgt.z }; A.fightT = 0; return; } } }
     // 9) صندوق أدوات قريب
     if (p.tools.length < 3) { let bc = null, bd = 50; for (const c of X.crates) { if (c.taken) continue; const d = D(p, c); if (d < bd) { bd = d; bc = c; } } if (bc) { A.goal = 'crate'; A.crate = bc; A.wp = { x: bc.x, z: bc.z }; return; } }
     // 10) خطة الفريق: كل طلب ناقص ينعطى للعضو الأقرب لمنطقته (الأندر أول)، وكل عضو يمشي طابوره؛ وإذا خلص يساعد بالباقي
@@ -454,7 +456,7 @@ export function createMatch(G, sim) {
     if (!A.wp || A.goal !== 'search' || A.oid !== oid || D(p, A.wp) < 6 || A.stuck > 2) {
       const z = ZONE(o.zones[0]); A.n = (A.n || 0) + 1; A.stuck = 0;
       // البحث: نقطة بقلب المنطقة (وين الأغراض)، والآلي الشاطر يقرّب من مكانها
-      const its = X.items.filter((it) => it.order === oid && !it.taken), hint = its.length && X.R() < 0.3 + p.skill * 0.4 + smooth(240, 600, X.t) * 0.5 ? its.reduce((a, b) => (D(p, a) < D(p, b) ? a : b)) : null;
+      const its = X.items.filter((it) => it.order === oid && !it.taken), hint = its.length && X.R() < 0.3 + p.skill * 0.4 + smooth(420, 1300, X.t) * 0.5 ? its.reduce((a, b) => (D(p, a) < D(p, b) ? a : b)) : null;
       const rr = hint ? 40 : Math.min(z.r * 0.5, 350), cx = hint ? hint.x : z.x, cz = hint ? hint.z : z.z, a = X.R() * 6.28, r = Math.sqrt(X.R()) * rr;
       A.wp = { x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r }; A.goal = 'search'; A.oid = oid;
     }
@@ -547,12 +549,12 @@ export function createMatch(G, sim) {
     X.t += dt; const t = X.t;
     const ph = phaseOf(t); if (ph !== X.phase) { X.phase = ph; emit(['mPhase', ph, PHASE_NAME[ph]]);
       if (ph === 'jump') ann('🪂', 'القفز انفتح! امشِ لمنصة ونط — بعد دقيقة ونص الكل ينطرد', 'gold');
-      if (ph === 'collect') ann('🔎', 'الكل نزل! اجمعوا العقد… الشعلات تنفتح بالدقيقة 8', 'info');
+      if (ph === 'collect') ann('🔎', `الكل نزل! اجمعوا العقد… الشعلات تنفتح بالدقيقة ${MT.FLARES / 60}`, 'info');
       if (ph === 'flares') ann('🎆', 'الشعلات انفتحت! اللي عقده كامل يطلق شعلته — والعجاجة بدت تضيّق', 'gold');
       if (ph === 'dock') X.dock = true; }
     if (t >= MT.END) { finish('time'); const o = ev; ev = []; return o; }
     X.storm.r = stormR(t);
-    // 👁️ عين أبو جاسم: من الدقيقة 8، كل 90 ث يكشف حاملي الملحمي والأسطوري (12 ث) للكل — حتى الصيد ما يوگف
+    // 👁️ عين أبو جاسم: من وقت الشعلات، كل 90 ث يكشف حاملي الملحمي والأسطوري (12 ث) للكل — حتى الصيد ما يوگف
     if (t >= MT.FLARES && t >= (X.eyeNext || MT.FLARES)) { X.eyeNext = t + 90; X.eye = { until: t + 12, marks: X.P.filter((p) => (p.mode === 'walk' || p.mode === 'drive') && Object.keys(p.bag).some((k) => ORD[k].tier >= 2)).map((p) => ({ i: p.i, x: p.x, z: p.z, legend: Object.keys(p.bag).some((k) => ORD[k].tier === 3), team: p.team })) }; emit(['mEye', X.eye.marks.length]); if (X.eye.marks.length) ann('👁️', `عين أبو جاسم: ${X.eye.marks.length} حامل أغراض نادرة انكشفوا عالخريطة!`, 'red'); }
     if (X.eye && t > X.eye.until) X.eye = null;
     syncPlayer();

@@ -394,7 +394,7 @@ export function buildGeo(map = NATTA_ISLAND) {
   }
   // 🌉 جسور الطرق المعبّدة: سطح مستوي فوك النهر (والنهر يمشي جوّه)، وسياج على الجنبين
   for (const br of I.bridges) {
-    const y = SEA + br.y, pl = { x: br.x, z: br.z, c: br.c, s: br.s, hw: br.half, hd: br.hw + 0.55, y, bridge: true }; plats.push(pl); const ext = br.half + br.hw + 2; platGrid.addArea(pl, br.x - ext, br.z - ext, br.x + ext, br.z + ext);
+    const y = SEA + br.y, pl = { x: br.x, z: br.z, c: br.c, s: br.s, hw: br.half + 1.5, hd: br.hw + 0.55, y, bridge: true }; plats.push(pl); const ext = br.half + br.hw + 2; platGrid.addArea(pl, br.x - ext, br.z - ext, br.x + ext, br.z + ext);
     for (const sd of [-1, 1]) addBox({ x: br.x - br.s * sd * (br.hw + 0.75), z: br.z + br.c * sd * (br.hw + 0.75), hw: br.half - 0.5, hd: 0.14, rot: Math.atan2(br.s, br.c), h: 1.1 });
   }
   // 🏁 السفاري: جدار التايرات وأعمدة قوس البداية (الأعلام مرنة: تنطوي، ما توكّف)
@@ -408,6 +408,7 @@ export function buildGeo(map = NATTA_ISLAND) {
   // ---------------- 🌲 الغطاء النباتي: يتولد قطعة قطعة (32 م) حوالين اللاعب، ونفسه دايماً (بذرة ثابتة)، بمقاسات حقيقية
   const VC = 32, vcells = new Map(), vseed = (map.seed || 1) * 2654435761;
   const inValleyBox = (x, z) => { const lx = x - V.x, lz = z - V.z; return lx > -66 && lx < V.VL + 30 && Math.abs(lz) < 46; };
+  const coverNear2 = (x, z) => { for (const c of cover) if (Math.abs(c.x - x) < 4.5 && Math.abs(c.z - z) < 4.5) return true; return false; };
   function vegCell(ci, cj) {
     const key = gk(ci, cj); let c = vcells.get(key); if (c) return c;
     c = { ci, cj, x: (ci + 0.5) * VC, z: (cj + 0.5) * VC, items: [], colls: [], on: false };
@@ -418,13 +419,14 @@ export function buildGeo(map = NATTA_ISLAND) {
       if (Math.abs(x) > HALF - 20 || Math.abs(z) > HALF - 20 || inValleyBox(x, z)) continue;
       const mr = M.rad(x, z);
       if (mr < M.edge + 5) { if (mr < M.RP + 3 || M.inMaze(x, z) || !clearOfTrail(x, z, 1.4) || bridgeAt(x, z)) continue; }
-      if (I.reserved(x, z) || underZip(x, z)) continue;
+      if (I.reserved(x, z) || underZip(x, z) || coverNear2(x, z)) continue; // (ما يتداخل ويّا صخور الكمائن)
       const y = H(x, z), a = y - SEA;
       if (a > -1 && a < 0.35 && roll > 0.6) { const fl = I.flora(x, z, a, 0, 0); if (fl.reed > 0 && r() < fl.reed) c.items.push({ t: 'reed', x, y: y - 0.1, z, s: 0.8 + sc * 0.6, ry }); continue; }
       if (a < 0.35) continue;
       const sl = Math.hypot(H(x + 1.5, z) - y, H(x, z + 1.5) - y) / 1.5;
       const fl = I.flora(x, z, a, I.coastS(x, z), sl);
       if (mr < M.edge + 5 && y > M.B0 + 74 * M.S) fl.t *= 0.35; // راس المخروط صخري
+      fl.t *= fl.t > 0.6 ? 0.42 : 0.28; fl.b *= 0.7; // 🌳 شجر أقل بكثير: السيارة تمشي براحة، والحشيش والزهور تملّي المكان
       if (roll < fl.t) {
         let w = fl.pine + fl.oak + fl.palm + fl.olive; for (const id of SPECIES_IDS) w += fl[id] || 0; w = w || 1; let u = sp * w, t = 'olive';
         if ((u -= fl.pine) < 0) t = 'pine'; else if ((u -= fl.oak) < 0) t = 'oak'; else if ((u -= fl.palm) < 0) t = 'palm'; else if ((u -= fl.olive) < 0) t = 'olive'; else for (const id of SPECIES_IDS) if ((u -= fl[id] || 0) < 0) { t = id; break; }
@@ -449,6 +451,75 @@ export function buildGeo(map = NATTA_ISLAND) {
     }
     return false;
   }
+
+  // ================================================================ 🌿🌼 المرج: حشيش قصير وطويل وزهور برية (طبيعية، حسب المكان)
+  // الحشيش القصير يغطي المراعي، والطويل (80–140 سم) ببقع طبيعية — بالتلال وسفوح الجبل وحوالين الصخور: تختبي بيه للكمين.
+  // الزهور ببقع من نفس النوع (مثل الطبيعة): كل نوع بموطنه (ارتفاع، قرب ماي، تلال، ساحل، حقول).
+  const AR = I.areas, MC = 16, mcells = new Map();
+  const zoneW = (Z, x, z) => (Z ? smooth(Z.r, Z.r * 0.6, Math.hypot(x - Z.x, z - Z.z)) : 0);
+  const coverNear = (x, z) => { for (const c of cover) if (Math.abs(c.x - x) < 9 && Math.abs(c.z - z) < 9) return true; return false; };
+  /** 🌾 كثافة الحشيش الطويل هنا (0..1) — نفسها للرسم وللاختباء */
+  function tallK(x, z) {
+    const a = H(x, z) - SEA; if (a < 0.6) return 0;
+    let k = smooth(0.53, 0.66, fbm(x * 0.011 + 31, z * 0.011 - 17));
+    k = Math.max(k, zoneW(AR.HILLS, x, z) * smooth(0.42, 0.56, fbm(x * 0.017 - 5, z * 0.017 + 9)));
+    const mr = M.rad(x, z); if (mr > M.foot - 40 && mr < M.edge + 260) k = Math.max(k, smooth(0.45, 0.58, fbm(x * 0.02 + 3, z * 0.02 + 8)) * 0.95); // سفوح الجبل: كمائن
+    k = Math.max(k, zoneW(AR.WHEAT, x, z)); // سهل السنابل
+    k *= 1 - zoneW(AR.VILLAGE, x, z) * 0.9; k *= 1 - smooth(0.6, 0.85, forestAt(x, z)) * 0.7;
+    return k;
+  }
+  function blockedMeadow(x, z, y) {
+    if (Math.abs(x) > HALF - 20 || Math.abs(z) > HALF - 20 || inValleyBox(x, z)) return true;
+    const mr = M.rad(x, z); if (mr < M.edge + 5) { if (mr < M.RP + 2 || M.inMaze(x, z) || !clearOfTrail(x, z, 0.5)) return true; }
+    if (I.reserved(x, z)) return true;
+    const rd = I.nearRoad(x, z); if (rd && rd.d < rd.hw + (rd.road && rd.road.paved ? 1.1 : 0.35)) return true;
+    const rv = I.nearRiver(x, z); if (rv && rv.d < rv.w + 0.4) return true;
+    if (I.safari.fieldK(x, z, I.coastS(x, z)) > 0.15) return true;
+    const pl = platAt(x, z); if (pl && pl.y > y - 0.3) return true;
+    return false;
+  }
+  // الزهور: [النوع، شرط الموطن]
+  const FLOWER_HABITAT = [
+    ['poppy', (e) => e.a < 150 && e.forest < 0.5 ? 1 : 0], // خشخاش أحمر: حقول ومراعي واطية
+    ['anemone', (e) => e.a < 200 && e.forest < 0.7 ? 0.9 : 0], // شقائق النعمان
+    ['chamomile', (e) => e.a < 130 ? 1 : 0], // بابونج
+    ['daisy', (e) => e.a < 110 ? 0.8 : 0], // أقحوان أصفر (ترنجان)
+    ['mustard', (e) => e.a < 120 && e.forest < 0.3 ? 0.7 : 0], // خردل بري أصفر
+    ['cornflower', (e) => e.wheat > 0.2 || (e.a < 90 && e.forest < 0.3) ? 0.8 : 0], // قنطريون أزرق
+    ['saffron', (e) => e.a > 30 && e.a < 280 ? 1 + e.hills : 0], // زعفران
+    ['tulip', (e) => e.a > 110 && e.a < 460 ? 1 + e.mount : 0], // توليب جبلي أحمر
+    ['iris', (e) => e.wet > 0 ? 1.6 * e.wet : 0], // سوسن قرب الماي
+    ['thyme', (e) => e.thyme + e.hills * 0.6 + (e.sl > 0.35 && e.a > 40 ? 0.4 : 0)], // زعتر بري
+    ['narcissus', (e) => e.coast ? 1.3 : 0], // نرجس ساحلي
+  ];
+  function meadowCell(ci, cj) {
+    const key = gk(ci, cj); let c = mcells.get(key); if (c) return c;
+    c = { items: [] }; const r = rng(((ci * 92837111) ^ (cj * 689287499) ^ (vseed + 77)) >>> 0), x0 = ci * MC, z0 = cj * MC;
+    const cx = x0 + MC / 2, cz = z0 + MC / 2, ya = H(cx, cz), a = ya - SEA;
+    if (a < 0.4) { mcells.set(key, c); return c; }
+    const s = I.coastS(cx, cz), sl0 = slope(cx, cz), fl = I.flora(cx, cz, a, s, sl0), forest = Math.min(1, fl.t / 0.8);
+    const coast = s < 110 && a < 6, wheat = zoneW(AR.WHEAT, cx, cz), hills = zoneW(AR.HILLS, cx, cz);
+    const meadow = smooth(0.3, 0.6, fbm(cx * 0.006 - 13, cz * 0.006 + 4)) * 0.6 + 0.4;
+    let shortN = Math.round((coast ? 10 : 150 * meadow * (1 - forest * 0.55)) * (a > 380 ? 0.35 : 1) * (sl0 > 0.8 ? 0.4 : 1));
+    // بقع الزهور: نوع واحد بالبقعة (يتبدّل بالمسافة)
+    const rv = I.nearRiver(cx, cz), wet = Math.max(rv ? smooth(rv.w + 30, rv.w + 2, rv.d) : 0, zoneW(AR.MARSH, cx, cz) * 0.8, zoneW({ x: AR.LAKE.x, z: AR.LAKE.z, r: AR.LAKE.r + 60 }, cx, cz) * 0.7);
+    const env = { a, forest, wheat, hills, coast, wet, sl: sl0, thyme: Math.hypot(cx - AR.THYME.x, cz - AR.THYME.z) < 320 ? 1.6 : 0, mount: M.rad(cx, cz) < M.edge + 300 ? 1 : 0 };
+    const patch = smooth(0.5, 0.66, fbm(cx * 0.018 + 77, cz * 0.018 - 41)) * (1 - forest * 0.6);
+    let flower = null, fN = 0;
+    if (patch > 0.05) { const opts = FLOWER_HABITAT.map(([id, f]) => [id, f(env)]).filter((o) => o[1] > 0); if (opts.length) { const tot = opts.reduce((q, o) => q + o[1], 0); let u = vnoise(Math.floor(cx / 48) * 1.7 + 3.1, Math.floor(cz / 48) * 1.3 - 7.7) * tot; for (const o of opts) { if ((u -= o[1]) <= 0) { flower = o[0]; break; } } flower = flower || opts[0][0]; fN = Math.round(patch * 34); } }
+    const TT = 64, tries = shortN + TT + fN;
+    for (let k = 0; k < tries; k++) {
+      const x = x0 + r() * MC, z = z0 + r() * MC, y = H(x, z), sc = r(), ry = r() * TAU;
+      if (y - SEA < 0.45 || blockedMeadow(x, z, y)) continue;
+      const sl = slope(x, z); if (sl > 1.15) continue;
+      if (k < shortN) { c.items.push({ t: coast ? 'gD' : 'gS', x, y: y - 0.03, z, s: 0.75 + sc * 0.6, ry }); continue; }
+      if (k < shortN + TT) { if (coast) continue; const tk = tallK(x, z); if (tk > 0.5 && r() < Math.min(1, (tk - 0.4) * 1.6) || (coverNear(x, z) && r() < 0.5)) c.items.push({ t: wheat > 0.5 ? 'gW' : 'gT', x, y: y - 0.05, z, s: 0.8 + sc * 0.45, ry }); continue; }
+      if (flower) c.items.push({ t: 'f_' + flower, x, y: y - 0.02, z, s: 0.8 + sc * 0.45, ry });
+    }
+    mcells.set(key, c); if (mcells.size > 6000) { let n = 0; for (const kk of mcells.keys()) { mcells.delete(kk); if (++n > 2500) break; } }
+    return c;
+  }
+  const tallGrassAt = (x, z) => { const k = tallK(x, z); return k > 0.5 && !blockedMeadow(x, z, H(x, z)) ? k : 0; };
   let vegAt = null;
   /** نفعّل عوائق الشجر حوالين نقطة (وننطّي البعيدة)، ونمسح الذاكرة البعيدة كلش */
   function ensureVeg(x, z, rad = 170) {
@@ -672,6 +743,6 @@ export function buildGeo(map = NATTA_ISLAND) {
   return {
     SKY, gate, CAR_F,
     map, HALF, M, V, H, slope, plains, surfaceAt, groundKind: (x, z, y) => { const k = groundKind(x, z, y); return WET.wet && (k === 'grass' || k === 'trail' || k === 'track' || k === 'forest' || k === 'dune' || k === 'sand') ? 'mud' : k; }, wetState: WET, water, collide, colliders, addColl, removeColl: (c) => { cgrid.remove(c); const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }, tallNear, cgrid,
-    veg, forestAt, restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors, cover,
+    veg, forestAt, restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors, cover, meadowCell, MC, tallGrassAt,
   };
 }

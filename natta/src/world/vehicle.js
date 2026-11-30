@@ -10,18 +10,20 @@ import { clamp, lerp, damp, angDiff } from '../lib3d.js';
 // مقاسات حقيقية (مرجع: بكي صحراوي «سايد باي سايد» بطول 3.38 م):
 export const BUGGY = {
   L: 3.38, W: 1.69, H: 1.68, WB: 2.59, track: 1.42, R: 0.356, clearance: 0.356,
-  mass: 1050, // نسخة «رزينة» برمائية: شاصي أثقل وطوافات بالأبواب + السايق
-  hp: 200, power: 140000, // واط واصلة للتايرات (~190 حصان من 200، مثل Maverick R)
-  fMax: 10500, // أقصى قوة دفع بالسرعات الواطية (نيوتن)
+  mass: 1500, // 🧱 نسخة ثگيلة ورزينة: شاصي حديد + قفص حماية + طوافات بالأبواب + السايق
+  hp: 290, power: 200000, // نفس التسارع والسرعة القديمة (القوة تكبر ويّا الوزن)
+  fMax: 15000, // أقصى قوة دفع بالسرعات الواطية (نيوتن)
   vmax: 44, // ~158 كم/س
   vrev: 7.5,
   droop: 0.3, bump: 0.2, // مشوار التعليق: 30 سم نزول + 20 سم صعود
-  K: 21000, C: 2900, // نابض وممتص لكل تاير (~1.4 هرتز، ممتص أقوى = ما ينطط)
-  Ip: 1300, Ir: 560, hcg: 0.36, // عزم القصور ومركز ثقل واطي = ثابت ما يتمايل
-  ARB: 30000, // عمود موازنة (anti-roll): يقاوم الميلان بالدوران
+  K: 30000, C: 5200, // نابض وممتص لكل تاير (~1.4 هرتز، ممتص قوي = ما ينطط ولا يرتد)
+  Ip: 2300, Ir: 1050, hcg: 0.3, hcgL: 0.16, // عزم قصور كبير + مركز ثقل واطي جداً (البطارية والخزان تحت) = ما ينقلب
+  ARB: 60000, // عمود موازنة (anti-roll) قوي: يقاوم الميلان بالدوران
+  brakeK: 1.2, // فرامل قوية (أقراص بأربع تايرات + ABS)
+  holdV: 1.3, // تحت هالسرعة بلا بنزين: يمسك مكانه (Auto-Hold) — ما يسرح وحده بالمنحدر
   CdA: 1.0, // ½ρ·Cd·A
   // 🌊 برمائي: يطوف (خط الماي عند محور التاير تقريباً)، والتايرات تدفعه مثل المجاديف + مروحة نفاثة ورا
-  float: { s0: 0.42, thrust: 7200, rev: 3200, dragQ: 78, dragL: 260, turn: 0.95, vmax: 9.6 },
+  float: { s0: 0.42, thrust: 10300, rev: 4600, dragQ: 111, dragL: 370, turn: 0.95, vmax: 9.6 },
   steerMax: 0.6, // ~34° زاوية التاير
   seat: { ox: -0.22, oz: -0.36, oy: -0.47 }, // مكان السايق: يسار (المقود يسار)، الأرضية تحت مقعده
   door: { ox: -0.22, oz: -1.25 },
@@ -93,10 +95,11 @@ export function createBuggy(G, spawn) {
       if (ty > 0.05) { car.throttle = ty; car.brake = car.vf < -0.6 ? ty : 0; car.gear = car.vf < -0.6 ? 'R' : 'D'; }
       else if (ty < -0.05) { if (car.vf > 0.6) { car.brake = -ty; car.throttle = 0; } else { car.brake = 0; car.throttle = ty; car.gear = 'R'; } }
       else { car.throttle = 0; car.brake = 0; if (Math.abs(car.vf) < 0.3) car.gear = 'N'; }
-      car.hand = !!inp.hand;
+      car.hand = !!inp.hand; car.stop = !!inp.brake; // 🛑 زر البريك: يوگف بالمكان ويمسك
+      if (car.stop) { car.brake = 1; car.throttle = 0; }
       const vabs = Math.abs(car.vf), dmax = B.steerMax / (1 + vabs / 13);
       car.steer = damp(car.steer, sx * dmax, Math.abs(sx * dmax) > Math.abs(car.steer) ? 7 : 9, dt);
-    } else { car.throttle = 0; car.brake = car.engine ? 0 : 1; car.hand = !car.engine; car.steer = damp(car.steer, 0, 4, dt); if (Math.abs(car.vf) < 0.3) car.gear = 'N'; }
+    } else { car.stop = false; car.throttle = 0; car.brake = car.engine ? 0 : 1; car.hand = !car.engine; car.steer = damp(car.steer, 0, 4, dt); if (Math.abs(car.vf) < 0.3) car.gear = 'N'; }
     const moving = Math.hypot(car.vx, car.vz) > 0.05 || Math.abs(car.vy) > 0.05 || car.air || Math.abs(car.wp) > 0.02 || Math.abs(car.wr) > 0.02;
     if (!car.driven && !moving && car.sleep) { car.rpm = car.engine ? damp(car.rpm, 1100, 3, dt) : 0; return ev.splice(0); }
     car.sleep = false;
@@ -130,8 +133,9 @@ export function createBuggy(G, spawn) {
     if (nc) { // عمود الموازنة (نسبة لميلان الگاع، مو للأفق) + 🛡️ نظام اتزان: إذا مال أكثر من الگاع يرجّعه
       const gRoll = Math.atan(((wheels[1].g + wheels[3].g) - (wheels[0].g + wheels[2].g)) / 2 / B.track), gPitch = Math.atan(((wheels[0].g + wheels[1].g) - (wheels[2].g + wheels[3].g)) / 2 / B.WB);
       const er = car.roll - gRoll, ep = car.pitch - gPitch;
-      Mr -= B.ARB * er * (nc / 4) + (Math.abs(er) > 0.18 ? B.ARB * 2.5 * (er - Math.sign(er) * 0.18) : 0) + (Math.abs(car.roll) > 0.6 ? B.ARB * 3 * (car.roll - Math.sign(car.roll) * 0.6) : 0);
-      if (Math.abs(ep) > 0.2) Mp -= B.ARB * 2.5 * (ep - Math.sign(ep) * 0.2);
+      Mr -= B.ARB * er * (nc / 4) + (Math.abs(er) > 0.12 ? B.ARB * 4 * (er - Math.sign(er) * 0.12) : 0) + (Math.abs(car.roll) > 0.5 ? B.ARB * 5 * (car.roll - Math.sign(car.roll) * 0.5) : 0) + car.wr * B.Ir * 3; // + ممتص للميلان: ما يتأرجح
+      if (Math.abs(ep) > 0.16) Mp -= B.ARB * 3.5 * (ep - Math.sign(ep) * 0.16);
+      Mp -= car.wp * B.Ip * 2.2;
       if (Math.abs(car.pitch) > 0.72) Mp -= B.ARB * 3 * (car.pitch - Math.sign(car.pitch) * 0.72); // ما يوگف على ذيله ولا على خشمه
     }
     // ---- 🌊 الطفو: إذا الماي أعلى من أسفل التايرات، يدفعه لفوك (أرخميدس) ويهدّي الحركة العمودية
@@ -158,18 +162,21 @@ export function createBuggy(G, spawn) {
       else if (car.throttle < 0 && car.engine) { if (vf > -B.vrev) aF += Math.max(-B.fMax * 0.8 * -car.throttle, -tracMax) / m; } // ريوس بقوة المحرك (يطلع حتى من النزلات)
       // فرامل وفرامل يد
       const sgn = vf > 0 ? 1 : -1;
-      let Fb = car.brake * 0.92 * tracMax + (car.hand ? 0.45 * tracMax * 0.5 : 0);
+      let Fb = car.brake * B.brakeK * (car.stop ? 1.35 : 1) * tracMax + (car.hand ? 0.45 * tracMax * 0.5 : 0); // زر البريك = فرملة طوارئ
       if (!car.driven && !car.engine) Fb = Math.max(Fb, tracMax); // واكفة: هاندبريك
+      const hold = (car.driven && car.throttle === 0 && Math.abs(vf) < B.holdV) || car.stop && Math.abs(vf) < 2.5 || (!car.driven && Math.abs(vf) < 1.5); // 🅿️ يمسك مكانه
       // تدحرج + هوا + ماي
-      const Fr = crr0 * N + (car.depth > 0.12 ? 320 * Math.min(car.depth, 0.8) * Math.abs(vf) : 0) + (car.driven && car.throttle === 0 && car.brake === 0 ? m * 0.9 : 0); // + كبح المحرك (CVT) لمن تشيل رجلك
+      const Fr = crr0 * N + (car.depth > 0.12 ? 320 * Math.min(car.depth, 0.8) * Math.abs(vf) : 0) + (car.driven && car.throttle === 0 && car.brake === 0 ? m * 1.7 : 0); // + كبح المحرك (CVT) لمن تشيل رجلك
       const dvb = ((Fb + Fr) / m) * dt;
       vf += aF * dt; vf -= (B.CdA * vf * Math.abs(vf) / m) * dt;
       if (Math.abs(vf) <= dvb && (car.throttle === 0 || !car.engine)) vf = 0; else vf -= sgn * Math.min(dvb, Math.abs(vf));
+      if (hold && Math.hypot(aF - aSlope, aSlope) * m < tracMax * 1.05 + 1) { vf = damp(vf, 0, 9, dt); if (Math.abs(vf) < 0.05) vf = 0; } // التايرات ماسكة: ما يتدحرج ولا يزحف
       // جانبي: التايرات تلغي الانزلاق لحد حد التماسك (فرامل اليد تقلّل تماسك الورا)
       vl += aL * dt;
       const latMax = (mu * g0 * grip * (car.hand ? 0.55 : 1) * dt) / nn;
       const vlBefore = vl;
       vl -= clamp(vl, -latMax, latMax);
+      if (hold) vl = damp(vl, 0, 9, dt); // واكف: ما يتزحلق جانبي بالمنحدر
       car.slip = Math.abs(vl) * 0.8 + Math.abs(vlBefore) * 0.2 + (car.throttle > 0.6 && Math.abs(vf) < 5 && !HARD.has(car.kind) ? (1 - Math.abs(vf) / 5) * 2.5 * car.throttle : 0) + (car.hand && Math.abs(vf) > 3 ? 1.5 : 0) + (car.brake > 0.8 && Math.abs(vf) > 8 ? 1.2 : 0);
       // الاتجاه: الدراجة المبسطة + حد التماسك (بالسرعة العالية ما يلف حاد = أندرستير)
       let wt = vf * Math.tan(car.steer) / B.WB;
@@ -179,7 +186,7 @@ export function createBuggy(G, spawn) {
       if (sub0 > 0.12 && grip < 1) { const k = clamp((sub0 - 0.12) / 0.25, 0, 1) * (1 - grip), tk = clamp(Math.abs(vf) / 2.5, 0.35, 1) * (vf < -0.3 ? -1 : 1); car.yawRate = damp(car.yawRate, (car.steer / B.steerMax) * B.float.turn * tk, 2.4 * k, dt); vl *= Math.exp(-2.6 * k * dt); } // نص طايف: يلف مثل القارب + التايرات
       // لحظة الجسم من التسارع: يرفع راسه لمن تدوس، ويدنّك لمن تفرمل، ويميل بالدوران
       const along = (vf - vf0) / dt - aSlope, alat = vf * car.yawRate;
-      Mp += m * along * B.hcg; Mr += m * alat * B.hcg;
+      Mp += m * along * B.hcg; Mr += m * clamp(alat, -9, 9) * B.hcgL;
     } else if (car.float) { // 🚤 بالماي: دفع من التايرات والمروحة، سحب الماي، جسم يمنع الانزلاق الجانبي، ويلف مثل القارب
       const W = B.float, T = !car.engine ? 0 : car.throttle > 0 ? W.thrust * car.throttle : car.throttle < 0 ? -W.rev * -car.throttle : 0;
       vf += ((T - W.dragQ * vf * Math.abs(vf) - W.dragL * vf * 0.1) / m) * dt * 1;
@@ -196,7 +203,7 @@ export function createBuggy(G, spawn) {
     // ---- عمودي وميلان
     car.vy += (Fsum / m - g0) * dt;
     car.wp += (Mp * Math.cos(car.pitch) / B.Ip) * dt; car.wr += (Mr * Math.cos(car.roll) / B.Ir) * dt;
-    if (car.air) { car.wp *= 1 - 1.6 * dt; car.wr *= 1 - 2.4 * dt; car.wp += -(car.pitch + 0.04) * 2.6 * dt; car.wr += -car.roll * 4.5 * dt; } // بالهوا: يعدل نفسه (مركز ثقل واطي ووزن موزّع) فينزل على تايراته
+    if (car.air) { car.wp *= 1 - 1.6 * dt; car.wr *= 1 - 2.4 * dt; car.wp += -(car.pitch + 0.04) * 2.6 * dt; car.wr += -car.roll * 6 * dt; } // بالهوا: يعدل نفسه (مركز ثقل واطي ووزن موزّع) فينزل على تايراته
     else if (!car.float) { car.wp *= 1 - 2.2 * dt; car.wr *= 1 - 2.6 * dt; } // ثابت: يهدى بسرعة بعد كل مطب
     // ---- تحريك
     const ox = car.x, oz = car.z, ovy = car.vy;
@@ -231,7 +238,7 @@ export function createBuggy(G, spawn) {
   function bump(v, nx, nz) {
     // نشيل الحركة باتجاه الحايط + شوية ارتداد
     const vn = car.vx * nx + car.vz * nz;
-    if (vn < 0) { car.vx -= 1.2 * vn * nx; car.vz -= 1.2 * vn * nz; }
+    if (vn < 0) { car.vx -= 1.0 * vn * nx; car.vz -= 1.0 * vn * nz; const k = clamp(1 - (-vn) * 0.06, 0.55, 1); car.vx *= k; car.vz *= k; } // ثگيلة: تلزم بالحايط/الشجرة بلا ارتداد، وتخسر شوية سرعة من الحك
     const vfNew = car.vx * Math.cos(car.yaw) + car.vz * Math.sin(car.yaw); car.vf = vfNew;
     if (-vn > 3.5 && car.crashT <= 0) { ev.push(['carCrash', +(-vn).toFixed(1)]); car.crashT = 0.6; }
   }
@@ -249,7 +256,7 @@ export function createBuggy(G, spawn) {
       if (bl < 1e-4) return;
       car.x += bx; car.z += bz;
       bump(Math.hypot(car.vx, car.vz), bx / bl, bz / bl);
-      car.yawRate = car.yawRate * 0.6 + (bo ? -Math.sign(bo) * ((bz * Math.cos(car.yaw) - bx * Math.sin(car.yaw)) / bl) * Math.min(1.2, Math.abs(car.vf) * 0.08) : 0); // ضربة بالزاوية تلفّها
+      car.yawRate = car.yawRate * 0.5 + (bo ? -Math.sign(bo) * ((bz * Math.cos(car.yaw) - bx * Math.sin(car.yaw)) / bl) * Math.min(0.45, Math.abs(car.vf) * 0.03) : 0); car.wr *= 0.5; car.wp *= 0.5; // ضربة بالزاوية تلفّها شوية (ثگيلة)
     }
   }
   /** مكان السايق بالعالم (يتحرك ويّا ميلان الجسم) */

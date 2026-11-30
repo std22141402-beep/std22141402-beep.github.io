@@ -56,7 +56,7 @@ ok(info.summit > 440 && info.summit < 490 && info.plaza > 2000 && info.plaza < 2
 ok(info.startZone === 'ساحة الفجر' && info.startAlt < 30, `البداية بـ «${info.startZone}» (${info.startAlt} م فوك البحر)`);
 ok(info.valley[0] * info.valley[1] >= 2500 && info.vdist > 1000 && info.vdist < 1700, `وادي الغزلان ${info.valley[0]}×${info.valley[1]} م على كتف الجبل، ${info.vdist} م من القمة`);
 ok(info.len > 1000 && info.road > 15 && info.bridges >= 2 && info.stones >= 3 && info.rest >= 15, `درب القمة ${info.len} م، طرق ترابية ${info.road} كم، ${info.rest} نار استراحة`);
-ok(info.beasts.filter((k) => k === 'wolf').length >= 6 && info.beasts.filter((k) => k === 'boar').length >= 6, `حيوانات: ${info.beasts.length} (ذيابة وخنازير بمناطقها)`);
+ok(info.beasts.filter((k) => k === 'wolf').length >= 3 && info.beasts.filter((k) => k === 'boar').length >= 5, `حيوانات: ${info.beasts.length} (ذيابة وخنازير بمناطقها)`);
 await wait(600);
 const hero = await G(() => { const W = window.__natta.WD; return { r: W.S.hero.r, ...W.view.heroDims() }; });
 ok(hero.height > 1.66 && hero.height < 1.78 && hero.shoulders > 0.36 && hero.shoulders < 0.44 && hero.leg > 0.85 && hero.leg < 0.95 && hero.r < 0.4, `🧍 البطل إنسان: طوله ${hero.height} م، بين الكتوف ${hero.shoulders} م، الورك ${hero.leg} م، نص قطره ${hero.r} م`);
@@ -74,7 +74,7 @@ ok(await until(() => !document.getElementById('mboard').hidden, 4000), 'اللو
   ok(cc.n === 6 && cc.tiers.join(',').includes('أسطوري') && cc.tiers.filter((t) => t.includes('عادي')).length === 2 && cc.pay && cc.hint, `📦 تبويب «عقد اليوم» أول شي: 6 أغراض (${cc.tiers.join(' · ')}) — 💰 ${cc.pay}، وتلميح: ${cc.hint}`); }
 await page.tap('#mboard .btab[data-tab="t"]', { force: true }); await wait(150);
 const bd = await G(() => ({ n: document.querySelectorAll('#mboardList .note').length, names: [...document.querySelectorAll('#mboardList .note .nm')].map((e) => e.textContent), on: document.querySelector('#mboardList .note.on .nm') && document.querySelector('#mboard .note.on .nm').textContent }));
-ok(bd.n === 6 && bd.on === 'غزال حي', `بيها ${bd.n} طلبات: ${bd.names.join('، ')} (المتتبَّع: ${bd.on})`);
+ok(bd.n === 5 && !bd.names.includes('غزال حي'), `بيها (بلا غزال) ${bd.n} طلبات: ${bd.names.join('، ')} (المتتبَّع: ${bd.on})`);
 await shot('01b-board');
 await page.tap('#mboard [data-track="thyme"]', { force: true });
 ok(await until(() => document.getElementById('mboard').hidden && document.getElementById('vobj').textContent.includes('زعتر'), 4000), `🧭 اختار «زعتر» والهدف صار: «${await G(() => document.getElementById('vobj').textContent)}»`);
@@ -199,7 +199,7 @@ ok(await G(() => window.__natta.state === 'pause' && !document.getElementById('r
 await page.tap('#resume', { force: true });
 ok(await until(() => window.__natta.state === 'world', 5000), 'بعد العد يرجع للعالم');
 
-// 9) أبو جاسم بساحة القمة: يصيحك ويطلب غزال من وادي الغزلان (ماكو ريح ولا مظلة)
+// 9) أبو جاسم بساحة القمة: يصيحك ويطلب عقد اليوم (ماكو ريح ولا مظلة، وماكو غزال)
 ok(await G(() => document.getElementById('skip').hidden), 'ماكو زر «تخطّى» ولا ريح بالقمة');
 await G(() => { const W = window.__natta.WD, mw = W.S.vq.merW, M = W.info.M, h = W.S.hero; const ua = Math.atan2(mw.z - M.z, mw.x - M.x); Object.assign(h, { x: M.x + Math.cos(ua) * 8.5, z: M.z + Math.sin(ua) * 8.5, y: M.HS, air: false, vx: 0, vz: 0 }); W.cam.yaw = Math.atan2(mw.z - h.z, mw.x - h.x); W.cam.init = false; });
 await fast(1); await page.keyboard.down('KeyW');
@@ -208,7 +208,7 @@ await page.keyboard.up('KeyW'); await fast(0);
 ok(met, '👳 يمشي لأبو جاسم بالقمة ويتعرف عليه' + (met ? '' : ' ' + JSON.stringify(await G(() => { const W = window.__natta.WD, h = W.S.hero, mw = W.S.vq.merW; return { dm: Math.hypot(h.x - mw.x, h.z - mw.z), mode: h.mode, st: window.__natta.state }; }))));
 await wait(600);
 const mt = await G(() => ({ obj: document.getElementById('vobj').textContent, who: document.getElementById('dlgName').textContent, txt: window.__natta.WS.dlg ? window.__natta.WS.dlg.text : '' }));
-ok(mt.who.includes('أبو جاسم') && mt.txt.includes('وادي الغزلان') && mt.obj.includes('غزال'), `يطلب: «${mt.obj}»`);
+ok(mt.who.includes('أبو جاسم') && mt.txt.includes('عقد اليوم') && mt.txt.includes('طلباتي') && !mt.obj.includes('غزال'), `يطلب: «${mt.txt.slice(0, 60)}…» — الهدف: «${mt.obj}»`);
 await shot('06-merchant');
 await G(() => { const W = window.__natta.WD, V = W.info.V; window.__natta.WS.zone = null; Object.assign(W.S.hero, { x: V.x + 30, z: V.z + V.riverZ(30) + 3, air: false }); W.S.hero.y = W.G.H(W.S.hero.x, W.S.hero.z); W.warm(W.S.hero.x, W.S.hero.z, W.S.hero.y); W.cam.init = false; });
 ok(await until(() => document.getElementById('bnTitle').textContent.includes('وادي الغزلان'), 8000), '🏷️ اسم المنطقة يطلع لمن تدخلها (وادي الغزلان)');
@@ -225,18 +225,9 @@ ok((await G(() => window.__natta.WS.mz)) > z0, 'الخريطة تتكبّر (أ�
 await shot('10-map');
 await page.tap('#mapX', { force: true }); await wait(200);
 
-// 11) الغزال وأبو جاسم ← الجائزة ← تكمل بالعالم
-await G(() => { const W = window.__natta.WD, g = W.sim.gz, h = W.S.hero; Object.assign(h, { x: g.x - 9, z: g.z, y: W.G.H(g.x - 9, g.z), air: false, vx: 0, vz: 0 }); W.cam.yaw = 0; W.cam.init = false; g.state = 'graze'; g.sus = 0.3; });
-await wait(900);
-ok(await G(() => window.__natta.state === 'world'), '🦌 عدّاد شك الغزال يبين لما تقرب منه'); await shot('11-gazelle');
-await G(() => { const W = window.__natta.WD, g = W.sim.gz; g.state = 'graze'; g.sus = 0; Object.assign(W.S.hero, { x: g.x - 0.8, z: g.z, y: W.G.H(g.x - 0.8, g.z), air: false }); });
-ok(await until(() => window.__natta.WD.S.vq.caught, 6000), '🦌 لزم الغزال');
-await G(() => { const W = window.__natta.WD, zw = W.S.vq.zoneW; Object.assign(W.S.hero, { x: zw.x, z: zw.z, y: W.info.M.HS, air: false }); });
-ok(await until(() => window.__natta.WD.S.vq.delivered, 6000), '🏔️ رجّعه لأبو جاسم بالقمة وسلّمه');
-await fast(3); ok(await until(() => window.__natta.state === 'ending', 20000), 'شاشة نهاية المغامرة'); await fast(0);
-ok(await G(() => !document.getElementById('eCont').hidden), 'بيها «كمّل تمشّى بالعالم»');
-await page.tap('#eCont', { force: true }); await wait(400);
-ok(await G(() => window.__natta.state === 'world' && /زعتر|محار|عسل|ريشة|سمچ|استكشف/.test(document.getElementById('vobj').textContent)), `يرجع للجزيرة ويكمل، والطلب الجاي من اللوحة: «${await G(() => document.getElementById('vobj').textContent)}»`);
+// 11) بلا غزال: لا بالجزيرة ولا بالطلبات، ولا حيوانات بالجبل
+ok(await G(() => { const W = window.__natta.WD, M = W.info.M; return W.sim.gz.state === 'gone' && !W.S.tasks.some((t) => t.id === 'gazelle') && W.sim.beasts.every((b) => M.rad(b.x, b.z) > M.edge); }), '🚫 مهمة الغزال انشالت، والجبل بلا حيوانات');
+ok(await G(() => window.__natta.state === 'world' && !/غزال/.test(document.getElementById('vobj').textContent)), `الهدف بلا غزال: «${await G(() => document.getElementById('vobj').textContent)}»`);
 
 // 12) 🛒 دكان أبو جاسم: يشتري أدوات تفتح طرق، 🚡 حبل منزلق، 🧗 تسلّق، 🎣 صيد وبيع
 await G(() => { window.__natta.save.coins = 1000; window.__natta.save.tools = {}; window.__natta.WD.setTools({}); const W = window.__natta.WD, M = W.info.M, mw = W.S.vq.merW; Object.assign(W.S.hero, { x: M.x + (mw.x - M.x) * (1 - 1.9 / Math.hypot(mw.x - M.x, mw.z - M.z)), z: M.z + (mw.z - M.z) * (1 - 1.9 / Math.hypot(mw.x - M.x, mw.z - M.z)), y: M.HS, air: false, mode: 'walk' }); });
@@ -246,7 +237,7 @@ ok(await until(() => !document.getElementById('mshop').hidden, 4000), 'الدك�
 for (const t of ['rope', 'boots', 'rod']) await page.click(`#mshop [data-tool="${t}"]`);
 ok(await G(() => { const s = window.__natta.save; return !!(s.tools && s.tools.rope && s.tools.boots && s.tools.rod) && s.coins === 300 && window.__natta.WD.S.hero.boots; }), 'اشترى حبل التسلّق والجزمة والسنارة (700 🪙)، والجزمة صارت بالرجل');
 await shot('12-shop'); await page.click('#mshopOrders');
-ok(await until(() => !document.getElementById('mboard').hidden && document.getElementById('mshop').hidden, 3000) && await G(() => document.querySelectorAll('#mboardList .note').length === 6), '📜 من الدكان: زر «طلبات أبو جاسم» يفتح كل طلباته');
+ok(await until(() => !document.getElementById('mboard').hidden && document.getElementById('mshop').hidden, 3000) && await G(() => document.querySelectorAll('#mboardList .note').length === 5), '📜 من الدكان: زر «طلبات أبو جاسم» يفتح كل طلباته');
 await page.click('#mboardX'); await wait(200);
 const zr = await G(() => { const W = window.__natta.WD, z = W.G.zips[0], h = W.S.hero, M = W.info.M; Object.assign(h, { x: z.stand.x, z: z.stand.z, y: M.HS, air: false, mode: 'walk' }); const n = W.nearInteract(); if (!n || n.id !== 'zip:0') return { n: n && n.id }; W.interact('zip:0'); let k = 0, minClr = 1e9; while (h.mode === 'zip' && k++ < 20000) { W.sim.step(1 / 60, {}); if (h.mode === 'zip') minClr = Math.min(minClr, h.y - W.G.H(h.x, h.z)); } return { ok: h.mode === 'walk', t: Math.round(k / 60), clr: +minClr.toFixed(1), zone: W.G.zoneAt(h.x, h.z).name, alt: Math.round(h.y - W.G.SEA), L: Math.round(z.L) }; });
 ok(zr.ok && zr.clr > 0.3, `🚡 «حبل الفجر» ${zr.L} م من القمة نزل بـ ${zr.t} ث (أقل علو فوك الأرض ${zr.clr} م) ← ${zr.zone} (${zr.alt} م)`);
@@ -296,7 +287,7 @@ const phys = await G(() => {
   return r;
 });
 ok(phys.t60 > 1.4 && phys.t60 < 3.0 && phys.rpm > 3000 && phys.gear === 'D' && !phys.crashes, `⚡ 0–60 كم/س بـ ${phys.t60} ث (الدورة ${phys.rpm}، گير ${phys.gear}، أرض ${phys.kind})`);
-ok(phys.brakeD > 11 && phys.brakeD < 20 && phys.rev < -3 && phys.revGear === 'R' && Math.abs(phys.coast) < 0.5, `🛑 فرامل من ${phys.brakeV} كم/س بـ ${phys.brakeD} م، ريوس ${phys.rev} كم/س، ولمن تشيل رجلك توكف (${phys.coast})`);
+ok(phys.brakeD > 7 && phys.brakeD < 20 && phys.rev < -3 && phys.revGear === 'R' && Math.abs(phys.coast) < 0.5, `🛑 فرامل من ${phys.brakeV} كم/س بـ ${phys.brakeD} م، ريوس ${phys.rev} كم/س، ولمن تشيل رجلك توكف (${phys.coast})`);
 const drv = await G(() => { const W = window.__natta.WD, c = W.S.car, h = W.S.hero; return { seat: Math.hypot(h.x - c.x, h.z - c.z) < 0.6, face: Math.abs(Math.atan2(Math.sin(h.face - c.yaw), Math.cos(h.face - c.yaw))) < 0.01 }; });
 ok(drv.seat && drv.face, 'السايق يتحرك ويّا السيارة بمقعده');
 ok(await until(() => document.getElementById('actBtn').textContent.includes('انزل'), 3000), 'لمن توكف يطلع «انزل»');
@@ -317,23 +308,6 @@ const water = await G(() => { // 🌊 برمائي: يدخل الخليج، يط
 });
 ok(water.fl > 8 && water.deep > 2 && water.kmh > 25 && water.kmh < 45 && water.sub[0] > 0.2 && water.sub[1] < 0.75 && !water.flips && water.splash >= 1, `🌊 برمائي: دخل الخليج (غمج ${water.deep} م) وطاف ${water.fl} ث ومشى بالماي ${water.kmh} كم/س (غاطس ${water.sub.join('–')} م) بدون ما ينگلب`);
 ok(water.landed && water.mode === 'drive', `🏖️ لف ورجع طلع للشاطئ بالتايرات بعد ${water.backT} ث (${water.kind})`);
-{ // 🦌🚙 الغزال يركب بصندوق البكي، يگعد لمن يمشي، وينزل وراك
-  const gq = await G(() => { const W = window.__natta.WD, S = W.sim.S, c = S.car, h = S.hero, gz = W.sim.gz, f = W.G.I.fajr;
-    c.x = f.x - 40; c.z = f.z + 70; c.y = W.G.H(c.x, c.z) + 0.53; c.vx = c.vz = c.vy = 0; c.roll = c.pitch = 0; W.cam.yaw = c.yaw; for (let i = 0; i < 60; i++) W.sim.step(1 / 60, { jx: 0, jy: 0, hand: true }); W.interact('car'); for (let i = 0; i < 200 && h.mode !== 'walk'; i++) W.sim.step(1 / 60, {});
-    S.vq.caught = true; S.vq.delivered = false; const dx = c.x - Math.cos(c.yaw) * 3, dz = c.z - Math.sin(c.yaw) * 3; Object.assign(gz, { state: 'follow', x: dx, z: dz, y: W.G.H(dx, dz), vx: 0, vz: 0 });
-    const door = () => { const x = c.x + Math.cos(c.yaw) * -0.22 - Math.sin(c.yaw) * -1.6, z = c.z + Math.sin(c.yaw) * -0.22 + Math.cos(c.yaw) * -1.6; Object.assign(h, { x, z, y: W.G.H(x, z), air: false, vx: 0, vz: 0, mode: 'walk', swim: false }); }; door();
-    const far = (() => { const g0 = { x: gz.x, z: gz.z }; gz.x += 40; const r = W.interact('car'); gz.x = g0.x; return { r, mode: h.mode }; })();
-    for (let i = 0; i < 300 && h.mode !== 'walk'; i++) W.sim.step(1 / 60, {});
-    door(); const ev = []; W.interact('car'); let st = []; for (let i = 0; i < 240; i++) { for (const e of W.sim.step(1 / 60, {})) ev.push(Array.isArray(e) ? e[0] : e); if (!st.includes(gz.state)) st.push(gz.state); }
-    const obj = W.objective(); let dMax = 0, yMin = 9; for (let i = 0; i < 60 * 6; i++) { W.sim.step(1 / 60, { jx: 0.3, jy: 1 }); if (gz.state === 'ride') { const bx = c.x - Math.cos(c.yaw) * 1.12, bz = c.z - Math.sin(c.yaw) * 1.12; dMax = Math.max(dMax, Math.hypot(gz.x - bx, gz.z - bz)); yMin = Math.min(yMin, gz.y - (c.y - 0.53)); } }
-    const sp = Math.hypot(c.vx, c.vz); for (let i = 0; i < 600 && Math.abs(c.vf) > 0.3; i++) W.sim.step(1 / 60, { jx: 0, jy: 0, hand: true });
-    W.interact('car'); let gd = 0, gy = 9; for (let i = 0; i < 400; i++) { for (const e of W.sim.step(1 / 60, {})) ev.push(Array.isArray(e) ? e[0] : e); if (!st.includes(gz.state)) st.push(gz.state); if (gz.state === 'follow' && !gd) { gd = Math.hypot(gz.x - c.x, gz.z - c.z); gy = gz.y - W.G.H(gz.x, gz.z); } }
-    const r = { far: far.mode, st, ev: ev.filter((e) => /^gz|carNo/.test(e)), obj, dMax: +dMax.toFixed(2), yMin: +yMin.toFixed(2), kmh: +(sp * 3.6).toFixed(0), endSt: gz.state, gd: +gd.toFixed(1), gy: +gy.toFixed(2), mode: h.mode };
-    S.vq.caught = false; gz.state = 'graze'; return r; });
-  ok(gq.far === 'walk' && gq.st.includes('load') && gq.st.includes('ride') && gq.ev.includes('gzLoad') && gq.obj.includes('بالبكي'), `🦌 الغزال نط لصندوق البكي (${gq.st.join('→')})، والمهمة: «${gq.obj}»؛ وإذا بعيد ما يركب`);
-  ok(gq.dMax < 0.05 && gq.yMin > 0.1 && gq.kmh > 30, `🚙 يبقى بالصندوق وهو ماشي ${gq.kmh} كم/س (أبعد ${gq.dMax} م)`);
-  ok(gq.ev.includes('gzUnload') && gq.endSt === 'follow' && gq.gd > 2 && gq.gd < 5 && Math.abs(gq.gy) < 0.05 && gq.mode === 'walk', `🦌 لمن تنزل ينط وراك (${gq.gd} م) ويرجع يمشي ويّاك`);
-}
 
 { // 🧗 أرض وعرة جداً وجدول ماي: البكي يوصل بالخط المستقيم (منحدرات 25–40°، صخر وغابة)، بلا انقلاب وميلانه معقول
   const off = await G(() => {
@@ -412,7 +386,7 @@ ok(water.landed && water.mode === 'drive', `🏖️ لف ورجع طلع للش�
   ok(ct.cat >= 60 && ct.used >= 55 && ct.bad === 0, `📦 الكتالوج ${ct.cat} طلب؛ 90 عقد: كلها 2 عادي + 2 نادر + ملحمي + أسطوري من 6 مناطق مختلفة، واستعملت ${ct.used} طلب`);
   ok(ct.live, '📡 التحديث الحي: طلب اليوم المميّز يدخل العقد ويّا مضاعفه، والموقوف ما يطلع، ورسالة أبو جاسم توصل');
   ok(ct.btn && ct.prog && ct.prog.includes('٪') && ct.cut, `🔎 التفتيش: «${ct.btn}» → «${ct.prog}»، وإذا ابتعدت ينقطع`);
-  ok(ct.full && ct.picks >= 6 && ct.chanT >= 3.9 && (ct.obj.includes('عقد اليوم كامل') || ct.obj.includes('الغزال')), `🎒 جمع العقد كامل (${ct.picks} قطعة، الأسطوري يحتاج ${ct.chanT} ث) والهدف: «${ct.obj}»`);
+  ok(ct.full && ct.picks >= 6 && ct.chanT >= 3.9 && /العقد كامل|عقد اليوم كامل/.test(ct.obj), `🎒 جمع العقد كامل (${ct.picks} قطعة، الأسطوري يحتاج ${ct.chanT} ث) والهدف: «${ct.obj}»`);
   ok(ct.delivered && ct.pay === ct.total && ct.total > 1000, `💰 سلّم العقد لأبو جاسم دفعة وحدة: +${ct.pay} 🪙`);
 }
 

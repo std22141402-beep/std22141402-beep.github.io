@@ -82,8 +82,8 @@ await shot('02-fight');
 // 2.4) الرجعة للسما بالتنافس: نكمّل عقد فريقك، الشعلة (من الدقيقة 8)، السلّة، الحرس، الصعود، الفوز والاحتفال
 const rs = await G(() => {
   const W = window.__natta.WD, X = W.match.X, MA = W.match, h = W.S.hero, me = X.P[0], T = X.teams[0];
-  const early = (() => { if (X.t >= 480) return null; for (const q of X.c.orders) me.bag[q.id] = q.need; return W.nearInteract(); })();
-  let ev = []; while (X.t < 482) ev = ev.concat(W.step(1 / 30, {}));
+  const early = (() => { if (X.t >= self.NattaWorld3D.MT.FLARES) return null; for (const q of X.c.orders) me.bag[q.id] = q.need; return W.nearInteract(); })();
+  let ev = []; while (X.t < self.NattaWorld3D.MT.FLARES + 2) ev = ev.concat(W.step(1 / 30, {}));
   for (const q of X.c.orders) me.bag[q.id] = q.need; for (const i of T.members) if (i) X.P[i].bag = {};
   const wz = W.G.I.zones.find((z) => z.id === 'wheat'); Object.assign(h, { mode: 'walk', x: wz.x, z: wz.z, y: W.G.H(wz.x, wz.z) + 0.05, air: false }); me.mode = 'walk'; W.step(1 / 60, {});
   const n1 = W.nearInteract(); W.interact('flare'); X.flares.sort((a, b) => (a.team === 0 ? -1 : 1)); // نخلي شعلتك أول بالطابور
@@ -108,8 +108,8 @@ ok(await G(() => { const f = window.__natta.WD.S.focus; return !!(f && f.x != nu
 const pg = await G(() => { const W = window.__natta.WD, MA = W.match; const X = MA.X; X.teams[0].won = 0; const h = W.S.hero, wz = W.G.I.zones.find((z) => z.id === 'wheat'); Object.assign(h, { mode: 'walk', x: wz.x + 40, z: wz.z, y: W.G.H(wz.x + 40, wz.z) + 0.05, air: false }); W.step(1 / 60, {}); for (const i of X.teams[0].members) { const p = X.P[i]; if (p.bot) { p.mode = 'walk'; p.x = X.P[0].x + 30; p.z = X.P[0].z; p.y = W.G.H(p.x, p.z); } } X.P[0].mode = 'walk'; let chat = 0; MA.ping('come'); for (let k = 0; k < 30 * 8; k++) for (const e of W.step(1 / 30, {})) if (e[0] === 'mChat') chat++; const d = X.teams[0].members.filter((i) => i).map((i) => Math.round(Math.hypot(X.P[i].x - X.P[0].x, X.P[i].z - X.P[0].z))); X.teams[0].won = 1; W.sim.enterSky(); return { chat, d, pings: X.pings.length }; });
 ok(pg.pings >= 1 && pg.d.filter((d) => d < 12).length >= 2, `📣 «تعالوا»: الزملاء جو يمّك (${pg.d.join('، ')} م)${pg.chat ? ' وردّوا برسائل 💬' : ''}`);
 // 2.5) الطلب الخاص + 2.9) العجاجة + 2.6) الفلوس والنتائج
-const fin = await G(() => { const W = window.__natta.WD, X = W.match.X; let sp = null, spEnd = null; const r0 = X.storm.r; for (let k = 0; k < 30 * 800 && !X.over; k++) for (const e of W.step(1 / 30, {})) { if (e[0] === 'mSpecial') sp = X.t; if (e[0] === 'mSpecialEnd') spEnd = e[1]; } return { sp: sp && Math.round(sp), spEnd, storm: Math.round(X.storm.r), over: X.over, res: X.result && { mine: X.result.mine.won, coins: X.result.mine.shares.find((s) => s.i === 0).coins, pot: X.result.mine.pot, sum: X.result.mine.shares.reduce((a, s) => a + s.coins, 0) } }; });
-ok(fin.sp >= 600 && fin.sp <= 790, `🎯 الطلب الخاص انبث بالدقيقة ${(fin.sp / 60).toFixed(1)} (${fin.spEnd >= 0 ? 'فريق سلّمه' : 'محد لحگ'})`);
+const fin = await G(() => { const W = window.__natta.WD, X = W.match.X; let sp = null, spEnd = null; const r0 = X.storm.r; for (let k = 0; k < 30 * 2300 && !X.over; k++) for (const e of W.step(1 / 30, {})) { if (e[0] === 'mSpecial') sp = X.t; if (e[0] === 'mSpecialEnd') spEnd = e[1]; } return { sp: sp && Math.round(sp), spEnd, storm: Math.round(X.storm.r), over: X.over, res: X.result && { mine: X.result.mine.won, coins: X.result.mine.shares.find((s) => s.i === 0).coins, pot: X.result.mine.pot, sum: X.result.mine.shares.reduce((a, s) => a + s.coins, 0) } }; });
+ok(fin.sp >= 1080 && fin.sp <= 1390, `🎯 الطلب الخاص انبث بالدقيقة ${(fin.sp / 60).toFixed(1)} (${fin.spEnd >= 0 ? 'فريق سلّمه' : 'محد لحگ'})`);
 ok(fin.storm <= 400, `🌪️ العجاجة ضيّقت لـ ${fin.storm} م بالنهاية`);
 ok(fin.over && fin.res && fin.res.mine >= 1 && fin.res.coins > 0 && Math.abs(fin.res.sum - fin.res.pot) < 10, `💰 الجائزة ${fin.res && fin.res.pot} انقسمت حسب المساهمة (مجموع الحصص ${fin.res && fin.res.sum})، وحصتك ${fin.res && fin.res.coins} 🪙`);
 await fast(1);

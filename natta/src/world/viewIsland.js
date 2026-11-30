@@ -7,6 +7,7 @@ import {
 } from 'three';
 import { TAU, clamp, lerp, smooth, rng, hash2, vnoise, fbm, paint, tf, merge, mix, canvasTex, swayMat, seeThroughMat, palmGeo, bushGeo, rockGeo, reedGeo, tuftGeo, makeMan } from '../lib3d.js';
 import { SPECIES } from './trees.js';
+import { createMeadowView } from './viewMeadow.js';
 
 const K1 = new Color(), K2 = new Color(), K3 = new Color(), KO = new Color(); // KO = لون الناتج (منفصل عن المؤقتات)
 const mixK = (out, a, b, t) => out.copy(K1.set(a)).lerp(K2.set(b), clamp(t, 0, 1));
@@ -216,24 +217,9 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     for (const t in n) { mid[t].count = n[t]; mid[t].instanceMatrix.needsUpdate = true; }
     far.count = nf; far.instanceMatrix.needsUpdate = true; if (far.instanceColor) far.instanceColor.needsUpdate = true;
   }
-  // 🌿 عشب حوالين البطل
-  const GRASS_N = 1900, grass = new InstancedMesh(tuftGeo(), swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 0.5, 0, U), GRASS_N);
-  grass.frustumCulled = false; grass.count = 0; scene.add(grass);
-  let grassAt = null;
-  function updateGrass(hx, hz) {
-    if (grassAt && Math.hypot(hx - grassAt[0], hz - grassAt[1]) < 8) return; grassAt = [hx, hz];
-    let n = 0; const r = rng(((Math.floor(hx / 8) * 7919) ^ (Math.floor(hz / 8) * 104729)) >>> 0);
-    for (let k = 0; k < GRASS_N * 1.6 && n < GRASS_N; k++) {
-      const a = r() * TAU, d = Math.sqrt(r()) * 42, x = Math.round((hx + Math.cos(a) * d) * 4) / 4, z = Math.round((hz + Math.sin(a) * d) * 4) / 4;
-      const y = G.H(x, z), alt = y - SEA; if (alt < 0.6 || (alt < 4 && I.coastS(x, z) < 160) || I.reserved(x, z)) continue;
-      const rd = I.nearRoad(x, z); if (rd && rd.d < rd.hw + (rd.road.paved ? 1.5 : 0.4)) continue;
-      if (I.safari.fieldK(x, z, 120) > 0.2) continue; // ماكو عشب بالكثبان
-      if (M.rad(x, z) < M.edge + 5) { const q = M.nearest(x, z, y, 1); if (M.rad(x, z) < M.RP + 1 || (q && q.d < q.p.hw + 0.3)) continue; }
-      const rv = I.nearRiver(x, z); if (rv && rv.d < rv.w + 0.5) continue;
-      o3.position.set(x, y, z); o3.rotation.set(0, hash2(x, z) * TAU, 0); o3.scale.setScalar(1.0 + hash2(z, x) * 0.75); // عشب حقيقي 35–60 سم o3.updateMatrix(); grass.setMatrixAt(n++, o3.matrix);
-    }
-    grass.count = n; grass.instanceMatrix.needsUpdate = true;
-  }
+  // 🌿🌼 المرج حوالين البطل: حشيش قصير وطويل وزهور برية (viewMeadow.js)
+  const MEAD = createMeadowView({ scene, G, U });
+  function updateGrass(hx, hz, force) { MEAD.update(hx, hz, force); }
 
   // ================================================================ 🌊 الماي
   const waterMat = (color, opacity, rep) => { const nm = waterN.clone(); nm.wrapS = nm.wrapT = RepeatWrapping; nm.repeat.set(rep, rep); nm.needsUpdate = true; const m = new MeshPhongMaterial({ color, specular: '#FFFFFF', shininess: 110, normalMap: nm, transparent: true, opacity }); m.normalScale.set(0.6, 0.6); return m; };
@@ -604,7 +590,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     for (let k = 0; k < 3; k++) { selectTerrain(x, z, y); buildSome(1e9); }
     const ci = Math.floor(x / G.VC), cj = Math.floor(z / G.VC);
     for (const [i, j, d] of spiral) { if (d > 260) break; const kk = (ci + i) * 100003 + (cj + j); if (!known.has(kk)) { G.vegCell(ci + i, cj + j); known.add(kk); } }
-    updateVeg(x, z, 1e9, 0); refill(x, z); grassAt = null; updateGrass(x, z);
+    updateVeg(x, z, 1e9, 0); refill(x, z); updateGrass(x, z, true);
   }
   const pending = () => want.length + (mapRow < MAPN ? 1 : 0);
   const api = { update, warm, colorIsland, mapShot, makeBoard, pending, buildSome, selectTerrain, tiles, refill, nearChunks, mid, far, sea, mapRows, mapExtra: null };

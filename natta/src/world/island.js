@@ -142,7 +142,7 @@ export function buildIsland(def, M, valleyDef) {
   function siteA(x, z, a) {
     for (const f of FLATS) { const d = Math.hypot(x - f.x, z - f.z); if (d < f.r + f.fall) a = lerp(f.a, a, smooth(f.r, f.r + f.fall, d)); }
     const dv = Math.hypot(x - VILLAGE.x, z - VILLAGE.z); // مدرّجات القرية: درجات 3 م
-    if (dv < VILLAGE.r + 60) { const s = a / 3, f = s - Math.floor(s), q = (Math.floor(s) + smooth(0.8, 1, f)) * 3; a = lerp(q, a, smooth(VILLAGE.r, VILLAGE.r + 60, dv)); }
+    if (dv < VILLAGE.r + 60) { const s = a / 3, f = s - Math.floor(s), q = (Math.floor(s) + smooth(0.5, 1, f)) * 3; /* درجات أنعم: السيارة تصعدها */ a = lerp(q, a, smooth(VILLAGE.r, VILLAGE.r + 60, dv)); }
     return a;
   }
 
@@ -213,26 +213,25 @@ export function buildIsland(def, M, valleyDef) {
     if (!best) return null;
     return { d: bd, a: lerp(best.a.a, best.b.a, bt), hw: best.road.hw, road: best.road, style: best.a.style, causeway: best.a.causeway, i: best.i, t: bt };
   }
-  const _pr = [], _pd = [], _pa = [], RANK = { hwy: 3, summit: 2, road: 2, street: 1 };
+  const _pr = [], _pd = [], _pa = [], _pc = [], RANK = { hwy: 3, summit: 2, road: 2, street: 1 };
   /** الأرض تحت الطريق المعبّد وجنبه: السطح مستوي، والكتف (حفر أو ردم) ينزل/يصعد للأرض بميل ~1:1.3. التقاطعات تتمازج */
   function pavedA(x, z, a) {
     const l = pIdxR.at(x, z); if (!l) return a;
-    let n = 0;
+    // كل قطعة طريق قريبة تساهم (حتى دبابيس الشعر: الرجلين يتمازجون حسب القرب، بلا عتبة)
+    let wsum = 0, asum = 0, wmax = 0; const cs = [0, 0, 0, 0], ca = [0, 0, 0, 0], cm = [0, 0, 0, 0];
     for (const sg of l) {
-      segDist(sg, x, z, _pq2); const r = sg.road; let k = _pr.indexOf(r, 0); if (k >= n || k < 0) { k = n++; _pr[k] = r; _pd[k] = 1e9; }
-      if (_pq2.d < _pd[k]) { _pd[k] = _pq2.d; _pa[k] = lerp(sg.a.a, sg.b.a, _pq2.t); }
-    }
-    let wsum = 0, asum = 0, wmax = 0, top = -1, topRank = -1;
-    for (let k = 0; k < n; k++) {
-      const r = _pr[k], band = r.hw + 0.9, D = Math.abs(_pa[k] - a), sh = 2.5 + 1.3 * D, d = _pd[k];
+      segDist(sg, x, z, _pq2); const r = sg.road, d = _pq2.d, lv = lerp(sg.a.a, sg.b.a, _pq2.t), band = r.hw + 0.9, sh = Math.min(2.5 + 1.3 * Math.abs(lv - a), 16.5);
       if (d >= band + sh) continue;
-      const w = 1 - smooth(band, band + sh, d); wsum += w; asum += w * _pa[k]; if (w > wmax) wmax = w;
-      if (d < band && RANK[r.cls] > topRank) { topRank = RANK[r.cls]; top = k; } // جوّه سطح طريق: الأعلى درجة يحكم (التقاطع ما يتخسّف)
+      const near = 1 / ((d + 0.5) ** 4), w = 1 - smooth(band, band + sh, d); wsum += w * near; asum += w * near * lv; if (w > wmax) wmax = w;
+      const c = 1 - smooth(band, band + 2.2, d); if (c <= 0) continue; // سطح الطريق + حافة ناعمة 2.2 م
+      const rk = RANK[r.cls] || 1; cs[rk] += c * near; ca[rk] += c * near * lv; if (c > cm[rk]) cm[rk] = c;
     }
-    const at = top >= 0 ? _pa[top] : 0; _pr.length = 0;
-    if (!wsum || inBridge(x, z)) return a; // تحت الجسر: النهر يبقى
-    return top >= 0 ? at : lerp(a, asum / wsum, wmax);
+    if (!wsum || inBridge(x, z, -3)) return a; // تحت الجسر: النهر يبقى (والردم يدخل 3 م تحت أطراف الجسر: بلا فجوة)
+    let h = lerp(a, asum / wsum, wmax);
+    for (let rk = 1; rk <= 3; rk++) if (cs[rk]) h = lerp(h, ca[rk] / cs[rk], cm[rk]); // الأعلى درجة آخر واحد = يحكم بسطحه (التقاطع ما يتخسّف)
+    return h;
   }
+
 
   // ================================================================ الطرق الترابية (تربط المناطق، وتتسوّى بيها الأرض) — اللي صار معبّد ينشال
   const roads = [], rIdx = segIndex(48), rIdxAll = segIndex(48); // rIdxAll = كل الطرق الترابية قبل التقطيع (الأنهار تنحسب عليها، حتى تبقى نفس اللي خطّط عليها المخطّط)
@@ -258,7 +257,10 @@ export function buildIsland(def, M, valleyDef) {
   }
   /** أقرب طريق (ترابي أو معبّد) */
   function nearRoad(x, z) { const a = nearDirt(x, z), b = nearPaved(x, z); if (!a) return b; if (!b) return a; return b.d - b.hw < a.d - a.hw ? b : a; }
-  function roadA(x, z, a) { const r = nearDirt(x, z); if (r && r.d < r.hw + 6) a = lerp(r.a, a, smooth(r.hw + 0.3, r.hw + 6, r.d)); return a; }
+  function roadA(x, z, a) { // الطرق الترابية: كل قطعة قريبة تتمازج حسب القرب (التقاطعات والكوعات بلا عتبة)
+    const l = rIdx.at(x, z); if (!l) return a; let cs = 0, ca = 0, cm = 0;
+    for (const sg of l) { segDist(sg, x, z, _q); const hw = sg.road.hw, c = 1 - smooth(hw + 0.3, hw + 6, _q.d); if (c <= 0) continue; const nr = c / ((_q.d + 0.5) ** 4); cs += nr; ca += nr * lerp(sg.a.a, sg.b.a, _q.t); if (c > cm) cm = c; }
+    return cs ? lerp(a, ca / cs, cm) : a; }
   function roadAllA(x, z, a) { const l = rIdxAll.at(x, z); if (!l) return a; let best = null, bd = 1e9, bt = 0; for (const sg of l) { segDist(sg, x, z, _q); if (_q.d < bd) { bd = _q.d; best = sg; bt = _q.t; } } if (best && bd < best.road.hw + 6) a = lerp(lerp(best.a.a, best.b.a, bt), a, smooth(best.road.hw + 0.3, best.road.hw + 6, bd)); return a; }
 
   // ================================================================ الأنهار (من نبع بالجبل للبحر) والشلال
@@ -318,7 +320,7 @@ export function buildIsland(def, M, valleyDef) {
   // ================================================================ المباني: ساحة الفجر، القرية، الأكواخ، الهور، المنارة، الحصن، الشاطئ، البحيرة
   const sites = []; // { kind, x, z, rot, w, d, h, ... } (الارتفاع ينحسب بالجغرافيا)
   const pads = [], pIdx = segIndex(32); // تسوية مستطيلة تحت كل بناية
-  const addSite = (s, pad = true) => { sites.push(s); if (pad && s.w) { const p = { x: s.x, z: s.z, c: Math.cos(s.rot || 0), s: Math.sin(s.rot || 0), hw: s.w / 2 + 0.6, hd: s.d / 2 + 0.6, a: null }; pads.push(p); s.pad = p; pIdx.add(mkSeg(p, p), Math.max(p.hw, p.hd) + 4); } return s; };
+  const addSite = (s, pad = true) => { sites.push(s); if (pad && s.w) { const p = { x: s.x, z: s.z, c: Math.cos(s.rot || 0), s: Math.sin(s.rot || 0), hw: s.w / 2 + 0.6, hd: s.d / 2 + 0.6, a: null }; pads.push(p); s.pad = p; pIdx.add(mkSeg(p, p), Math.hypot(p.hw, p.hd) + 4.5); } /* القطر: الزوايا تتمازج هم */ return s; };
   const preAll = (x, z) => pavedA(x, z, waterA(x, z, riverA(x, z, roadA(x, z, siteA(x, z, baseA(x, z) + scarpA(x, z))))));
   const freeOf = (x, z, r) => { const rd = nearRoad(x, z); if (rd && rd.d < rd.hw + r) return false; const rv = nearRiver(x, z); if (rv && rv.d < rv.w + r + 4) return false; return !sites.some((s) => Math.hypot(s.x - x, s.z - z) < r + Math.max(s.w || 2, s.d || 2) * 0.6); };
   { // 🌅 ساحة الفجر: نافورة، نخل، سوق، چايخانة، لوحة الطلبات، لافتة، بوابة صوب الجبل، رصيف ومشاحيف
@@ -509,7 +511,6 @@ export function buildIsland(def, M, valleyDef) {
   function peakTop(p) { let b = { x: p.x, z: p.z, a: -1e9 }; for (let i = -40; i <= 40; i++) for (let j = -40; j <= 40; j++) { const x = p.x + i * 6, z = p.z + j * 6, a = A(x, z); if (a > b.a) b = { x, z, a }; } return { x: b.x, z: b.z }; }
   const THYME = { x: -1650, z: 1560 };
   const TASKS = [
-    { id: 'gazelle', icon: '🦌', name: 'غزال حي', need: 1, reward: 500, zone: 'valley', at: { x: VAL.x, z: VAL.z }, note: 'بوادي الغزلان شرق الجبل. امشِ يمّه على هونك… إذا ركضت يشرد', items: [] },
     { id: 'thyme', icon: '🌿', name: 'باقات زعتر بري', need: 5, reward: 150, zone: 'thyme', at: THYME, note: 'تنبت بين صخور تلال الزعتر، جنوب شرق الجبل', items: spots(THYME.x, THYME.z, 330, 5, 55, (x, z) => landOK(x, z) && slopeAt(x, z) < 0.45) },
     { id: 'pearl', icon: '🦪', name: 'محار بيه لؤلؤ', need: 3, reward: 250, zone: 'pearl', at: PEARL, note: 'على رمل شاطئ اللؤلؤ يم الماي، جنوب الجزيرة', items: spots(PEARL.x, PEARL.z, 420, 3, 45, (x, z) => { const cs = coastS(x, z), a = A(x, z); return cs > 3 && cs < 18 && a > 0.35 && a < 4 && !water(x, z, SEA + a + 0.05) && slopeAt(x, z) < 0.22; }) },
     { id: 'honey', icon: '🍯', name: 'جرّة عسل بري', need: 1, reward: 200, zone: 'oaks', at: OAKS, note: 'خلية نحل قديمة بنص غابة البلوط… وانتبه من الخنازير 🐗', items: spots(OAKS.x - 60, OAKS.z - 80, 180, 1, 0, (x, z) => landOK(x, z) && slopeAt(x, z) < 0.3) },
@@ -528,6 +529,7 @@ export function buildIsland(def, M, valleyDef) {
     ...[[-1600, -420], [-1900, -120], [-1480, -720], [-1900, 1300], [-2250, 1620]].map(([x, z]) => ({ kind: 'boar', x, z })),
   ];
   return {
+    areas: { HILLS, WHEAT, SHADOWS, OAKS, GROVES, VILLAGE, THYME, MARSH, LAKE }, // 🌿 للحشيش والزهور
     SEA, HALF, SHOULDER, beasts: BEASTS, H, A, baseA, coastS, Rc, rivers, falls, lakes: LAKES, marsh: { ...MARSH, lv: MARSH_LV }, roads, sites, zones: ZONES, zoneAt, rest,
     safari: SAFARI, pavedCarve: pavedA, pavedRoads: PAVED, bridges: BRIDGES, culverts: CULVERTS, signs: SIGNS, welcome: WELCOME, nearPaved, nearDirt, inBridge, nearRoad, nearRiver, water, flora, reserved, tasks: TASKS, garage: GARAGE, paved, peaks: PEAKS, plateau: PLATEAU, islet: ISLET, fajr: FAJR, shBay, valley: VAL, scarp: SCARP, fallsAt: FALLS,
   };

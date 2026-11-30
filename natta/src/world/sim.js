@@ -30,10 +30,11 @@ export function createSim(G, opts = {}) {
     const e = { id: nextId++, kind, x, z, y: G.H(x, z), vx: 0, vy: 0, vz: 0, face: 0, air: false, peak: 0, r: 0.4, speed: 0, run: false, hopPh: 0, landT: 0, stun: 0, rot: 0, surf: null, ...extra };
     ents.push(e); return e;
   }
-  const homes = [...M.beasts, ...G.I.beasts.map((b) => ({ kind: b.kind, home: { x: b.x, z: b.z, y: G.H(b.x, b.z) } }))];
+  const homes = G.I.beasts.map((b) => ({ kind: b.kind, home: { x: b.x, z: b.z, y: G.H(b.x, b.z) } })); // 🚫 الجبل بلا حيوانات (سفحه للتسلّق والكمائن بس)
   const beasts = homes.map((b) => spawn(b.kind, b.home.x + (b.ox || 0), b.home.z, { home: b.home, r: b.kind === 'boar' ? 0.52 : 0.44, state: 'idle', t: Math.random() * 2, cool: 0, tx: b.home.x, tz: b.home.z, charge: null, ph: 0, face: Math.random() * TAU }));
   const gz = spawn('gazelle', V.x + 60, V.z, { r: 0.42, state: 'graze', t: 0, gt: 2.5, sus: 0, stamina: 4, ph: 0, triedLeap: false, tx: 0, tz: 0, fx: 1, fz: 0, stuck: 0, hy: 0 });
   const merchant = spawn('merchant', V.x + 20, V.z, { r: 0.42 });
+  gz.state = 'gone'; ents.splice(ents.indexOf(gz), 1); // 🚫 مهمة الغزال انشالت
 
   // ---------------------------------------------------------------- الحركة المشتركة (البطل والحيوانات)
   /** يمشّي الكائن باتجاه (wx,wz) بسرعة spd: منحدرات، جروف، جسور بحبال، عوائق، وماي */
@@ -199,27 +200,35 @@ export function createSim(G, opts = {}) {
   function openChute(h) { if (h.mode !== 'skyfall') return; h.mode = 'glide'; h.skyGlide = true; h.chute = 0; h.rot = 0; emit('chute'); }
   function stepSkyFall(h, c, dt) {
     const mag = clamp(c.mag || 0, 0, 1), ml = Math.hypot(c.mx || 0, c.mz || 0), wx = ml > 1e-4 ? c.mx / ml : 0, wz = ml > 1e-4 ? c.mz / ml : 0;
-    // سقوط حر: بطن للأرض ~50 م/ث، وإذا تدفع للقدّام تغطس بزاوية (أسرع بالعرض ~26 م/ث)
-    h.vx = damp(h.vx, wx * mag * 26, 0.9, dt); h.vz = damp(h.vz, wz * mag * 26, 0.9, dt);
-    const vyT = -(50 - 12 * mag); h.vy -= GRAV * dt; if (h.vy < vyT) h.vy = damp(h.vy, vyT, 1.5, dt);
+    // 🪂 سقوط حر مثل ببجي: بلا دفع = بطن للأرض (~45 م/ث نزول)؛ دفع نص = «تطير» بالعرض (~55 م/ث لقدّام و~30 نزول) = أبعد مسافة؛
+    // دفع كامل = غطسة راس لتحت (~65 م/ث نزول و~22 لقدّام) = أسرع نزول. المظلة تفتحها بأي وقت، وتنفتح وحدها على 150 م
+    const track = mag < 0.72 ? mag / 0.72 : 1, dive = mag < 0.72 ? 0 : (mag - 0.72) / 0.28;
+    const hs = lerp(lerp(0, 55, Math.sqrt(track)), 22, dive), vs = lerp(lerp(45, 30, track), 65, dive);
+    h.vx = damp(h.vx, wx * hs, 1.1, dt); h.vz = damp(h.vz, wz * hs, 1.1, dt);
+    h.vy -= GRAV * dt; if (h.vy < -vs) h.vy = damp(h.vy, -vs, 1.6, dt);
     h.x += h.vx * dt; h.z += h.vz * dt; h.y += h.vy * dt;
+    { const lim = G.HALF - 60; if (Math.abs(h.x) > lim || Math.abs(h.z) > lim) { h.x = clamp(h.x, -lim, lim); h.z = clamp(h.z, -lim, lim); } }
     if (Math.hypot(h.vx, h.vz) > 2) h.face = dampAngle(h.face, Math.atan2(h.vz, h.vx), 3, dt);
-    h.dive = damp(h.dive || 0, mag, 3, dt); h.speed = Math.hypot(h.vx, h.vz); h.air = true;
-    const agl = aglOf(h);
-    if (c.jump || agl < 170) return openChute(h); // المظلة تنفتح وحدها على 170 م (أمان)
+    h.dive = damp(h.dive || 0, 0.35 * track + 0.65 * dive + (track > 0.1 && dive === 0 ? 0.15 : 0), 3, dt); h.speed = Math.hypot(h.vx, h.vz); h.air = true;
+    const agl = aglOf(h); h.agl = agl;
+    if (c.jump || agl < 150) return openChute(h); // المظلة تنفتح وحدها على 150 م (أمان)
     if (agl <= 0) { h.mode = 'walk'; h.air = false; h.vy = 0; hurt(h, 40, 'fall'); }
   }
   function stepSkyGlide(h, c, dt) {
     h.chute = Math.min(1, h.chute + dt * 2.2); h.rot *= Math.pow(0.015, dt);
     const mag = clamp(c.mag || 0, 0, 1), ml = Math.hypot(c.mx || 0, c.mz || 0), wx = ml > 1e-4 ? c.mx / ml : 0, wz = ml > 1e-4 ? c.mz / ml : 0;
-    // مظلة مربّعة: تمشي لقدّام ~15 م/ث وتنزل ~3.6 م/ث (تقطع ~7 كم من فوك). الجويستك يلفّها، ولقدّام أسرع، ولورا تبطّي
-    let fwd = 0, turn = 0; if (mag > 0.1) { const tg = Math.atan2(wz, wx), da = angDiff(h.face, tg); turn = clamp(da, -1.25 * dt * mag, 1.25 * dt * mag); h.face += turn; fwd = Math.cos(da) * mag; }
+    // مظلة مربّعة مثل ببجي: الجويستك يلفّها؛ لقدّام = أسرع وتنزل أسرع (~26 م/ث، 6 م/ث نزول)، بلا دفع = 16 م/ث و3.2 نزول،
+    // لورا = تبطّي وتطوّل بالهوا (10 م/ث و2.2 نزول). تفتحها من فوك = توصل لأي مكان بالجزيرة
+    let fwd = 0, turn = 0; const raw = c.kx != null ? { x: c.kx, y: c.ky } : c.jx != null ? { x: c.jx, y: c.jy } : null;
+    if (raw && Math.hypot(raw.x, raw.y) > 0.1) { fwd = clamp(raw.y * 1.2, -1, 1); turn = clamp(raw.x * 1.2, -1, 1) * 1.35 * dt; h.face += turn; } // مثل المقود: لقدّام/لورا = سرعة، يمين/يسار = لفّة
+    else if (mag > 0.1) { const tg = Math.atan2(wz, wx), da = angDiff(h.face, tg); turn = clamp(da, -1.35 * dt * mag, 1.35 * dt * mag); h.face += turn; fwd = Math.cos(da) * mag; }
     h.turnRate = turn / dt; // للرسم: المظلة تميل ويّا اللفّة
-    const agl = aglOf(h), flare = agl < 9;
-    let sp = fwd > 0 ? 15 + 8 * fwd : 15 + 5 * fwd, sink = 3.6 + (sp - 15) * 0.3;
+    const agl = aglOf(h), flare = agl < 9; h.agl = agl;
+    let sp = fwd > 0 ? lerp(16, 26, fwd) : lerp(16, 10, -fwd), sink = fwd > 0 ? lerp(3.2, 6, fwd) : lerp(3.2, 2.2, -fwd);
     if (flare) { sp *= 0.55; sink = 1.8; }
     h.vx = damp(h.vx, Math.cos(h.face) * sp, 1.4, dt); h.vz = damp(h.vz, Math.sin(h.face) * sp, 1.4, dt); h.vy = damp(h.vy, -sink, 1.3, dt);
     h.x += h.vx * dt; h.z += h.vz * dt; h.y += h.vy * dt; h.speed = Math.hypot(h.vx, h.vz);
+    { const lim = G.HALF - 60; if (Math.abs(h.x) > lim || Math.abs(h.z) > lim) { h.x = clamp(h.x, -lim, lim); h.z = clamp(h.z, -lim, lim); } }
     [h.x, h.z] = G.collide(h.x, h.z, 0.4, (o) => o.tall);
     const s = G.surfaceAt(h.x, h.z, h.y + 0.5), w = G.water(h.x, h.z, s.y + 0.05), floor = w ? Math.max(s.y, w.level - 0.8) : s.y;
     if (h.y <= floor) { h.y = floor; h.vy = 0; h.vx *= 0.2; h.vz *= 0.2; h.rot = 0; h.chute = 0; h.landT = 0.35; h.mode = 'walk'; h.air = false; h.surf = s.kind; h.skyGlide = false; S.sky && (S.sky.landed = { x: h.x, z: h.z }); S.drop = { x: h.x + Math.cos(h.face) * 1.2, z: h.z + Math.sin(h.face) * 1.2, t: 0, face: h.face }; emit(['land', 1]); emit('skyLand'); }
@@ -355,7 +364,7 @@ export function createSim(G, opts = {}) {
     stepGate(dt);
     // 🚙 سواقة: الجويستك لفوك بنزين، لتحت فرامل/ريوس، يمين ويسار دركسون. زر النطة = فرامل يد
     const raw = c.kx != null ? { x: c.kx, y: c.ky } : { x: c.jx || 0, y: c.jy || 0 };
-    const out = VEH.step(dt, { ty: clamp(raw.y * 1.25, -1, 1), sx: clamp(raw.x * 1.3, -1, 1), hand: !!c.hand });
+    const out = VEH.step(dt, { ty: clamp(raw.y * 1.25, -1, 1), sx: clamp(raw.x * 1.3, -1, 1), hand: !!c.hand, brake: !!c.brake });
     for (const e of out) emit(e);
     if (out.some((e) => e[0] === 'carCrash' && e[1] > 13)) hurt(h, Math.round((out.find((e) => e[0] === 'carCrash')[1] - 13) * 4), 'crash');
     if (out.some((e) => e[0] === 'carLand' && e[1] > 9)) hurt(h, Math.round((out.find((e) => e[0] === 'carLand')[1] - 9) * 5), 'land');
@@ -664,7 +673,7 @@ export function createSim(G, opts = {}) {
       }
     }
     if (vq.caught && !vq.delivered && Math.hypot(h.x - vq.zoneW.x, h.z - vq.zoneW.z) < 1.7) {
-      vq.delivered = true; gz.state = 'pen'; task('gazelle').done = true; task('gazelle').got = 1; if (S.track === 'gazelle') S.track = null;
+      vq.delivered = true; gz.state = 'pen'; { const tg = task('gazelle'); if (tg) { tg.done = true; tg.got = 1; } } if (S.track === 'gazelle') S.track = null;
       S.focus = { t: 4.6, dist: 6.6, x: (h.x + vq.merW.x) / 2, z: (h.z + vq.merW.z) / 2, yaw: talkYaw, talk: true };
       emit('deliver');
     }
@@ -675,13 +684,13 @@ export function createSim(G, opts = {}) {
   function enter(skinId, o = {}) {
     S.seed = (o.seed != null ? o.seed : (Math.random() * 4294967295)) >>> 0;
     const r = rng(S.seed);
-    ents.length = 0; ents.push(...beasts, gz, merchant);
+    ents.length = 0; ents.push(...beasts, merchant);
     for (const b of beasts) Object.assign(b, { x: b.home.x, z: b.home.z, y: b.home.y, vx: 0, vz: 0, vy: 0, air: false, state: 'idle', cool: 0, t: Math.random() * 2 });
     placeCamp();
     // مكان الغزال: بعيد عن الخيمة وعن مدخل الوادي
     let gx = 60, gzz = 0;
     for (let k = 0; k < 400; k++) { const lx = 6 + r() * (V.VL - 12), lz = (r() - 0.5) * 2 * (V.FLOOR - 2.5); if (lx < 22 || Math.abs(lz - V.riverZ(lx)) < 2.2 || !V.onFloor(lx, lz)) continue; gx = lx; gzz = lz; break; }
-    Object.assign(gz, { x: V.x + gx, z: V.z + gzz, vx: 0, vz: 0, state: 'graze', t: 0, gt: 2.5, sus: 0, stamina: 4, triedLeap: false, hy: 0, face: r() * TAU });
+    Object.assign(gz, { x: V.x + gx, z: V.z + gzz, vx: 0, vz: 0, state: 'gone', t: 0, gt: 2.5, sus: 0, stamina: 4, triedLeap: false, hy: 0, face: r() * TAU });
     gz.y = G.H(gz.x, gz.z);
     Object.assign(S.vq, { met: false, called: false, caught: false, delivered: false }); campRest.on = false;
     S.coins = M.coins.map((k) => ({ ...k, taken: false }));
@@ -733,8 +742,8 @@ export function createSim(G, opts = {}) {
     const p = sn.pos || (r ? { x: r.x, z: r.z, y: r.y } : null);
     if (p) { const s = G.surfaceAt(p.x, p.z, p.y + 0.6); Object.assign(h, { x: p.x, z: p.z, y: Math.max(s.y, Math.min(p.y, s.y + 0.05)), vx: 0, vz: 0, vy: 0, air: false, mode: 'walk', surf: s.kind, plat: s.plat }); }
     h.face = sn.face || 0; h.hp = clamp(sn.hp || h.maxHp, 35, h.maxHp);
-    if (vq.delivered) { gz.state = 'pen'; Object.assign(gz, { x: vq.penW.x, z: vq.penW.z, y: M.HS }); task('gazelle').done = true; }
-    else if (sn.vq.caught) { vq.caught = true; gz.state = 'follow'; Object.assign(gz, { x: h.x - Math.cos(h.face) * 2, z: h.z - Math.sin(h.face) * 2, vx: 0, vz: 0, sus: 0 }); gz.y = G.H(gz.x, gz.z); }
+    if (false && vq.delivered) { /* مهمة الغزال انشالت */ }
+    else if (false && sn.vq.caught) { vq.caught = true; gz.state = 'follow'; Object.assign(gz, { x: h.x - Math.cos(h.face) * 2, z: h.z - Math.sin(h.face) * 2, vx: 0, vz: 0, sus: 0 }); gz.y = G.H(gz.x, gz.z); }
     return true;
   }
   function setTools(t) { S.tools = { ...(t || {}) }; if (S.hero) S.hero.boots = !!S.tools.boots; }
@@ -908,7 +917,7 @@ export function createSim(G, opts = {}) {
     updateSummit(dt);
     if (!S.summit && !S.carry) S.wind = Math.max(0, S.wind - dt * 0.35);
     updateBeasts(dt);
-    updateGazelle(dt);
+    gz.state = 'gone'; // 🚫 مهمة الغزال انشالت
     updateValleyQuest(dt);
     if (S.drop) S.drop.t += dt;
     if (S.focus) { S.focus.t -= dt; if (S.focus.t <= 0) S.focus = null; }

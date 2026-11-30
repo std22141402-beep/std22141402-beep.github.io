@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="نطّة">
 <meta name="application-name" content="نطّة">
 <meta name="format-detection" content="telephone=no">
-<meta name="description" content="نطّة — جزيرة 3D مفتوحة 75 كم²: اطلع جبل الهيبة، دوّر بالمناطق، وجيب الغزال لأبو جاسم بالقمة. ووياها وضع القفز الكلاسيكي.">
+<meta name="description" content="نطّة — جزيرة 3D مفتوحة 75 كم²: اطلع جبل الهيبة، دوّر بالمناطق، وجيب طلبات أبو جاسم للقمة. ووياها وضع القفز الكلاسيكي.">
 <meta property="og:title" content="نطّة 🚀 — تكدر تغلبني؟">
 <meta property="og:description" content="جزيرة 3D مفتوحة تنلعب من المتصفح: جبال، أنهار، هور، قرية، وقمة بيها تاجر.">
 <meta property="og:image" content="icon-512.png">
@@ -111,6 +111,7 @@ body{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 30%,#2237
 /* ---------- 🏔️ المغامرة ---------- */
 #skip{position:absolute;z-index:5;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);transform:translateX(-50%);border:0;border-radius:999px;padding:11px 22px;font:inherit;font-size:17px;font-weight:900;color:#24305e;background:rgba(255,255,255,.88);box-shadow:0 4px 0 rgba(36,48,94,.22);touch-action:manipulation}
 #sumChip{font-size:15px;padding:4px 10px}
+#vOrders{position:relative}#vOrders i{position:absolute;right:-6px;bottom:-6px;min-width:22px;padding:1px 4px;border-radius:9px;background:#2A9D8F;color:#fff;font:800 11px -apple-system,sans-serif;font-style:normal;border:2px solid #fff;direction:ltr}#vOrders i.all{background:#E9A23B}#vOrders i:empty{display:none}
 #vbar{position:absolute;z-index:4;inset:0 0 auto 0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 14px 0;pointer-events:none}
 #vobj{flex:1;font-size:18px;font-weight:900;padding:9px 14px;text-align:center}
 #playJump{margin-top:-4px;font-size:16px;padding:10px 20px}
@@ -119,6 +120,10 @@ body{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 30%,#2237
 #jumpBtn.hb{font-size:12px;background:rgba(214,40,57,.42)}
 #jumpBtn.hb.on{background:rgba(214,40,57,.85)}
 #hornBtn{position:absolute;z-index:5;right:calc(env(safe-area-inset-right) + 108px);bottom:calc(env(safe-area-inset-bottom) + 132px);width:52px;height:52px;border-radius:50%;border:3px solid rgba(255,255,255,.75);background:rgba(36,48,94,.38);color:#fff;font-size:22px;touch-action:none;-webkit-user-select:none;user-select:none}
+#fallHud{position:absolute;z-index:6;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 118px);background:rgba(20,28,48,.62);color:#fff;border-radius:14px;padding:6px 12px;text-align:center;font-weight:800;font-size:15px;direction:rtl;pointer-events:none;max-width:86vw}
+#fallHud b{margin:0 8px;white-space:nowrap}#fallHud small{display:block;font-size:11px;font-weight:700;opacity:.9;margin-top:2px}
+#brakeBtn{position:absolute;z-index:5;right:calc(env(safe-area-inset-right) + 26px);bottom:calc(env(safe-area-inset-bottom) + 210px);width:68px;height:68px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:rgba(200,40,40,.55);color:#fff;font:inherit;font-size:13px;line-height:1.05;font-weight:900;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#brakeBtn.on{background:rgba(230,30,30,.95);transform:scale(.94)}
 #hornBtn.on{background:rgba(255,183,3,.8);transform:scale(.94)}
 #actBtn{position:absolute;z-index:5;right:calc(env(safe-area-inset-right) + 12px);bottom:calc(env(safe-area-inset-bottom) + 214px);border:0;border-radius:999px;padding:12px 18px;font:inherit;font-size:16px;font-weight:900;color:#24305e;background:#FFD23F;box-shadow:0 4px 0 rgba(36,48,94,.3);touch-action:manipulation;animation:actPop .35s cubic-bezier(.2,1.6,.4,1)}
 @keyframes actPop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
@@ -309,8 +314,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   <button id="skip" hidden>تخطّى ⏩</button>
   <button id="jumpBtn" hidden aria-label="نطة">🦘<br>نط</button>
   <button id="hornBtn" hidden aria-label="هورن">📯</button>
+  <div id="fallHud" hidden></div>
+  <button id="brakeBtn" hidden aria-label="بريك">🛑<br>بريك</button>
   <button id="actBtn" hidden></button>
-  <div id="vbar" hidden><div id="vobj" class="chip">🪂</div><button class="hud-btn" id="vMap" aria-label="الخريطة">🗺️</button><button class="hud-btn" id="vPause" aria-label="إيقاف">II</button></div>
+  <div id="vbar" hidden><div id="vobj" class="chip">🪂</div><button class="hud-btn" id="vMap" aria-label="الخريطة">🗺️</button><button class="hud-btn" id="vOrders" aria-label="طلباتي">📜<i id="vOrdN"></i></button><button class="hud-btn" id="vPause" aria-label="إيقاف">II</button></div>
   <div id="dlg" hidden><div class="who" id="dlgWho">👳🏻‍♂️</div><div><div class="nm" id="dlgName">أبو جاسم التاجر</div><div id="dlgText"></div></div></div>
 
   <!-- إيقاف مؤقت -->
@@ -363,7 +370,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   <div id="mstorm"></div><div id="mrain"></div>
   <section id="mpick" hidden><div class="mbox">
     <h2>⚔️ سباق أبو جاسم</h2>
-    <div class="msub">100 لاعب على الجزيرة. اجمع عقد أبو جاسم، أطلق الشعلة الذهبية، وارجع للسما ☁️<br>بس <b>3 فرق</b> ترجع وتقبض — والأغراض تنسرق!</div>
+    <div class="msub">100 لاعب · جولة 40 دقيقة. اجمع عقد أبو جاسم، أطلق الشعلة الذهبية، وارجع للسما ☁️<br>بس <b>3 فرق</b> ترجع وتقبض — والأغراض تنسرق!</div>
     <div class="mrow"><b>👥 الوضع</b><div class="opts" data-k="mode"><button data-v="solo">فردي</button><button data-v="duo">ثنائي</button><button data-v="squad" class="on">رباعي</button></div></div>
     <div class="mrow"><b>🧺 منو يصعد بالسلّة؟</b><div class="opts" data-k="ride"><button data-v="carrier" class="on">بس الحامل (والباقين يحمونه)</button><button data-v="all">كلنا نصعد</button></div></div>
     <div class="mrow"><b>🌙 الوقت</b><div class="opts" data-k="time"><button data-v="rnd" class="on">عشوائي</button><button data-v="day">نهار</button><button data-v="night">ليل</button></div></div>
@@ -389,7 +396,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     <canvas id="mapC"></canvas>
     <div class="mtools">
       <button class="pin on" data-t="camp">🏕️<small>التاجر</small></button>
-      <button class="pin" data-t="gazelle">🦌<small>غزال</small></button>
       <button class="pin" data-t="flag">📍<small>علامة</small></button>
       <button class="pin" data-t="del">🗑️<small>امسح</small></button>
     </div>
