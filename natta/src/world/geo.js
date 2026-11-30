@@ -426,8 +426,10 @@ export function buildGeo(map = NATTA_ISLAND) {
       const sl = Math.hypot(H(x + 1.5, z) - y, H(x, z + 1.5) - y) / 1.5;
       const fl = I.flora(x, z, a, I.coastS(x, z), sl);
       if (mr < M.edge + 5 && y > M.B0 + 74 * M.S) fl.t *= 0.35; // راس المخروط صخري
-      fl.t *= fl.t > 0.6 ? 0.42 : 0.28; fl.b *= 0.7; // 🌳 شجر أقل بكثير: السيارة تمشي براحة، والحشيش والزهور تملّي المكان
-      if (roll < fl.t) {
+      fl.t *= fl.t > 0.6 ? 0.2 : 0.15; fl.b *= 0.6; // 🌳 شجر أقل بكثير (حتى الغابات): السيارة تمشي براحة، والحشيش والزهور تملّي المكان
+      if (M.rad(x, z) < M.edge + 300) fl.t *= 0.55; // سفوح الجبل: مفتوحة للتسلّق والكمائن
+      if (roll < fl.t && (c.nTree || 0) < 3 && !c.colls.some((o) => o.tree && Math.hypot(o.x - x, o.z - z) < 9)) { // بالخلية (32 م) 3 شجرات بالأكثر، وبيناتهن 9 م
+        c.nTree = (c.nTree || 0) + 1;
         let w = fl.pine + fl.oak + fl.palm + fl.olive; for (const id of SPECIES_IDS) w += fl[id] || 0; w = w || 1; let u = sp * w, t = 'olive';
         if ((u -= fl.pine) < 0) t = 'pine'; else if ((u -= fl.oak) < 0) t = 'oak'; else if ((u -= fl.palm) < 0) t = 'palm'; else if ((u -= fl.olive) < 0) t = 'olive'; else for (const id of SPECIES_IDS) if ((u -= fl[id] || 0) < 0) { t = id; break; }
         const SPc = SPECIES[t], s = SPc ? (0.85 + sc * 0.35) * SPc.scale : t === 'pine' ? 0.85 + sc * 0.4 : t === 'oak' ? 0.8 + sc * 0.4 : t === 'palm' ? 0.85 + sc * 0.35 : 0.8 + sc * 0.5;
