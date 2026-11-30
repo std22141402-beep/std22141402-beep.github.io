@@ -3,8 +3,8 @@
 //   خشخاش أحمر (4 بتلات وبقعة سودة)، شقائق النعمان (أحمر/بنفسجي/أبيض وقلب أسود)، بابونج (أبيض وقلب أصفر)، أقحوان أصفر،
 //   خردل بري (عناقيد صفر)، قنطريون أزرق، زعفران (كاس بنفسجي فاتح و3 خيوط حمر)، توليب جبلي (كاس أحمر)، سوسن (3 بتلات نازلة + 3 واكفة)،
 //   زعتر بري (وسادة واطية بنفسجية)، نرجس (أبيض بكاس أصفر).
-import { InstancedMesh, Object3D, Color, BufferGeometry, BufferAttribute, MeshLambertMaterial, DoubleSide } from 'three';
-import { TAU, clamp, lerp, rng, hash2, swayMat } from '../lib3d.js';
+import { InstancedMesh, Object3D, Color, BufferGeometry, BufferAttribute, MeshLambertMaterial, DoubleSide, PlaneGeometry, CircleGeometry, CylinderGeometry, Matrix4, Euler, Quaternion, Vector3 } from 'three';
+import { TAU, clamp, lerp, rng, hash2, swayMat, paint, merge } from '../lib3d.js';
 
 const C = new Color(), C2 = new Color();
 /** باني هندسة بسيط: نضيف مثلثات بلون لكل رأس، والنورمال تميل لفوك (حتى الإضاءة تطابق الأرض وما يطلع داكن) */
@@ -70,7 +70,37 @@ const FLOWERS = {
   thyme: { h: [0.08, 0.16], n: [1, 1], head: 'cushion', R: 0.22, cols: [['#B07AC8', '#D8A6E8'], ['#C77DB0', '#E7A9D0']], leaf: 'none' },
   narcissus: { h: [0.25, 0.4], n: [3, 6], head: 'flat', petals: 6, R: 0.03, cup: 0.05, cols: [['#F7F5EC', '#FFFFFF']], center: '#F2B416', cR: 0.012, trumpet: '#F2B416', leaf: 'sword' },
 };
+
+/** 💜 زعفران حقيقي (من نموذجك): خصلة 6 ورقات ضيقة منحنية بخط فضي بالنص، وزهرة: أنبوب، 6 بتلات بنفسجية فاتحة
+ *  (3 برّا و3 جوّا) بعروق غامقة، قلم أصفر، 3 مياسم حمرة (قطعتين)، و3 متوك صفر. الخصلة الوحدة 10–35 سم */
+function saffronClump(seed) {
+  let sd = seed; const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; }, R = (a, b) => a + (b - a) * rnd();
+  const M4 = () => new Matrix4(), RY = (a) => M4().makeRotationY(a), RX = (a) => M4().makeRotationX(a), SC = (x, y, z) => M4().makeScale(x, y, z), TR = (x, y, z) => M4().makeTranslation(x, y, z);
+  const mm = (...ms) => ms.reduce((a, b) => a.multiply(b), M4());
+  const mk = (w) => { const g = new PlaneGeometry(w, 1, 1, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) + 0.5; p.setXYZ(i, p.getX(i) * (1 - 0.7 * t * t), t, t * t * 0.28); } return g; };
+  const part = (g, m, c) => { const q = g.clone(); q.applyMatrix4(m); return paint(q, (cc) => cc.setRGB(c[0], c[1], c[2])); };
+  const out = [], qq = new Quaternion(), K = 1.7; // أكبر شوية من الحقيقي حتى يبين بالتلفون
+  const lil = [0.36, 0.2, 0.62], lil2 = [0.46, 0.29, 0.72], vein = [0.14, 0.05, 0.3], ec = new CircleGeometry(1, 6), bg = mk(0.008 * 1.4), cg2 = mk(0.0026 * 1.4);
+  const s1 = new CylinderGeometry(0.0013 * 1.4, 0.0016 * 1.4, 0.03, 3, 1, true), s2 = new CylinderGeometry(0.0016 * 1.4, 0.0022 * 1.4, 0.035, 3, 1, true), an = new CylinderGeometry(0.0025, 0.0025, 0.03, 4, 1, true), tube = new CylinderGeometry(0.004, 0.006, 0.03, 4, 1, true), sty = new CylinderGeometry(0.0012, 0.0012, 0.05, 3, 1, true);
+  const nT = 3 + Math.floor(rnd() * 3);
+  for (let n = 0; n < nT; n++) {
+    const x = R(-0.14, 0.14), z = R(-0.14, 0.14), k = R(0.8, 1.25) * K; qq.setFromEuler(new Euler(R(-0.08, 0.08), R(0, 6.28), R(-0.08, 0.08)));
+    const base = M4().compose(new Vector3(x, 0, z), qq, new Vector3(k, k, k));
+    for (let i = 0; i < 6; i++) { const a = i * 1.047 + R(-0.3, 0.3), L = R(0.17, 0.34), m = mm(base.clone(), RY(a), RX(R(0.08, 0.5)), SC(1, L, 1)); out.push(part(bg, m, [0.17, 0.43, 0.1])); out.push(part(cg2, mm(m.clone(), TR(0, 0, 0.0012)), [0.64, 0.8, 0.56])); }
+    for (let f = 0, nf = rnd() < 0.3 ? 2 : 1; f < nf; f++) {
+      if (rnd() > 0.85) continue;
+      qq.setFromEuler(new Euler(R(-0.2, 0.2), R(0, 6.28), R(-0.2, 0.2))); const sF = R(1.1, 1.7) * K, fb = M4().compose(new Vector3(x + R(-0.05, 0.05), 0, z + R(-0.05, 0.05)), qq, new Vector3(sF, sF, sF));
+      out.push(part(tube, mm(fb.clone(), TR(0, 0.015, 0)), [0.9, 0.85, 0.95]));
+      for (let i = 0; i < 6; i++) { const a = i * 1.047, o = i % 2, s2k = o ? 0.9 : 1, m = mm(fb.clone(), RY(a), TR(0, 0.03, 0), RX(o ? 0.45 : 0.65), TR(0, 0.045 * s2k, 0), SC(0.017, 0.045 * s2k, 1)); out.push(part(ec, m, o ? lil2 : lil)); out.push(part(ec, mm(m.clone(), TR(0, -0.3, -0.002), SC(0.28, 0.55, 1)), vein)); }
+      out.push(part(sty, mm(fb.clone(), TR(0, 0.055, 0)), [0.9, 0.7, 0.1]));
+      for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.3, b1 = mm(fb.clone(), RY(a), TR(0, 0.08, 0), RX(0.5)); out.push(part(s1, mm(b1.clone(), TR(0, 0.015, 0)), [0.8, 0.04, 0.02])); out.push(part(s2, mm(b1.clone(), TR(0, 0.03, 0), RX(0.7), TR(0, 0.0175, 0)), [0.9, 0.1, 0.02])); out.push(part(an, mm(fb.clone(), RY(i * 2.094), TR(0.006, 0.045, 0), RX(0.1)), [0.95, 0.78, 0.08])); }
+    }
+  }
+  const g = merge(out), nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) nm.setXYZ(i, nm.getX(i) * 0.35, 0.94, nm.getZ(i) * 0.35); // إضاءة ناعمة (الوجهين)
+  return g;
+}
 function flowerClump(id, seed) {
+  if (id === 'saffron') return saffronClump(seed); // 💜 الزعفران الجديد
   const F = FLOWERS[id], r = rng(seed), B = builder();
   const n = Math.round(lerp(F.n[0], F.n[1], r()) * 1.6), stemC = '#4F7A2E', stemT = '#6E9A3C', leafB = '#3E6B28', leafT = '#7FA850';
   // ورق القاعدة حسب النوع
