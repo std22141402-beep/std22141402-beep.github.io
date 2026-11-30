@@ -3270,6 +3270,9 @@
   // جبل الغابة + القمة + وادي الغزلان بعالم واحد بلا قطع (world3d.js). الجغرافيا والمحاكاة منفصلة عن الرسم، فبالمستقبل تشتغل على سيرفر.
   // الرسّام (WebGL) واحد. إذا الجهاز ما يدعم 3D، «العب» يفتح وضع القفز.
   let r3State = 'none', WD = null, WS = null, RR = null;
+  // 📡 التحديث الحي لطلبات أبو جاسم: live/orders.json (طلب اليوم، مضاعف، رسالة) — تعدّله بالموقع بلا تحديث للتطبيق
+  let LIVE = window.__live || {};
+  if (!window.__live) try { fetch('live/orders.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).then((j) => { if (j && typeof j === 'object') LIVE = j; }).catch(() => {}); } catch (e) { /* أوفلاين */ }
   function want3D() {
     if (r3State !== 'none' || window.__no3d) return;
     r3State = 'loading';
@@ -3378,7 +3381,7 @@
     const sn = !opts.fresh && !opts.at && !opts.warp && save.ws && save.ws.v === 1 && Date.now() - (save.ws.at || 0) < 30 * 864e5 ? save.ws : null; // 💾 رحلة محفوظة؟
     const seed = sn ? sn.seed : window.__seed != null ? window.__seed : (Math.random() * 4294967295) >>> 0;
     WD.setTools(save.tools || {});
-    WS.info = WD.enter(skinById(save.skin), { at: opts.at, seed });
+    WS.info = WD.enter(skinById(save.skin), { at: opts.at, seed, live: LIVE, day: window.__day });
     WS.resumed = !!(sn && WD.restore(sn));
     if (save.safariBest && !WD.S.lap.best) WD.S.lap.best = save.safariBest; // 🏆 أحسن لفّة سفاري
     if (WS.resumed) { WS.paid = WD.S.coinsGot; WS.trail = (sn.trail || []).slice(); } else if (save.ws) { save.ws = null; persist(); }
@@ -3516,6 +3519,23 @@
         break;
       case 'snort': Sfx.snort(); break;
       case 'board': openBoard(); break;
+      case 'chanStart': Sfx.click(); break;
+      case 'chanStop': toast('✋ ابتعدت… التفتيش انقطع', 1400); break;
+      case 'cpick': { // 📦 غرض من عقد اليوم
+        const o = self.NattaWorld3D.orders.byId[a[0]], T = self.NattaWorld3D.orders.TIERS[o.tier]; Sfx.coin(); Sfx.mission();
+        sparkleAt(h.x, h.y + 1.2, h.z, [T.color, '#FFF6C4', '#FFD23F'], 'star', 10 + o.tier * 6);
+        if (a[4]) banner('📦', 'عقد اليوم كامل!', 'سلّمه لأبو جاسم بالقمة 🏔️ دفعة وحدة', 'gold', 3600);
+        else if (a[1] >= a[2]) banner(o.icon, `${T.dot} كمّلت: ${o.name}`, 'شوف باقي العقد بلوحة الطلبات 📜', 'gold', 2600);
+        else toast(`${o.icon} ${o.name} ${a[1]}/${a[2]} 🎒`, 1800);
+        saveWorld(); break;
+      }
+      case 'contract': {
+        save.coins += a[0]; save.contracts = (save.contracts || 0) + 1; persist(); Sfx.reward(); Music.celebrate();
+        banner('💰', 'سلّمت عقد اليوم!', `+${a[0].toLocaleString('en')} 🪙 (منها ${a[2].toLocaleString('en')} مكافأة التكميل)`, 'gold', 3800);
+        say('الله يبارك بيك! 📦 الست أغراض كلهن… هاي فلوسك دفعة وحدة، وباچر عندي عقد غيره 🌅');
+        const mw = S3.vq.merW; sparkleAt(mw.x, h.y + 1.7, mw.z, ['#FFD23F', '#FFB703'], 'coin', 30, 1.5);
+        saveWorld(); break;
+      }
       case 'pick': {
         const t = S3.tasks.find((q) => q.id === a[0]), d = t.def; Sfx.coin(); Sfx.mission();
         sparkleAt(h.x, h.y + 1.2, h.z, ['#FFD23F', '#FFF6C4', '#8DE26B'], 'star', 12);
@@ -3677,7 +3697,32 @@
     WS.boardOpen = true; J.id = null; CAMD.id = null; Sfx.click(); renderBoard(); $('mboard').hidden = false; clearTimeout(toastT); $('toast').classList.remove('show');
   }
   function closeBoard() { if (!WS) return; WS.boardOpen = false; $('mboard').hidden = true; }
+  let boardTab = 'c';
+  document.querySelectorAll('#mboard .btab').forEach((b) => { b.onclick = () => { boardTab = b.dataset.tab; Sfx.click(); renderBoard(); }; });
+  /** 📦 عقد اليوم: 6 أغراض بندرات مختلفة، تلميح بدل التأشير، والبوصلة تدلّك عالمنطقة بس */
+  function renderContract() {
+    const S3 = WD.S, C = S3.contract, O = self.NattaWorld3D.orders, el = $('mboardC');
+    if (!C) { el.innerHTML = '<div class="chead">ماكو عقد اليوم</div>'; return; }
+    const pins = ['#E63946', '#2A9D8F', '#457B9D', '#F4A261', '#8E44AD', '#E9C46A'], all = C.c.orders.every((q) => C.got[q.id] >= q.need);
+    const d = String(C.day), date = `${d.slice(6)}/${d.slice(4, 6)}`;
+    let h = `<div class="chead">📅 عقد يوم ${date} — جيب الست أغراض <u>كلهن</u> وسلّمهن لأبو جاسم <u>دفعة وحدة</u><br>💰 <b>${C.pay.total.toLocaleString('en')}</b> 🪙 <span style="opacity:.8">(${C.pay.base.toLocaleString('en')} + مكافأة التكميل ${C.pay.bonus.toLocaleString('en')})</span>${C.c.message ? `<div class="msg">🗣️ ${C.c.message}</div>` : ''}</div>`;
+    if (C.delivered) h += '<div class="cdone">✔ سلّمت عقد اليوم! باچر أبو جاسم يطلب غيره 🌅</div>';
+    h += '<div class="bgrid">' + C.c.orders.map((q, i) => {
+      const o = O.byId[q.id], T = O.TIERS[o.tier], n = C.got[q.id], done = n >= q.need, on = !done && S3.track === 'c:' + q.id, zn = (WD.G.I.zones.find((z) => z.id === o.zones[0]) || {}).name || '';
+      const btn = done || C.delivered ? '' : `<button class="btn ${on ? '' : 'primary'} tr" data-ctrack="${q.id}">${on ? '✅ تتبعه هسه' : '🧭 المنطقة'}</button>`;
+      return `<div class="note${on ? ' on' : ''}${done ? ' done' : ''}${C.c.featured === q.id ? ' feat' : ''}" style="--r:${((i * 37) % 7 - 3) * 0.6}deg;--pin:${pins[i % pins.length]};--tc:${T.color}"><span class="tier">${T.dot} ${T.name}</span>${done ? '<span class="st" style="color:#2E8C3C">✔</span>' : ''}<div class="ic">${o.icon}</div><div class="nm">${o.name}${C.c.featured === q.id ? ' ⭐' : ''}</div><div class="how">${O.HOW[o.how].label}</div><div class="zn">📍 ${zn}</div><div class="ds">«${o.hint}»</div><div class="pg"><i style="width:${Math.round((n / q.need) * 100)}%"></i></div><div class="rw">${n}/${q.need}${q.bonus > 1 ? ` · ×${q.bonus}` : ''}</div>${btn}</div>`;
+    }).join('') + '</div>';
+    if (all && !C.delivered) h += '<div class="cdone">📦 العقد كامل! روح لأبو جاسم بالقمة 🏔️ — بالسيارة (البوابة تنفتحلك) أو مشي</div>';
+    el.innerHTML = h;
+    el.querySelectorAll('[data-ctrack]').forEach((b) => { b.onclick = () => {
+      const o = O.byId[b.dataset.ctrack]; WD.setTrack('c:' + o.id); Sfx.coin(); renderBoard();
+      toast(`🧭 البوصلة تدلّك على منطقة ${o.icon} ${o.name} — والباقي عليك 🔎`, 2800); setTimeout(closeBoard, 350);
+    }; });
+  }
   function renderBoard() {
+    document.querySelectorAll('#mboard .btab').forEach((b) => b.classList.toggle('on', b.dataset.tab === boardTab));
+    $('mboardC').hidden = boardTab !== 'c'; $('mboardList').hidden = boardTab !== 't';
+    if (boardTab === 'c') { renderContract(); return; }
     const S3 = WD.S, tg = WD.trackTarget(), pins = ['#E63946', '#2A9D8F', '#457B9D', '#F4A261', '#8E44AD', '#E9C46A'];
     $('mboardList').innerHTML = S3.tasks.map((t, i) => {
       const d = t.def, n = WD.have(t), ready = !t.done && n >= d.need, zn = (WD.G.I.zones.find((z) => z.id === d.zone) || {}).name || '';

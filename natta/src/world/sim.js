@@ -3,6 +3,7 @@
 // بالمستقبل أوامر اللاعبين الثانيين تجي من الإنترنت بنفس الشكل، والمحاكاة تشتغل على السيرفر (ما بيها رسم).
 import { TAU, clamp, lerp, smooth, damp, rng, angDiff, dampAngle } from '../lib3d.js';
 import { createBuggy, BUGGY } from './vehicle.js';
+import { makeContract, spawnContract, contractPay, byId as ORD, TIERS, HOW, dayKey } from './orders.js';
 
 const GRAV = 9.81, SLOPE_MAX = 1.0, SLIDE = 1.15, BOOT_SLOPE = 1.45, BOOT_SLIDE = 1.6; // 🥾 جزمة الجبل: تصعد منحدرات أشد
 // 🏃 سرعات مثل لاعب ببجي موبايل (م/ث): مشي 1.7، ركض 4.7، ركض سريع 6.3 (23 كم/س). سباحة 1.0–1.5، الجاذبية 9.81 والنطة ~0.7 م
@@ -310,7 +311,7 @@ export function createSim(G, opts = {}) {
     h.mode = 'getout'; h.carT = 0; car.driven = false; emit('carDoor'); emit('carOff'); return true;
   }
   /** 🚧 بوابة طريق القمة: تنفتح للي عنده طلب كامل لأبو جاسم (أو الغزال وياه، أو خلّص كل الطلبات)، ودايماً للنازل من فوك */
-  function readyOrder() { return S.tasks.some((t) => !t.done && (t.id === 'gazelle' ? S.vq.caught && !S.vq.delivered : have(t) >= t.def.need)) || S.tasks.every((t) => t.done); }
+  function readyOrder() { return cDone() || S.tasks.some((t) => !t.done && (t.id === 'gazelle' ? S.vq.caught && !S.vq.delivered : have(t) >= t.def.need)) || S.tasks.every((t) => t.done); }
   function stepGate(dt) {
     const g = G.gate; if (!g) return;
     const rx = car.x - g.x, rz = car.z - g.z, along = rx * g.dx + rz * g.dz, d = Math.hypot(rx, rz), ready = readyOrder();
@@ -643,6 +644,11 @@ export function createSim(G, opts = {}) {
     const talkYaw = Math.atan2(vq.merW.z - M.z, vq.merW.x - M.x);
     if (!vq.called && dm < 24 && Math.abs(h.y - merchant.y) < 8) { vq.called = true; emit('call'); }
     if (!vq.met && dm < 4.2) { vq.met = true; S.boardRead = true; /* أبو جاسم يگلّك طلباته بنفسه (لو ما قريت لوحة السماء) */ S.focus = { t: 3.4, dist: 6.2, x: (h.x + vq.merW.x) / 2, z: (h.z + vq.merW.z) / 2, yaw: talkYaw, talk: true }; emit('meet'); }
+    if (dm < 3.6 && Math.abs(h.y - merchant.y) < 3 && cDone()) { // 📦 عقد اليوم: كله دفعة وحدة
+      const C = S.contract; C.delivered = true; if (S.track && S.track.startsWith('c:')) S.track = null;
+      S.focus = { t: 3.6, dist: 6.4, x: (h.x + vq.merW.x) / 2, z: (h.z + vq.merW.z) / 2, yaw: talkYaw, talk: true };
+      emit(['contract', C.pay.total, C.pay.base, C.pay.bonus]);
+    }
     if (dm < 3.6 && Math.abs(h.y - merchant.y) < 3) { // 🎒 تسلّم كل طلب كامل لأبو جاسم
       for (const t of S.tasks) {
         if (t.done || t.id === 'gazelle' || have(t) < t.def.need) continue;
@@ -678,6 +684,7 @@ export function createSim(G, opts = {}) {
     Object.assign(car, { driven: false, engine: false, door: 0 }); VEH.place(car.home.x, car.home.z, car.home.yaw); // البكي بالكراج
     S.tasks = TASKS.map((def) => ({ id: def.id, def, got: 0, done: false })); S.track = null; S.boardRead = false;
     S.items = TASKS.flatMap((def) => def.items.map((it) => ({ ...it, task: def.id, taken: false })));
+    loadContract(o.day || dayKey(), o.live || {}); // 📦 عقد اليوم
     S.coinsGot = 0; S.summit = null; S.scope = false; S.carry = null; S.focus = null; S.wind = 0; S.t = 0; S.drop = null;
     S.climb = { done: false, time: 0, t0: 0 };
     S.reached = new Set();
@@ -699,6 +706,7 @@ export function createSim(G, opts = {}) {
       fish: S.fish, track: S.track, board: S.boardRead ? 1 : 0, vq: { met: S.vq.met ? 1 : 0, called: S.vq.called ? 1 : 0, caught: S.vq.caught && !S.vq.delivered ? 1 : 0, delivered: S.vq.delivered ? 1 : 0 },
       climbDone: S.climb.done ? 1 : 0, coins: S.coins.map((k) => (k.taken ? 1 : 0)).join(''), coinsGot: S.coinsGot,
       car: { x: +car.x.toFixed(2), z: +car.z.toFixed(2), yaw: +car.yaw.toFixed(3) }, lapBest: S.lap.best,
+      ct: S.contract ? { day: S.contract.day, taken: S.contract.items.map((it) => (it.taken ? 1 : 0)).join(''), got: S.contract.got, done: S.contract.delivered ? 1 : 0 } : null,
     };
   }
   function restore(sn) {
@@ -711,6 +719,7 @@ export function createSim(G, opts = {}) {
     (sn.items || '').split('').forEach((c, i) => { if (S.items[i]) S.items[i].taken = c === '1'; });
     if (S.tasks.every((t) => t.done)) { for (const t of S.tasks) { t.got = 0; t.done = false; } for (const it of S.items) it.taken = false; } // كمّلت كلشي: طلبات جديدة
     S.fish = sn.fish || 0; S.track = sn.track || null; S.boardRead = !!sn.board;
+    { const C = S.contract, ct = sn.ct; if (C && ct && ct.day === C.day) { (ct.taken || '').split('').forEach((c, i) => { if (C.items[i]) C.items[i].taken = c === '1'; }); for (const k in C.got) C.got[k] = (ct.got && ct.got[k]) || 0; C.delivered = !!ct.done; } else if (S.track && S.track.startsWith('c:')) S.track = null; } // عقد اليوم (إذا نفس اليوم)
     Object.assign(vq, { met: !!sn.vq.met, called: !!sn.vq.called, delivered: !!sn.vq.delivered });
     if (sn.climbDone) S.climb.done = true;
     (sn.coins || '').split('').forEach((c, i) => { if (S.coins[i]) S.coins[i].taken = c === '1'; }); S.coinsGot = sn.coinsGot || 0;
@@ -727,6 +736,8 @@ export function createSim(G, opts = {}) {
   function interact(id) {
     const [kind, n] = String(id).split(':');
     if (kind === 'chute') { openChute(S.hero); return true; }
+    if (kind === 'cpick') { const it = S.contract && S.contract.items[+n]; if (!it || it.taken || S.hero.mode !== 'walk') return false; S.chan = { i: +n, t: 0, dur: TIERS[it.tier].chan }; emit(['chanStart', it.order]); return true; }
+    if (kind === 'chan') return true; // دا يشتغل
     if (kind === 'zip') { const z = G.zips[+n]; if (z && S.hero.mode === 'walk') startZip(z); return true; }
     if (kind === 'rope') { const a = G.anchors[+n]; if (!a) return false; if (!S.tools.rope) { emit(['needTool', 'rope']); return false; } if (S.hero.mode === 'walk') startClimb(a); return true; }
     if (kind === 'fish') { const w = fishWater(S.hero); if (!S.tools.rod) { emit(['needTool', 'rod']); return false; } if (w) startFish(w); return true; }
@@ -741,11 +752,13 @@ export function createSim(G, opts = {}) {
   function nearInteract() {
     const h = S.hero;
     if (h.mode === 'skyfall') return { id: 'chute', label: '🪂 افتح المظلة' };
+    if (S.chan && S.contract) { const it = S.contract.items[S.chan.i], o = ORD[it.order]; return { id: 'chan', label: `${o.icon} ${HOW[o.how].verb}… ${Math.min(99, Math.round((S.chan.t / S.chan.dur) * 100))}٪`, r: 3 }; }
     if (h.mode === 'sky') { const b = SKY.board, dx = h.lx - b.x, dz = h.lz - b.z, d = Math.hypot(dx, dz); return !h.air && d < 7 && dx * b.fx + dz * b.fz > 0.8 ? { id: 'board', label: S.boardRead ? '📜 لوحة الطلبات' : '📜 اقرا لوحة الطلبات', r: 7 } : null; }
     if (h.mode === 'drive') return Math.abs(car.vf) < 3 ? { id: 'car', label: '🚪 انزل' } : null;
     if (h.mode !== 'walk' || h.air) return null;
     if (canEnter(h)) return { id: 'car', label: '🚙 اركب البكي', r: 1.9 };
     let best = null, bd = 1e9;
+    if (S.contract && !S.contract.delivered) S.contract.items.forEach((it, i) => { if (it.taken || S.contract.got[it.order] >= S.contract.c.orders.find((q) => q.id === it.order).need) return; const d = Math.hypot(h.x - it.x, h.z - it.z); if (d < 2.6 && d < bd && Math.abs(h.y - it.y) < 2.2) { bd = d; const o = ORD[it.order]; best = { id: 'cpick:' + i, label: `${HOW[o.how].label} ${o.icon}`, r: 2.6 }; } });
     if (S.summit && S.summit.phase === 'wait') {
       for (const it of M.plaza.inter) { const d = Math.hypot(h.x - it.x, h.z - it.z); if (d < it.r && d < bd) { bd = d; best = it; } }
       for (const z of G.zips) { const d = Math.hypot(h.x - z.stand.x, h.z - z.stand.z); if (d < 2.4 && d < bd) { bd = d; best = { id: 'zip:' + z.i, label: `🚡 ${z.name} ${z.icon}`, r: 2.4 }; } }
@@ -756,10 +769,15 @@ export function createSim(G, opts = {}) {
     return best;
   }
   /** الطلب اللي تتبعه هسه (اللي اخترته باللوحة، أو أول طلب ما خلص) */
-  function tracked() { const t = S.track && task(S.track); return t && !t.done ? t : S.tasks.find((q) => !q.done) || null; }
+  function tracked() { const t = S.track && !S.track.startsWith('c:') && task(S.track); return t && !t.done ? t : S.tasks.find((q) => !q.done) || null; }
   function objective() {
     const h = S.hero, vq = S.vq;
     if (h.mode === 'faint') return '😵 …';
+    { const C = S.contract, q = C && !C.delivered && S.track && S.track.startsWith('c:') && C.c.orders.find((o) => o.id === S.track.slice(2));
+      if (cDone() && h.mode === 'walk' && !(vq.caught && !vq.delivered)) return '📦 عقد اليوم كامل! سلّمه لأبو جاسم بالقمة 🏔️ (دفعة وحدة)';
+      if (q) { const o = ORD[q.id], zn = (G.I.zones.find((z) => z.id === o.zones[0]) || {}).name || '';
+        if (h.mode === 'sky') return `🪂 نط من منصة وانزل يم ${zn} — تدوّر على ${o.icon} ${o.name}`;
+        if (h.mode === 'walk') return C.got[q.id] >= q.need ? '📦 كمّلته — شوف باقي العقد بلوحة الطلبات 📜' : `🔎 ${o.icon} ${o.name} ${C.got[q.id]}/${q.need} — ${o.hint}`; } }
     if (h.mode === 'sky') { const t = S.track && task(S.track); if (t && !t.done) { const zn = (G.I.zones.find((z) => z.id === t.def.zone) || {}).name || ''; return `🪂 نط من منصة وانزل يم ${t.def.icon} ${t.def.name} — ${zn}`; } return S.boardRead ? '🏝️ ساحة السماء — امشِ لمنصة قفز 🪂 ونط' : '📜 اقرا لوحة طلبات أبو جاسم، وبعدين نط من منصة 🪂'; }
     if (h.mode === 'skyfall') return '🪂 افتح المظلة وين ما تريد';
     if (h.mode === 'glide' && h.skyGlide) return '🪂 وجّه المظلة: لقدّام أسرع، لورا أبطأ — انزل وين ما تريد';
@@ -773,7 +791,36 @@ export function createSim(G, opts = {}) {
     return `${d.icon} ${d.name} ${n}/${d.need} — ${zn}`;
   }
   /** وين تروح للطلب المتتبَّع: أقرب غرض باقي، أو منطقته، أو القمة إذا كمل */
+  // ================================================================ 📦 عقد اليوم: 6 أغراض من كل الجزيرة، تنسلّم دفعة وحدة
+  function loadContract(day = dayKey(), live = {}) {
+    const c = makeContract(day, G.I.zones, live); if (!c) return null;
+    S.contract = { day, c, items: spawnContract(G, c, day), got: Object.fromEntries(c.orders.map((q) => [q.id, 0])), delivered: false, pay: contractPay(c) };
+    S.chan = null; return S.contract;
+  }
+  const cDone = () => { const C = S.contract; return !!C && !C.delivered && C.c.orders.every((q) => C.got[q.id] >= q.need); };
+  /** التقاط غرض عقد: يحتاج ثواني (حسب الندرة)، وإذا تحرّكت بعيد ينقطع */
+  function stepChan(dt) {
+    const ch = S.chan, h = S.hero; if (!ch) return;
+    const it = S.contract && S.contract.items[ch.i];
+    if (!it || it.taken || h.mode !== 'walk' || h.air || Math.hypot(h.x - it.x, h.z - it.z) > 3.2) { S.chan = null; emit(['chanStop']); return; }
+    ch.t += dt; if (ch.t < ch.dur) return;
+    S.chan = null; it.taken = true; const C = S.contract, q = C.c.orders.find((o) => o.id === it.order);
+    C.got[it.order] = Math.min(q.need, C.got[it.order] + 1);
+    emit(['cpick', it.order, C.got[it.order], q.need, cDone()]);
+  }
+  function contractTarget() {
+    const C = S.contract, h = S.hero; if (!C || C.delivered) return null;
+    if (cDone()) return { x: M.x, z: M.z, icon: '📦' };
+    const id = S.track && S.track.startsWith('c:') ? S.track.slice(2) : null, q = id && C.c.orders.find((o) => o.id === id && C.got[o.id] < o.need);
+    if (!q) return null; const o = ORD[q.id];
+    // البوصلة تدلّ على المنطقة بس (مو الغرض نفسه): البحث عليك 🔎 — ولمن تقرب 60 م تلمع
+    let best = null, bd = 1e9; for (const it of C.items) if (it.order === q.id && !it.taken) { const d = Math.hypot(it.x - h.x, it.z - h.z); if (d < bd) { bd = d; best = it; } }
+    if (best && bd < 60) return { x: best.x, z: best.z, icon: o.icon, item: true };
+    const z = G.I.zones.find((zz) => zz.id === (best ? (G.I.zones.find((zz) => zz.id !== 'mount' && zz.id !== 'shoulder' && Math.hypot(best.x - zz.x, best.z - zz.z) < zz.r) || {}).id || o.zones[0] : o.zones[0]));
+    return { x: z.x, z: z.z, icon: o.icon, zone: true };
+  }
   function trackTarget() {
+    if (S.track && S.track.startsWith('c:') || (cDone() && !(S.vq.caught && !S.vq.delivered))) { const ct = contractTarget(); if (ct) return ct; }
     const h = S.hero, vq = S.vq;
     if (vq.caught && !vq.delivered) return { x: M.x, z: M.z, icon: '🏔️' };
     const t = tracked(); if (!t) return null;
@@ -791,6 +838,7 @@ export function createSim(G, opts = {}) {
     const h = S.hero; if (!h) return [];
     stepHero(h, cmd || {}, dt);
     if (h.mode !== 'drive' && h.mode !== 'getin' && h.mode !== 'getout') for (const e of VEH.step(dt, {})) if (e[0] === 'carFlip') emit(e); // البكي واكف (أو يتدحرج وحده)
+    stepChan(dt);
     updateSummit(dt);
     if (!S.summit && !S.carry) S.wind = Math.max(0, S.wind - dt * 0.35);
     updateBeasts(dt);
@@ -802,5 +850,5 @@ export function createSim(G, opts = {}) {
   }
   S.tools = {}; S.fish = 0; S.tasks = []; S.items = [];
   const setTrack = (id) => { S.track = id; };
-  return { S, ents, beasts, gz, merchant, enterSky, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
+  return { S, ents, beasts, gz, merchant, enterSky, loadContract, contractTarget, cDone, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
 }

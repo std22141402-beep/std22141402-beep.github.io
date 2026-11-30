@@ -6,6 +6,7 @@ import {
   AdditiveBlending, DoubleSide, RepeatWrapping,
 } from 'three';
 import { TAU, clamp, lerp, smooth, rng, hash2, vnoise, fbm, paint, tf, merge, mix, canvasTex, swayMat, seeThroughMat, palmGeo, bushGeo, rockGeo, reedGeo, tuftGeo, makeMan } from '../lib3d.js';
+import { SPECIES } from './trees.js';
 
 const K1 = new Color(), K2 = new Color(), K3 = new Color(), KO = new Color(); // KO = لون الناتج (منفصل عن المؤقتات)
 const mixK = (out, a, b, t) => out.copy(K1.set(a)).lerp(K2.set(b), clamp(t, 0, 1));
@@ -142,6 +143,11 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   };
   const farGeo = paint(tf(new ConeGeometry(0.5, 1, 5, 1), 0, 0.5, 0), (c, x, y) => mix(c, '#BFBFBF', '#FFFFFF', y));
   const FARS = { pine: [6.6, 15, 4, '#24502C'], oak: [9.5, 9, 4.5, '#355F2C'], palm: [5, 3.5, 11, '#3C7B34'], olive: [4.6, 3.6, 1.8, '#6E8A5E'] };
+  // 🍒🍊🌺 الأنواع الجديدة من المشتل (trees.js)
+  for (const [id, sp] of Object.entries(SPECIES)) {
+    NEAR[id] = [sp.near(101), sp.near(202)]; SCALE[id] = 1; TINT[id] = 0.1; midGeo[id] = sp.mid(); FARS[id] = sp.far;
+    nearMat[id] = swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), sp.sway[0], sp.sway[1], U);
+  }
   const lodMat = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const CAP_MID = 26000, CAP_FAR = 90000;
   const mid = {}; for (const t of Object.keys(midGeo)) { const im = new InstancedMesh(midGeo[t], lodMat, CAP_MID); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; scene.add(im); mid[t] = im; }
@@ -193,7 +199,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   }
   function refill(cx, cz) {
     refillAt = [cx, cz]; newCells = 0; lastRefill = performance.now();
-    const n = { pine: 0, oak: 0, palm: 0, olive: 0 }; let nf = 0;
+    const n = {}; for (const t in mid) n[t] = 0; let nf = 0;
     const ci = Math.floor(cx / G.VC), cj = Math.floor(cz / G.VC);
     for (const [i, j, d0] of spiral) {
       if (d0 < NEAR_R - G.VC) continue;

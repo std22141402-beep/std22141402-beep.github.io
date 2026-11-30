@@ -6,6 +6,7 @@ import { clamp, lerp, smooth, rng, vnoise, fbm, angDiff } from '../lib3d.js';
 import { segIndex, segDist, mkSeg, resample } from './geom2d.js';
 import { createSafari } from './safari.js';
 import { ROAD_NET } from './roadNet.js';
+import { SPECIES, SPECIES_IDS, DENSITY as TREE_DENSITY } from './trees.js';
 
 export const NATTA_ISLAND = {
   id: 'natta-island', name: 'جزيرة نطّة', half: 4330, seed: 7531, sea: -300,
@@ -408,8 +409,9 @@ export function buildIsland(def, M, valleyDef) {
   const ZONEW = (z0, x, z) => smooth(z0.r, z0.r * 0.6, Math.hypot(x - z0.x, z - z0.z));
   const SHADOWS = { x: 400, z: -1150, r: 950 }, OAKS = { x: -1700, z: -250, r: 750 };
   /** يرجّع { t: احتمال شجرة، pine/oak/palm/olive أوزان، b: احتمال شجيرة، rock، reed } */
+  let zmap = null; const zoneById = (id) => { if (!zmap) zmap = Object.fromEntries(ZONES.map((q) => [q.id, q])); return zmap[id]; };
   function flora(x, z, a, s, sl) {
-    const o = { t: 0, pine: 0, oak: 0, palm: 0, olive: 0, b: 0.04, rock: 0, reed: 0 };
+    const o = { t: 0, pine: 0, oak: 0, palm: 0, olive: 0, b: 0.04, rock: 0, reed: 0 }; for (const id of SPECIES_IDS) o[id] = 0;
     if (a < 0.35) { if (Math.hypot(x - MARSH.x, z - MARSH.z) < MARSH.r && a > -0.6) o.reed = 0.75; return o; }
     const patch = fbm(x * 0.0032 + 5, z * 0.0032 - 3), forest = smooth(0.44, 0.62, patch);
     const hi = smooth(90, 200, a);
@@ -423,6 +425,10 @@ export function buildIsland(def, M, valleyDef) {
     const vi = ZONEW(VILLAGE, x, z); if (vi > 0) { o.t = lerp(o.t, 0.14, vi); o.olive = lerp(o.olive, 0.6, vi); o.palm = lerp(o.palm, 0.4, vi); o.pine *= 1 - vi; o.oak *= 1 - vi; }
     const hl = smooth(HILLS.r, HILLS.r * 0.5, Math.hypot(x - HILLS.x, z - HILLS.z)); if (hl > 0) { o.t *= 1 - hl * 0.8; o.b = lerp(o.b, 0.3, hl); }
     const pd = Math.hypot(x - PLATEAU.x, z - PLATEAU.z); if (pd < PLATEAU.r) { o.t = 0.05; o.oak = 1; o.pine = 0; }
+    // 🍒🍊🌺 بساتين الأنواع الجديدة (من trees.js): بقع بستان بمناطقها، وشجرات متفرّقة بالبرّية الواطية
+    if (a < 160) { const orch = smooth(0.38, 0.6, fbm(x * 0.006 - 11, z * 0.006 + 7)); let K = 0;
+      for (const id of SPECIES_IDS) { const sp = SPECIES[id]; let k = sp.wild * smooth(160, 40, a); for (const zid in sp.zones) { const Z = zoneById(zid); if (Z) k = Math.max(k, ZONEW(Z, x, z) * sp.zones[zid] * orch * 2.4); } k *= TREE_DENSITY; if (k > 0) { o[id] = k * 6; K = Math.max(K, k); } }
+      if (K > 0) { o.t = Math.max(o.t, Math.min(0.5, K * 1.3)); } }
     if (s < 110 && a < 5) { o.t = 0.05; o.palm = 1; o.oak = o.pine = o.olive = 0; o.b = 0.03; }
     if (a > 330) o.t *= 0.5;
     if (sl > 0.75) { o.t *= 0.4; o.rock = smooth(0.75, 1.1, sl) * 0.35; }

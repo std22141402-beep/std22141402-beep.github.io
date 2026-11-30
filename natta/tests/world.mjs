@@ -70,7 +70,10 @@ await G(() => { const W = window.__natta.WD; W.sim.enterSky(); W.cam.init = fals
 ok(await until(() => !document.getElementById('actBtn').hidden && document.getElementById('actBtn').textContent.includes('لوحة'), 5000), '📜 بساحة السماء تبدي قبال لوحة الطلبات وزر «اقرا لوحة الطلبات» يطلع');
 await page.tap('#actBtn', { force: true });
 ok(await until(() => !document.getElementById('mboard').hidden, 4000), 'اللوحة تنفتح');
-const bd = await G(() => ({ n: document.querySelectorAll('#mboard .note').length, names: [...document.querySelectorAll('#mboard .note .nm')].map((e) => e.textContent), on: document.querySelector('#mboard .note.on .nm') && document.querySelector('#mboard .note.on .nm').textContent }));
+{ const cc = await G(() => ({ n: document.querySelectorAll('#mboardC .note').length, tiers: [...document.querySelectorAll('#mboardC .note .tier')].map((e) => e.textContent.trim()), pay: (document.querySelector('#mboardC .chead b') || {}).textContent, hint: (document.querySelector('#mboardC .note .ds') || {}).textContent }));
+  ok(cc.n === 6 && cc.tiers.join(',').includes('أسطوري') && cc.tiers.filter((t) => t.includes('عادي')).length === 2 && cc.pay && cc.hint, `📦 تبويب «عقد اليوم» أول شي: 6 أغراض (${cc.tiers.join(' · ')}) — 💰 ${cc.pay}، وتلميح: ${cc.hint}`); }
+await page.tap('#mboard .btab[data-tab="t"]', { force: true }); await wait(150);
+const bd = await G(() => ({ n: document.querySelectorAll('#mboardList .note').length, names: [...document.querySelectorAll('#mboardList .note .nm')].map((e) => e.textContent), on: document.querySelector('#mboardList .note.on .nm') && document.querySelector('#mboard .note.on .nm').textContent }));
 ok(bd.n === 6 && bd.on === 'غزال حي', `بيها ${bd.n} طلبات: ${bd.names.join('، ')} (المتتبَّع: ${bd.on})`);
 await shot('01b-board');
 await page.tap('#mboard [data-track="thyme"]', { force: true });
@@ -85,7 +88,7 @@ const c1 = await G(() => window.__natta.save.coins);
 ok(handed && c1 >= c0 + 150, `🎁 سلّم الزعتر لأبو جاسم بالقمة: «${await G(() => window.__bnSeen.join(' | '))}» (+${c1 - c0} 🪙 مع مكافأة القمة)`);
 await shot('01c-handin');
 await G(() => window.__natta.WD.interact('board')); await until(() => !document.getElementById('mboard').hidden, 3000);
-ok(await G(() => [...document.querySelectorAll('#mboard .note.done .nm')].map((e) => e.textContent).includes('باقات زعتر بري')), '📜 الطلب صار «✔ تم» باللوحة');
+ok(await G(() => [...document.querySelectorAll('#mboardList .note.done .nm')].map((e) => e.textContent).includes('باقات زعتر بري')), '📜 الطلب صار «✔ تم» باللوحة');
 await page.tap('#mboardX', { force: true }); await wait(300);
 await G(() => { const W = window.__natta.WD, r = W.info.rest[0]; Object.assign(W.S.hero, { x: r.x, z: r.z, y: W.G.H(r.x, r.z), air: false, mode: 'walk' }); W.S.summit = null; W.warm(r.x, r.z, W.S.hero.y); W.cam.init = false; });
 await wait(800);
@@ -243,7 +246,7 @@ ok(await until(() => !document.getElementById('mshop').hidden, 4000), 'الدك�
 for (const t of ['rope', 'boots', 'rod']) await page.click(`#mshop [data-tool="${t}"]`);
 ok(await G(() => { const s = window.__natta.save; return !!(s.tools && s.tools.rope && s.tools.boots && s.tools.rod) && s.coins === 300 && window.__natta.WD.S.hero.boots; }), 'اشترى حبل التسلّق والجزمة والسنارة (700 🪙)، والجزمة صارت بالرجل');
 await shot('12-shop'); await page.click('#mshopOrders');
-ok(await until(() => !document.getElementById('mboard').hidden && document.getElementById('mshop').hidden, 3000) && await G(() => document.querySelectorAll('#mboard .note').length === 6), '📜 من الدكان: زر «طلبات أبو جاسم» يفتح كل طلباته');
+ok(await until(() => !document.getElementById('mboard').hidden && document.getElementById('mshop').hidden, 3000) && await G(() => document.querySelectorAll('#mboardList .note').length === 6), '📜 من الدكان: زر «طلبات أبو جاسم» يفتح كل طلباته');
 await page.click('#mboardX'); await wait(200);
 const zr = await G(() => { const W = window.__natta.WD, z = W.G.zips[0], h = W.S.hero, M = W.info.M; Object.assign(h, { x: z.stand.x, z: z.stand.z, y: M.HS, air: false, mode: 'walk' }); const n = W.nearInteract(); if (!n || n.id !== 'zip:0') return { n: n && n.id }; W.interact('zip:0'); let k = 0, minClr = 1e9; while (h.mode === 'zip' && k++ < 20000) { W.sim.step(1 / 60, {}); if (h.mode === 'zip') minClr = Math.min(minClr, h.y - W.G.H(h.x, h.z)); } return { ok: h.mode === 'walk', t: Math.round(k / 60), clr: +minClr.toFixed(1), zone: W.G.zoneAt(h.x, h.z).name, alt: Math.round(h.y - W.G.SEA), L: Math.round(z.L) }; });
 ok(zr.ok && zr.clr > 0.3, `🚡 «حبل الفجر» ${zr.L} م من القمة نزل بـ ${zr.t} ث (أقل علو فوك الأرض ${zr.clr} م) ← ${zr.zone} (${zr.alt} م)`);
@@ -383,6 +386,34 @@ ok(water.landed && water.mode === 'drive', `🏖️ لف ورجع طلع للش�
   ok(sr.yes.plaza && !sr.yes.flips, `🚙 ويّا طلب كامل: انفتحت وطلع البكي دبابيس الشعر لحد ساحة القمة (${sr.yes.t} ث، طريق ${(sr.len / 1000).toFixed(1)} كم)`);
   ok(sr.walk > 3, `🚶 البوابة للسيارات بس: الماشي يعبر (${sr.walk} م)`);
   ok(sr.mud >= 3 && sr.mudKind === 'mud' && sr.dirt >= 20, `🟤 ${sr.dirt} طريق ترابي، و${sr.mud} بيها طين (الأرض «${sr.mudKind}»)`);
+}
+
+{ // 📦 عقد اليوم: 62 طلب، كل يوم 6 أغراض متفرّقة، تحديث حي، تفتيش بثواني، وتسليم دفعة وحدة
+  const ct = await G(() => {
+    const W = window.__natta.WD, O = self.NattaWorld3D.orders, zones = W.G.I.zones, S = W.S, h = S.hero, C = S.contract;
+    const used = new Set(); let bad = 0, spread = 1e9;
+    for (let d = 0; d < 90; d++) { const c = O.makeContract(20260101 + d * 7, zones, {}); if (!c) { bad++; continue; } c.orders.forEach((q) => used.add(q.id)); const tiers = c.orders.map((q) => O.byId[q.id].tier).join(''); if (tiers !== '001123') bad++; const zs = new Set(c.orders.map((q) => O.byId[q.id].zones[0])); if (zs.size !== 6) bad++; }
+    const lv = O.makeContract(5, zones, { featured: 'sun_pearl', bonus: { sun_pearl: 2 }, off: ['moon_stone'], message: 'هلا' });
+    const live = lv.orders.some((q) => q.id === 'sun_pearl' && q.bonus === 2) && !lv.orders.some((q) => q.id === 'moon_stone') && lv.message === 'هلا' && lv.featured === 'sun_pearl';
+    // تفتيش: يبدي، وإذا ابتعدت ينقطع
+    const it0 = C.items[0]; Object.assign(h, { mode: 'walk', x: it0.x + 1.2, z: it0.z, y: it0.y + 0.05, air: false, vx: 0, vz: 0, vy: 0 }); W.sim.step(1 / 60, {});
+    const btn = (W.nearInteract() || {}).label; W.interact(W.nearInteract().id); W.sim.step(0.3, {}); const prog = (W.nearInteract() || {}).label;
+    h.x += 6; W.sim.step(1 / 60, {}); const cut = !S.chan && !it0.taken; h.x -= 6;
+    // نجمع كل اللي نحتاجه ونسلّم
+    let picks = 0, chanT = 0;
+    for (let i = 0; i < C.items.length; i++) { const it = C.items[i], q = C.c.orders.find((o) => o.id === it.order); if (C.got[it.order] >= q.need) continue;
+      Object.assign(h, { mode: 'walk', x: it.x + 1.2, z: it.z, y: it.y + 0.05, air: false, vx: 0, vz: 0, vy: 0 }); W.sim.step(1 / 60, {}); const n = W.nearInteract(); if (!n || !n.id.startsWith('cpick')) continue;
+      W.interact(n.id); const t0 = S.t; for (let k = 0; k < 400 && !it.taken; k++) W.sim.step(1 / 60, {}); if (it.taken) { picks++; chanT = Math.max(chanT, S.t - t0); } }
+    const full = W.sim.cDone(), gate = W.G.gate ? true : false, obj = W.sim.objective();
+    const mw = S.vq.merW, M = W.info.M; Object.assign(h, { mode: 'walk', x: mw.x + 2.5, z: mw.z, y: M.HS + 0.05, air: false }); let evs = []; for (let k = 0; k < 300; k++) evs = evs.concat(W.sim.step(1 / 60, {}));
+    const pay = evs.find((e) => Array.isArray(e) && e[0] === 'contract');
+    return { cat: O.CATALOG.length, used: used.size, bad, live, btn, prog, cut, picks, chanT: +chanT.toFixed(1), full, obj, pay: pay && pay[1], total: C.pay.total, delivered: C.delivered, items: C.items.length };
+  });
+  ok(ct.cat >= 60 && ct.used >= 55 && ct.bad === 0, `📦 الكتالوج ${ct.cat} طلب؛ 90 عقد: كلها 2 عادي + 2 نادر + ملحمي + أسطوري من 6 مناطق مختلفة، واستعملت ${ct.used} طلب`);
+  ok(ct.live, '📡 التحديث الحي: طلب اليوم المميّز يدخل العقد ويّا مضاعفه، والموقوف ما يطلع، ورسالة أبو جاسم توصل');
+  ok(ct.btn && ct.prog && ct.prog.includes('٪') && ct.cut, `🔎 التفتيش: «${ct.btn}» → «${ct.prog}»، وإذا ابتعدت ينقطع`);
+  ok(ct.full && ct.picks >= 6 && ct.chanT >= 3.9 && (ct.obj.includes('عقد اليوم كامل') || ct.obj.includes('الغزال')), `🎒 جمع العقد كامل (${ct.picks} قطعة، الأسطوري يحتاج ${ct.chanT} ث) والهدف: «${ct.obj}»`);
+  ok(ct.delivered && ct.pay === ct.total && ct.total > 1000, `💰 سلّم العقد لأبو جاسم دفعة وحدة: +${ct.pay} 🪙`);
 }
 
 { // ☁️ ساحة السماء: تبدي فوك (1750 م)، تمشي لمنصة وتنط، سقوط حر، مظلة، وتنزل لأبعد مكان بالجزيرة — وما في رجعة لفوك

@@ -163,6 +163,16 @@ body{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 30%,#2237
 #mboard .pg i{display:block;height:100%;background:#2A9D8F}
 #mboard .st{position:absolute;top:34px;left:6px;transform:rotate(-14deg);font-weight:900;font-size:13px;border:2px solid;border-radius:6px;padding:1px 6px;background:rgba(255,255,255,.6)}
 #mboard .tr{margin-top:7px;width:100%;font-size:13px;padding:7px 4px;min-height:0}
+#mboard .btabs{display:flex;gap:8px;margin-bottom:10px}
+#mboard .btab{flex:1;border:0;border-radius:10px;padding:9px 4px;font:900 14px inherit;font-family:inherit;background:#6B4528;color:#F6E8C6;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+#mboard .btab.on{background:#F4D35E;color:#3A2614}
+#mboard .chead{background:#F6E8C6;border:2px solid #C9A86A;border-radius:10px;padding:9px;margin-bottom:10px;color:#3A2614;text-align:center;font-weight:800;font-size:12.5px;line-height:1.6}
+#mboard .chead b{font-size:18px;color:#9A6B00}
+#mboard .chead .msg{background:#FFF3C4;border-radius:8px;padding:5px 7px;margin-top:6px;font-weight:800}
+#mboard .note .tier{position:absolute;top:6px;right:7px;font-size:10.5px;font-weight:900;color:#fff;border-radius:6px;padding:1px 6px;background:var(--tc)}
+#mboard .note .how{font-size:11.5px;font-weight:900;color:#3A2614;margin-top:2px}
+#mboard .note.feat{box-shadow:0 0 0 3px #F4B400,0 4px 0 rgba(0,0,0,.22)}
+#mboard .cdone{grid-column:1/-1;text-align:center;background:#E4EFD8;border-radius:10px;padding:10px;font-weight:900;color:#2E6B2E}
 #mboard #mboardX{margin-top:14px;width:100%}
 #mapv .pin{flex:1;max-width:84px;border:0;border-radius:16px;padding:8px 4px;font-size:24px;background:rgba(255,255,255,.12);color:#fff;display:flex;flex-direction:column;align-items:center;gap:2px;font-family:inherit}
 #mapv .pin small{font-size:11px;font-weight:800}
@@ -324,7 +334,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   <section id="mboard" hidden>
     <div class="bwrap">
       <div class="bhead"><div class="bt">📜 لوحة طلبات أبو جاسم</div><div class="bs">جيب الأغراض من مناطقها وسلّمها إله بقمة السحاب ⛰️<br>اختار طلب و🧭 البوصلة تدلّك عليه</div></div>
-      <div class="bgrid" id="mboardList"></div>
+      <div class="btabs"><button class="btab on" data-tab="c">📦 عقد اليوم</button><button class="btab" data-tab="t">📜 طلبات القصة</button></div>
+      <div id="mboardC"></div>
+      <div class="bgrid" id="mboardList" hidden></div>
       <button class="btn" id="mboardX">رجوع ↩</button>
     </div>
   </section>

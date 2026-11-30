@@ -4,6 +4,7 @@
 import { Vector3, CatmullRomCurve3 } from 'three';
 import { TAU, clamp, lerp, smooth, rng, hash2, vnoise, fbm, angDiff } from '../lib3d.js';
 import { buildIsland, NATTA_ISLAND } from './island.js';
+import { SPECIES, SPECIES_IDS } from './trees.js';
 
 const D2R = Math.PI / 180;
 const gk = (cx, cz) => cx * 100003 + cz;
@@ -425,11 +426,11 @@ export function buildGeo(map = NATTA_ISLAND) {
       const fl = I.flora(x, z, a, I.coastS(x, z), sl);
       if (mr < M.edge + 5 && y > M.B0 + 74 * M.S) fl.t *= 0.35; // راس المخروط صخري
       if (roll < fl.t) {
-        const w = fl.pine + fl.oak + fl.palm + fl.olive || 1; let u = sp * w, t;
-        if ((u -= fl.pine) < 0) t = 'pine'; else if ((u -= fl.oak) < 0) t = 'oak'; else if ((u -= fl.palm) < 0) t = 'palm'; else t = 'olive';
-        const s = t === 'pine' ? 0.85 + sc * 0.4 : t === 'oak' ? 0.8 + sc * 0.4 : t === 'palm' ? 0.85 + sc * 0.35 : 0.8 + sc * 0.5;
+        let w = fl.pine + fl.oak + fl.palm + fl.olive; for (const id of SPECIES_IDS) w += fl[id] || 0; w = w || 1; let u = sp * w, t = 'olive';
+        if ((u -= fl.pine) < 0) t = 'pine'; else if ((u -= fl.oak) < 0) t = 'oak'; else if ((u -= fl.palm) < 0) t = 'palm'; else if ((u -= fl.olive) < 0) t = 'olive'; else for (const id of SPECIES_IDS) if ((u -= fl[id] || 0) < 0) { t = id; break; }
+        const SPc = SPECIES[t], s = SPc ? (0.85 + sc * 0.35) * SPc.scale : t === 'pine' ? 0.85 + sc * 0.4 : t === 'oak' ? 0.8 + sc * 0.4 : t === 'palm' ? 0.85 + sc * 0.35 : 0.8 + sc * 0.5;
         c.items.push({ t, x, y: y - 0.12, z, s, ry });
-        c.colls.push({ x, z, r: (t === 'pine' ? 0.34 : t === 'oak' ? 0.45 : t === 'palm' ? 0.28 : 0.3) * s, tall: 1, tree: 1 });
+        c.colls.push({ x, z, r: (SPc ? SPc.coll : t === 'pine' ? 0.34 : t === 'oak' ? 0.45 : t === 'palm' ? 0.28 : 0.3) * s, tall: 1, tree: 1 });
       } else if (roll < fl.t + fl.b) c.items.push({ t: 'bush', x, y, z, s: 0.7 + sc * 0.9, ry });
       else if (roll < fl.t + fl.b + fl.rock) {
         const big = sc > 0.7, k = big ? 1.6 + sp * 2.4 : 0.5 + sp * 0.9;
