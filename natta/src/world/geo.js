@@ -600,8 +600,20 @@ export function buildGeo(map = NATTA_ISLAND) {
   const tryAnchor = (cx, cz, deg, r0, r1, name) => { const q = findCliff(cx, cz, deg * D2R2, r0, r1); if (q) anchors.push({ i: anchors.length, name, ...q }); };
   for (const d of [35, 140, 215, 320, 250]) tryAnchor(M.x, M.z, d, 43 * M.S, 54 * M.S, 'حزام الصخر');
   for (const d of [70, 190, 300, 250]) tryAnchor(M.x, M.z, d, 21 * M.S, 31 * M.S, 'الحزام العالي');
+  // ⛰️ الجبل يتصعد من كل الجهات: حبال إضافية بالحزامين كل 30° تقريباً (إذا اكو جرف يناسب)
+  { const near = (d, r) => anchors.some((a) => Math.abs(((Math.atan2(a.bot.z - M.z, a.bot.x - M.x) / D2R2 - d + 540) % 360) - 180) < 14 && Math.abs(M.rad(a.bot.x, a.bot.z) - r) < 25 * M.S);
+    for (let d = 0; d < 360; d += 30) { if (!near(d, 48 * M.S)) tryAnchor(M.x, M.z, d + 7, 41 * M.S, 56 * M.S, 'حزام الصخر'); if (!near(d + 15, 26 * M.S)) tryAnchor(M.x, M.z, d + 15, 20 * M.S, 33 * M.S, 'الحزام العالي'); } }
   for (const b of [[0.95, 760], [-2.2, 900], [2.4, 640], [-0.45, 1200], [1.9, 1300], [-1.45, 560]]) tryAnchor(M.x, M.z, b[0] / D2R2, b[1] - 30, b[1] + 30, 'جرف الجبل');
   { const P = I.plateau; for (const d of [-60, 30, 150, 210]) tryAnchor(P.x, P.z, d, P.r - 140, P.r + 150, 'جرف الهضبة'); }
+  // ---------------- 🪨 غطاء السفوح جنب طريق القمة: صخور وشجيرات وأطلال على 8–26 م من الطريق (للكمين والاختباء — والطريق نفسه مكشوف)
+  const cover = [];
+  { const road = I.pavedRoads.find((r) => r.cls === 'summit'), CR = rng(0xC0E7);
+    if (road) for (let i = 6; i < road.pts.length - 6; i += 9) { const p = road.pts[i], a = road.pts[i - 1], b = road.pts[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
+      if (M.rad(p.x, p.z) < M.RP + 12) continue;
+      for (const sd of [-1, 1]) { if (CR() < 0.35) continue; const off = road.hw + 8 + CR() * 18, cx = p.x + nx * sd * off, cz = p.z + nz * sd * off;
+        if (slope(cx, cz) > 1.1 || I.nearPaved(cx, cz) && I.nearPaved(cx, cz).d < I.nearPaved(cx, cz).hw + 5 || cover.some((c) => Math.hypot(c.x - cx, c.z - cz) < 14)) continue;
+        const kind = CR() < 0.5 ? 'rocks' : CR() < 0.7 ? 'ruin' : 'bush', y = H(cx, cz), rot = CR() * 6.28;
+        cover.push({ x: cx, z: cz, y, kind, rot, s: 0.9 + CR() * 0.5 }); if (kind !== 'bush') addColl({ x: cx, z: cz, r: 1.6 }); } } }
   // ---------------- 🚧 بوابة طريق القمة: تحت دبابيس الشعر (أول نقطة بالطريق برّا 112 م من النص). المخروط فوكها أشد من أي بكي،
   // فهي الطريق الوحيد للسيارة: تنفتح بس للي جايب طلب كامل لأبو جاسم (أو الغزال وياه)
   let gate = null;
@@ -660,6 +672,6 @@ export function buildGeo(map = NATTA_ISLAND) {
   return {
     SKY, gate, CAR_F,
     map, HALF, M, V, H, slope, plains, surfaceAt, groundKind: (x, z, y) => { const k = groundKind(x, z, y); return WET.wet && (k === 'grass' || k === 'trail' || k === 'track' || k === 'forest' || k === 'dune' || k === 'sand') ? 'mud' : k; }, wetState: WET, water, collide, colliders, addColl, removeColl: (c) => { cgrid.remove(c); const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }, tallNear, cgrid,
-    veg, forestAt, restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors,
+    veg, forestAt, restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors, cover,
   };
 }

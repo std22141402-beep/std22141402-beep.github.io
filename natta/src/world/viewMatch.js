@@ -75,6 +75,12 @@ export function createMatchView({ scene, G, sim }) {
     for (; k < CARN; k++) carPool[k].bg.root.visible = false;
     farCar.count = nf; farCar.instanceMatrix.needsUpdate = true;
   }
+  // ---------------- 🪨 غطاء السفوح جنب طريق القمة (دائماً ظاهر)
+  { const CG = { rocks: merge([0, 1, 2, 3].map((k) => paint(tf(new SphereGeometry(1, 6, 4), Math.cos(k * 1.7) * 1.1, 0.5 + (k % 2) * 0.4, Math.sin(k * 1.7) * 1.1, k, k * 2, 0, 1.3 - k * 0.15, 0.9, 1.1), (c, x, y) => c.set(y > 0.6 ? '#9A938A' : '#7D766D')))),
+      ruin: merge([paint(tf(new BoxGeometry(3.4, 1.6, 0.6), 0, 0.8, 0), '#B8A88A'), paint(tf(new BoxGeometry(1.2, 2.4, 0.6), -1.6, 1.2, 0), '#A89878'), paint(tf(new BoxGeometry(0.6, 0.9, 2.2), 1.5, 0.45, 0.9), '#B8A88A')]),
+      bush: merge([0, 1, 2].map((k) => paint(tf(new SphereGeometry(1.1, 7, 5), Math.cos(k * 2.1) * 0.9, 0.7, Math.sin(k * 2.1) * 0.9, 0, 0, 0, 1, 0.8, 1), '#4E7A34'))) };
+    const mat = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    for (const kind of Object.keys(CG)) { const list = (G.cover || []).filter((c) => c.kind === kind); if (!list.length) continue; const im = new InstancedMesh(CG[kind], mat, list.length); list.forEach((c, k) => { o3.position.set(c.x, c.y - 0.2, c.z); o3.rotation.set(0, c.rot, 0); o3.scale.setScalar(c.s); o3.updateMatrix(); im.setMatrixAt(k, o3.matrix); }); im.castShadow = true; im.receiveShadow = true; scene.add(im); } }
   function update(t, dt, cam) {
     const X = S.match && S.match.X; root.visible = !!X;
     if (!X) return;

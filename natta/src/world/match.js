@@ -87,7 +87,7 @@ export function createMatch(G, sim) {
     // نخلي محاكاة العالم تعرف: عقد الجولة يحل محل عقد اليوم
     S.contract = { day: 0, c, items, got: Object.fromEntries(c.orders.map((q) => [q.id, 0])), delivered: false, pay: { base: 0, bonus: 0, total: MT.POT[0] }, match: true };
     S.flare = null; SKY.live.on = false; S.match = api; S.chan = null; S.track = null; if (G.wetState) G.wetState.wet = X.weather === 'rain';
-    sim.enterSky();
+    sim.enterSky(); if (sim.setTools) sim.setTools({ ...(S.tools || {}), rope: true, boots: true }); // بالسباق: حبل التسلّق والجزمة للكل (الجبل يتصعد من كل الجهات)
     emit(['mStart', X.mode, X.size, nT]);
     ann('⚔️', `سباق أبو جاسم بدا! ${nT} ${X.size === 1 ? 'لاعب' : 'فريق'} — اقرا العقد 📜، والقفز ينفتح بعد دقيقة`, 'gold');
     return X;
@@ -360,6 +360,7 @@ export function createMatch(G, sim) {
   function botThink(p) {
     const A = p.ai, T = X.teams[p.team];
     if (p.mode !== 'walk') return;
+    if (A.wp && A.wp.detour && A.wp.t != null && X.t - A.wp.t < 2.6 && D(p, A.wp) > 1.5 && A.goal !== 'fight' && A.goal !== 'evade') return; // خلّيه يكمّل اللفّة حول الجرف
     // 📍 علامة من اللاعب (زميل)
     if (A.order && X.t < A.order.until && !T.won) { const O = A.order, me = X.P[0];
       if (O.kind === 'come') { A.goal = 'guard'; A.wp = { x: me.x + Math.cos(p.i) * 3, z: me.z + Math.sin(p.i) * 3 }; return; }
@@ -399,7 +400,10 @@ export function createMatch(G, sim) {
         // الحامل يطلق الشعلة أول ما ينفتح وقتها (إلا إذا عدو لازگ بيه 15 م: يبتعد أول)، والزملاء يتجمّعون يمّها
         const spread = T.members.some((i) => i !== p.i && bagCount(X.P[i]) && D(X.P[i], p) > 350 && X.P[i].mode !== 'out');
         if (!spread) T.waitSince = null; else if (T.waitSince == null) T.waitSince = X.t;
-        if (spread && X.t - T.waitSince < 30) { A.goal = 'hold'; A.wp = null; return; } // استنى زملائك يتجمّعون قبل الشعلة (بحدود دقيقتين ونص)
+        if (spread && X.t - T.waitSince < 150 && !T.flare) { // زملائي بعاد وبيهم أغراض: نلتقي بالنص قبل الشعلة (وهمّه جايين يمّي) — بحدود دقيقتين ونص
+          const f = T.members.map((i) => X.P[i]).filter((q) => q !== p && bagCount(q) && q.mode !== 'out').sort((a, b) => D(p, b) - D(p, a))[0];
+          if (f && D(p, f) > 120) { A.goal = 'meet'; A.wp = { x: (p.x + f.x) / 2, z: (p.z + f.z) / 2 }; return; }
+          A.goal = 'hold'; A.wp = null; return; }
         if (X.t >= MT.FLARES && !T.flare && !X.dock) { const e = enemies(p).filter((q) => D(p, q) < 15).sort((a, b) => D(p, a) - D(p, b))[0]; if (!e || p.hitT > 6) { fire(p); A.goal = 'hold'; A.wp = null; return; } A.goal = 'evade'; A.wp = { x: p.x + (p.x - e.x) * 3, z: p.z + (p.z - e.z) * 3 }; return; }
         A.goal = 'hold'; A.wp = T.flare ? { x: T.flare.x, z: T.flare.z } : null; return;
       }
@@ -487,12 +491,16 @@ export function createMatch(G, sim) {
       // الحركة
       if (p.chan) { p.chan.t += dt; p.speed = 0; if (p.chan.t >= p.chan.dur) { const ch = p.chan; p.chan = null; if (ch.kind === 'item') pickItem(p, ch.it); else if (ch.kind === 'spec' && !ch.it.taken) { ch.it.taken = true; addToBag(p, ch.it.order); act(p); } else if (ch.kind === 'bag' && X.bags.includes(ch.b)) takeBag(p, ch.b); A.goal = null; } return; }
       if (p.rootT > 0) { p.speed = 0; return; }
+      if (A.carTo && (!A.wp || D(p, A.wp) < 350 || D(p, A.carTo) > D(p, A.wp))) A.carTo = null; // الهدف صار قريب: انسى السيارة
       const w = A.carTo && !A.carTo.linked && A.carTo.driver < 0 ? A.carTo : A.wp; if (!w) { p.speed = 0; return; }
       const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz); if (d < 0.8) { p.speed = 0; if (A.goal !== 'hold' && A.goal !== 'guard') A.wp = null; return; }
       let sp = (A.goal === 'fight' || A.goal === 'basket' || A.goal === 'storm' || A.goal === 'evade' || A.goal === 'special' ? 6.3 : 5.9) * lerp(0.9, 1.0, p.skill); // نفس سرعة ركض اللاعب (6.3)
       if (outStorm(p)) sp *= 0.65; if (p.tools.includes('shield')) sp *= 1 - TOOLS.shield.slow;
       const nx = p.x + (dx / d) * sp * dt, nz = p.z + (dz / d) * sp * dt, ny = G.H(nx, nz), sl = (ny - G.H(p.x, p.z)) / Math.max(1e-3, sp * dt);
-      if (sl > 1.4) { A.stuck = (A.stuck || 0) + 1; const a = Math.atan2(dz, dx) + (X.R() < 0.5 ? 1 : -1) * (0.9 + X.R() * 0.8); A.wp = { x: p.x + Math.cos(a) * 45, z: p.z + Math.sin(a) * 45, detour: true }; A.think = 2.5; p.speed = 0; return; } // جرف: يلف من جنبه
+      if (sl > 1.4) { // جرف: يدوّر أقرب اتجاه ينمشي (أقرب ما يكون للهدف) ويلف من جنبه
+        A.stuck = (A.stuck || 0) + 1; const a0 = Math.atan2(dz, dx), sg = X.R() < 0.5 ? 1 : -1; let a = a0 + sg * (0.9 + X.R() * 0.8), L = 45;
+        for (const o of [0.45, 0.8, 1.15, 1.5, 1.9, 2.4, 2.9]) { let hit = false; for (const s2 of [sg, -sg]) { const b = a0 + o * s2; let ok = true, hy = G.H(p.x, p.z); for (let r = 2; r <= 14; r += 2) { const qy = G.H(p.x + Math.cos(b) * r, p.z + Math.sin(b) * r); if (qy - hy > 2.4 || qy < G.SEA - 0.5) { ok = false; break; } hy = qy; } if (ok) { a = b; L = 16; hit = true; break; } } if (hit) break; }
+        A.wp = { x: p.x + Math.cos(a) * L, z: p.z + Math.sin(a) * L, detour: true, t: X.t, g: A.goal }; A.think = L < 20 ? 1.6 : 2.5; p.speed = 0; return; }
       const wet = ny < G.SEA + 0.1; const k = wet ? 0.4 : sl > 0.5 ? 0.6 : 1;
       p.x += ((dx / d) * sp * dt) * k; p.z += ((dz / d) * sp * dt) * k; p.y = Math.max(G.H(p.x, p.z), wet ? G.SEA - 0.9 : -1e9); p.swim = wet;
       p.face = Math.atan2(dz, dx); p.speed = sp * k; p.vx = (dx / d) * p.speed; p.vz = (dz / d) * p.speed;
