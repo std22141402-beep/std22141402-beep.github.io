@@ -1304,7 +1304,7 @@
   const pad2 = (n) => String(Math.floor(n)).padStart(2, '0');
   function updateMatchHud(dt) {
     const MA = matchApi(); if (!MA) return; const X = MA.X; if (!X) return;
-    const p = X.P[0], T = X.teams[0], left = Math.max(0, 1200 - X.t);
+    const p = X.P[0], T = X.teams[0], left = Math.max(0, Math.ceil(self.NattaWorld3D.MT.END - X.t)); // ⏱️ باقي الجولة (40 دقيقة)
     $('mTime').textContent = `${Math.floor(left / 60)}:${pad2(left % 60)}`; $('mPhase').textContent = MA.PHASE_NAME[X.phase]; $('mWins').textContent = `🏆 ${X.winners.length}/3`;
     const out = Math.hypot(p.x - X.storm.x, p.z - X.storm.z) > X.storm.r;
     $('mStorm').textContent = X.storm.r < 6000 ? (out ? '🌪️ بالعجاجة!' : `🌪️ ${Math.round(X.storm.r)}م`) : X.eye ? '👁️ عين أبو جاسم' : '';
