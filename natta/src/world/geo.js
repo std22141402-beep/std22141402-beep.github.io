@@ -612,28 +612,45 @@ export function buildGeo(map = NATTA_ISLAND) {
   // ================================================================ 🏝️☁️ ساحة السماء: جزيرة عايمة عالية جداً (1750 م فوك البحر) ترفعها محرّكات،
   // تلف ببطء فوك الجزيرة. اللاعب يبدي منها (ساحة انتظار تساع 100+ شخص)، ينط من منصة ويفتح المظلة وينزل وين ما يريد — وما يرجع لها أبد
   const SKY = (() => {
-    const R = 78, PADS = [0, 60, 120, 180, 240, 300].map((d) => (d + 15) * D2R), PAD_W = 4.2, PAD_L = 11, Y = SEA + 1750, ORB = 1250, PERIOD = 1500;
+    const R = 78, PADS = [0, 60, 120, 180, 240, 300].map((d) => (d + 15) * D2R), PAD_W = 4.2, PAD_L = 11, Y = SEA + 1750, ORB = 640, PERIOD = 1500; // تلف فوك نص الجزيرة (~2.7 م/ث)
     const items = [], col = [];
     const at = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
     // الجناح الوسطاني: قبة على 8 أعمدة، وبالنص طاولة خريطة الجزيرة
     for (let k = 0; k < 8; k++) { const [x, z] = at((k / 8) * TAU, 8.5); col.push({ x, z, r: 0.55 }); }
     items.push({ t: 'pavilion', x: 0, z: 0 }); col.push({ x: 0, z: 0, r: 2.1 });
+    // 📜 لوحة طلبات أبو جاسم: قبال مكان الوصول، وجهها للبرّا
+    const BA = 45 * D2R, BR = 16; const board = { x: Math.cos(BA) * BR, z: Math.sin(BA) * BR, rot: BA, fx: Math.cos(BA), fz: Math.sin(BA), a: BA };
+    items.push({ t: 'board', ...board }); for (const u of [-1.6, 0, 1.6]) col.push({ x: board.x - board.fz * u - board.fx * 0.2, z: board.z + board.fx * u - board.fz * 0.2, r: 0.95 });
+    const spawn = { x: Math.cos(BA) * (BR + 4.6), z: Math.sin(BA) * (BR + 4.6), face: BA + Math.PI };
     // ممرات من النص للمنصات، وبين الممرات: حدائق، نخل، مصاطب انتظار، فوانيس
     PADS.forEach((pa, i) => {
       const mid = pa + Math.PI / 6;
       const [gx, gz] = at(mid, 50); items.push({ t: 'garden', x: gx, z: gz, a: mid }); col.push({ x: gx, z: gz, r: 5.2 });
-      for (const off of [-0.17, 0.17]) { const [px, pz] = at(mid + off, 33); items.push({ t: 'palm', x: px, z: pz }); col.push({ x: px, z: pz, r: 0.5 }); }
-      for (const off of [-0.32, 0, 0.32]) { const [bx, bz] = at(mid + off, 22); items.push({ t: 'bench', x: bx, z: bz, a: mid + off }); col.push({ x: bx, z: bz, r: 0.8 }); }
+      for (const off of [-0.17, 0.17]) { const [px, pz] = at(mid + off, 33); items.push({ t: 'palm', x: px, z: pz }); col.push({ x: px, z: pz, r: 0.95 }); }
+      for (const off of [-0.32, 0, 0.32]) { if (Math.abs(angDiff(mid + off, BA)) < 0.05) continue; const [bx, bz] = at(mid + off, 22); items.push({ t: 'bench', x: bx, z: bz, a: mid + off }); col.push({ x: bx, z: bz, r: 0.8 }); }
       for (const off of [-0.11, 0.11]) { const [lx, lz] = at(pa + off, 66); items.push({ t: 'lamp', x: lx, z: lz }); col.push({ x: lx, z: lz, r: 0.2 }); }
       items.push({ t: 'pad', a: pa, i });
     });
-    { const a = 195 * D2R, [x, z] = at(a, 62); items.push({ t: 'cafe', x, z, a }); col.push({ x, z, r: 3.2 }); } // كشك قهوة وشاي
+    { const a = 165 * D2R, [x, z] = at(a, 63); items.push({ t: 'cafe', x, z, a }); col.push({ x, z, r: 3.2 }); // كشك قهوة وشاي (بين ممرّين، مو عليهن)
+      for (let k = 0; k < 3; k++) { const b = a + (k - 1) * 0.12, [tx, tz] = at(b, 57.5); col.push({ x: tx, z: tz, r: 0.75 }); } }
     // ناس ينتظرون (لاعبين): مجاميع صغيرة
     const rr = rng(4242), people = [];
-    for (let g = 0; g < 11; g++) { const a = rr() * TAU, r = 14 + rr() * 50, [cx, cz] = at(a, r); if (col.some((c) => Math.hypot(c.x - cx, c.z - cz) < c.r + 2.5)) continue; const n = 2 + Math.floor(rr() * 3);
+    const onPath = (x, z) => PADS.some((pa) => { const u = x * Math.cos(pa) + z * Math.sin(pa), v = -x * Math.sin(pa) + z * Math.cos(pa); return u > 0 && Math.abs(v) < 3.6; });
+    for (let g = 0; g < 16; g++) { const a = rr() * TAU, r = 14 + rr() * 50, [cx, cz] = at(a, r); if (r < 13.5 || onPath(cx, cz) || Math.hypot(cx - spawn.x, cz - spawn.z) < 6 || col.some((c) => Math.hypot(c.x - cx, c.z - cz) < c.r + 2.5)) continue; const n = 2 + Math.floor(rr() * 3);
       for (let k = 0; k < n; k++) { const b = (k / n) * TAU + rr(), x = cx + Math.cos(b) * 1.1, z = cz + Math.sin(b) * 1.1; people.push({ x, z, face: Math.atan2(cz - z, cx - x), act: Math.floor(rr() * 4), seed: rr() }); col.push({ x, z, r: 0.42 }); } }
-    const pos = (t) => { const w = (t / PERIOD) * TAU; return { x: Math.cos(w) * ORB, z: Math.sin(w) * ORB, y: Y + Math.sin(t * 0.21) * 1.2, vx: -Math.sin(w) * ORB * (TAU / PERIOD), vz: Math.cos(w) * ORB * (TAU / PERIOD) }; };
-    return { R, PADS, PAD_W, PAD_L, Y, ORB, PERIOD, items, col, people, pos };
+    // ارتفاع الأرضية: الجناح بدرجتين (0.3 ثم 0.6)، ولسان المنصة فوك العشب بشوية
+    const floorAt = (x, z) => { const r = Math.hypot(x, z); return r < 10.5 ? 0.6 : r < 11.6 ? 0.3 : r > R - 1 ? 0.03 : 0; };
+    const pos = (t) => { const w = (t / PERIOD) * TAU; return { x: Math.cos(w) * ORB, z: Math.sin(w) * ORB, y: Y + Math.sin(t * 0.15) * 0.6, vx: -Math.sin(w) * ORB * (TAU / PERIOD), vz: Math.cos(w) * ORB * (TAU / PERIOD) }; };
+    // للكاميرا: شنو يغطّي (سعف النخل، الشجر، قبة الجناح، اللوحة، الكشك) — دوائر بارتفاع
+    const tall = [];
+    for (const it of items) {
+      if (it.t === 'palm') tall.push({ x: it.x, z: it.z, r: 3.4, y0: 3.2, y1: 10.5 });
+      else if (it.t === 'garden') tall.push({ x: it.x, z: it.z, r: 3.6, y0: 1.2, y1: 7.5 });
+      else if (it.t === 'board') tall.push({ x: it.x, z: it.z, r: 2.5, y0: 0, y1: 4.9 });
+      else if (it.t === 'cafe') tall.push({ x: it.x, z: it.z, r: 3, y0: 0, y1: 3.1 });
+      else if (it.t === 'pavilion') tall.push({ x: 0, z: 0, r: 9.9, y0: 6.8, y1: 13.8 });
+    }
+    return { R, PADS, PAD_W, PAD_L, Y, ORB, PERIOD, items, col, people, pos, floorAt, board, spawn, tall };
   })();
   return {
     SKY, gate, CAR_F,

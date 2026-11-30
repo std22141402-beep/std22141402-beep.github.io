@@ -160,7 +160,7 @@ export function createSim(G, opts = {}) {
   function skyPlace(h) { const p = SKY.pos(S.t); h.x = p.x + h.lx; h.z = p.z + h.lz; h.y = p.y + (h.hy || 0); }
   function enterSky() {
     const h = S.hero; S.summit = null; S.carry = null;
-    const a = 0.35; Object.assign(h, { mode: 'sky', lx: Math.cos(a) * 15, lz: Math.sin(a) * 15, hy: 0, vx: 0, vy: 0, vz: 0, air: false, face: a + Math.PI, speed: 0, chute: 0, rot: 0, skyGlide: false, swim: false });
+    const sp = SKY.spawn; Object.assign(h, { mode: 'sky', lx: sp.x, lz: sp.z, hy: 0, vx: 0, vy: 0, vz: 0, air: false, face: sp.face, speed: 0, chute: 0, rot: 0, skyGlide: false, swim: false });
     skyPlace(h); S.sky = { on: true, t: 0 }; emit('skyStart');
   }
   function stepSky(h, c, dt) {
@@ -178,8 +178,11 @@ export function createSim(G, opts = {}) {
       const lim = SKY.PAD_W - 0.35; if (onPad.u > SKY.R - 1 && Math.abs(onPad.v) > lim) { const v = Math.sign(onPad.v) * lim; nx = Math.cos(onPad.pa) * onPad.u - Math.sin(onPad.pa) * v; nz = Math.sin(onPad.pa) * onPad.u + Math.cos(onPad.pa) * v; }
       if (onPad.u > SKY.R + SKY.PAD_L) { h.lx = nx; h.lz = nz; skyPlace(h); const p = SKY.pos(S.t); h.mode = 'skyfall'; h.air = true; h.vx += p.vx; h.vz += p.vz; h.vy = Math.max(h.vy || 0, 0.5); S.sky.jumped = true; emit('skyJump'); return; }
     } else if (r > SKY.R - 0.7) { nx *= (SKY.R - 0.7) / r; nz *= (SKY.R - 0.7) / r; }
+    // درجات الجناح: تصعدها وتنزلها مشي (بنعومة)، وما تدخل بيها
+    const fl = SKY.floorAt(nx, nz);
     h.lx = nx; h.lz = nz;
-    if (h.air) { h.vy -= GRAV * dt; h.hy += h.vy * dt; if (h.hy <= 0) { h.hy = 0; h.vy = 0; h.air = false; h.landT = 0.2; emit(['land', 0]); } }
+    if (h.air) { h.vy -= GRAV * dt; h.hy += h.vy * dt; if (h.hy <= fl) { h.hy = fl; h.vy = 0; h.air = false; h.landT = 0.2; emit(['land', 0]); } }
+    else h.hy = fl > h.hy ? Math.min(fl, h.hy + dt * 6) : Math.max(fl, h.hy - dt * 6);
     h.speed = Math.hypot(h.vx, h.vz); h.run = run && h.speed > 2.6; h.sprint = spd >= SPEED.sprint - 0.01;
     if (h.speed > 0.3) h.face = dampAngle(h.face, Math.atan2(h.vz, h.vx), 12, dt);
     const prev = h.hopPh; h.hopPh = h.speed < 0.25 || h.air ? 0 : h.hopPh + (h.speed / stepLen(h.speed)) * Math.PI * dt;
@@ -206,7 +209,8 @@ export function createSim(G, opts = {}) {
     h.chute = Math.min(1, h.chute + dt * 2.2); h.rot *= Math.pow(0.015, dt);
     const mag = clamp(c.mag || 0, 0, 1), ml = Math.hypot(c.mx || 0, c.mz || 0), wx = ml > 1e-4 ? c.mx / ml : 0, wz = ml > 1e-4 ? c.mz / ml : 0;
     // مظلة مربّعة: تمشي لقدّام ~15 م/ث وتنزل ~3.6 م/ث (تقطع ~7 كم من فوك). الجويستك يلفّها، ولقدّام أسرع، ولورا تبطّي
-    let fwd = 0; if (mag > 0.1) { const tg = Math.atan2(wz, wx), da = angDiff(h.face, tg); h.face += clamp(da, -1.25 * dt * mag, 1.25 * dt * mag); fwd = Math.cos(da) * mag; }
+    let fwd = 0, turn = 0; if (mag > 0.1) { const tg = Math.atan2(wz, wx), da = angDiff(h.face, tg); turn = clamp(da, -1.25 * dt * mag, 1.25 * dt * mag); h.face += turn; fwd = Math.cos(da) * mag; }
+    h.turnRate = turn / dt; // للرسم: المظلة تميل ويّا اللفّة
     const agl = aglOf(h), flare = agl < 9;
     let sp = fwd > 0 ? 15 + 8 * fwd : 15 + 5 * fwd, sink = 3.6 + (sp - 15) * 0.3;
     if (flare) { sp *= 0.55; sink = 1.8; }
@@ -487,7 +491,7 @@ export function createSim(G, opts = {}) {
     }
   }
 
-  // ---------------------------------------------------------------- 📜 طلبات أبو جاسم (اللوحة بساحة الفجر)
+  // ---------------------------------------------------------------- 📜 طلبات أبو جاسم (اللوحة بساحة السماء، ونسختها عند أبو جاسم بالقمة)
   const TASKS = G.I.tasks;
   const task = (id) => S.tasks.find((t) => t.id === id);
   /** شگد عندك من الطلب هسه */
@@ -638,7 +642,7 @@ export function createSim(G, opts = {}) {
     const dm = Math.hypot(h.x - vq.merW.x, h.z - vq.merW.z), c = vq.camp;
     const talkYaw = Math.atan2(vq.merW.z - M.z, vq.merW.x - M.x);
     if (!vq.called && dm < 24 && Math.abs(h.y - merchant.y) < 8) { vq.called = true; emit('call'); }
-    if (!vq.met && dm < 4.2) { vq.met = true; S.focus = { t: 3.4, dist: 6.2, x: (h.x + vq.merW.x) / 2, z: (h.z + vq.merW.z) / 2, yaw: talkYaw, talk: true }; emit('meet'); }
+    if (!vq.met && dm < 4.2) { vq.met = true; S.boardRead = true; /* أبو جاسم يگلّك طلباته بنفسه (لو ما قريت لوحة السماء) */ S.focus = { t: 3.4, dist: 6.2, x: (h.x + vq.merW.x) / 2, z: (h.z + vq.merW.z) / 2, yaw: talkYaw, talk: true }; emit('meet'); }
     if (dm < 3.6 && Math.abs(h.y - merchant.y) < 3) { // 🎒 تسلّم كل طلب كامل لأبو جاسم
       for (const t of S.tasks) {
         if (t.done || t.id === 'gazelle' || have(t) < t.def.need) continue;
@@ -737,6 +741,7 @@ export function createSim(G, opts = {}) {
   function nearInteract() {
     const h = S.hero;
     if (h.mode === 'skyfall') return { id: 'chute', label: '🪂 افتح المظلة' };
+    if (h.mode === 'sky') { const b = SKY.board, dx = h.lx - b.x, dz = h.lz - b.z, d = Math.hypot(dx, dz); return !h.air && d < 7 && dx * b.fx + dz * b.fz > 0.8 ? { id: 'board', label: S.boardRead ? '📜 لوحة الطلبات' : '📜 اقرا لوحة الطلبات', r: 7 } : null; }
     if (h.mode === 'drive') return Math.abs(car.vf) < 3 ? { id: 'car', label: '🚪 انزل' } : null;
     if (h.mode !== 'walk' || h.air) return null;
     if (canEnter(h)) return { id: 'car', label: '🚙 اركب البكي', r: 1.9 };
@@ -744,10 +749,9 @@ export function createSim(G, opts = {}) {
     if (S.summit && S.summit.phase === 'wait') {
       for (const it of M.plaza.inter) { const d = Math.hypot(h.x - it.x, h.z - it.z); if (d < it.r && d < bd) { bd = d; best = it; } }
       for (const z of G.zips) { const d = Math.hypot(h.x - z.stand.x, h.z - z.stand.z); if (d < 2.4 && d < bd) { bd = d; best = { id: 'zip:' + z.i, label: `🚡 ${z.name} ${z.icon}`, r: 2.4 }; } }
-      if (S.vq.met) { const d = Math.hypot(h.x - S.vq.merW.x, h.z - S.vq.merW.z); if (d < 3.2 && d < bd && !(S.vq.caught && !S.vq.delivered)) { bd = d; best = { id: 'shop', label: '🛒 دكان أبو جاسم', r: 3.2 }; } }
+      if (S.vq.met) { const d = Math.hypot(h.x - S.vq.merW.x, h.z - S.vq.merW.z); if (d < 3.2 && d < bd && !(S.vq.caught && !S.vq.delivered)) { bd = d; best = { id: 'shop', label: '🛒 دكان أبو جاسم', r: 3.2 }; } } // الدكان بيه زر «📜 طلبات أبو جاسم»
     }
     for (const a of G.anchors) { const d = Math.hypot(h.x - a.bot.x, h.z - a.bot.z); if (d < 2.2 && Math.abs(h.y - a.bot.y) < 1.6 && d < bd) { bd = d; best = { id: 'rope:' + a.i, label: S.tools.rope ? `🧗 اتسلّق ${Math.round(a.h)} م` : '🧗 تحتاج حبل تسلّق', r: 2.2 }; } }
-    { const b = G.I.board, dx = h.x - b.x, dz = h.z - b.z, d = Math.hypot(dx, dz); if (d < 7 && dx * b.fx + dz * b.fz > 0.8 && Math.abs(h.y - G.H(b.x, b.z)) < 2 && d < bd) { bd = d; best = { id: 'board', label: '📜 اقرا لوحة الطلبات', r: 7 }; } }
     if (!best && !h.swim && fishWater(h)) best = { id: 'fish', label: S.tools.rod ? '🎣 اصطاد سمچ' : '🎣 تحتاج سنارة', r: 3 };
     return best;
   }
@@ -756,11 +760,11 @@ export function createSim(G, opts = {}) {
   function objective() {
     const h = S.hero, vq = S.vq;
     if (h.mode === 'faint') return '😵 …';
-    if (h.mode === 'sky') return '🏝️ ساحة السماء — امشِ لمنصة قفز 🪂 ونط';
+    if (h.mode === 'sky') { const t = S.track && task(S.track); if (t && !t.done) { const zn = (G.I.zones.find((z) => z.id === t.def.zone) || {}).name || ''; return `🪂 نط من منصة وانزل يم ${t.def.icon} ${t.def.name} — ${zn}`; } return S.boardRead ? '🏝️ ساحة السماء — امشِ لمنصة قفز 🪂 ونط' : '📜 اقرا لوحة طلبات أبو جاسم، وبعدين نط من منصة 🪂'; }
     if (h.mode === 'skyfall') return '🪂 افتح المظلة وين ما تريد';
     if (h.mode === 'glide' && h.skyGlide) return '🪂 وجّه المظلة: لقدّام أسرع، لورا أبطأ — انزل وين ما تريد';
     if (vq.caught && !vq.delivered) return gz.state === 'ride' ? '🚙🦌 الغزال وياك بالبكي — سوق للجبل ونزّله وطلّعه لأبو جاسم' : '🏔️ رجّع الغزال لأبو جاسم بالقمة';
-    if (!S.boardRead && !vq.met && !S.track) return '📜 اقرا لوحة الطلبات بساحة الفجر';
+    if (!S.boardRead && !vq.met && !S.track) return '📜 اطلع للقمة 🏔️ وخذ طلبات أبو جاسم';
     const t = tracked(); if (!t) return '🌍 كمّلت كل الطلبات! استكشف الجزيرة';
     const d = t.def, n = have(t), zn = (G.I.zones.find((z) => z.id === d.zone) || {}).name || '';
     if (n >= d.need) return `⛰️ سلّم ${d.icon} ${d.name} لأبو جاسم بالقمة`;

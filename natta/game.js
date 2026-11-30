@@ -3396,11 +3396,10 @@
     else if (opts.at === 'valley') toast('🚀 للوادي!', 1300);
     else if (!window.__noSky && !opts.noSky) { // 🏝️☁️ كل رحلة جديدة تبدي من ساحة السماء
       WD.sim.enterSky(); WD.cam.yaw = WD.S.hero.face; WD.cam.init = false;
-      banner('☁️', 'ساحة السماء', 'جزيرة عايمة فوك نطّة — امشِ لمنصة قفز 🪂 ونط وين ما تريد', 'gold', 4200);
-      setTimeout(() => { if (WS && state === 'world' && WD.S.hero.mode === 'sky') toast('🕹️ امشِ لأي منصة بالحافة (🪂) ونط منها — وما تگدر ترجع لفوك', 3800); }, 4600);
+      banner('☁️', 'ساحة السماء', 'جزيرة عايمة فوك نطّة — اقرا لوحة الطلبات 📜 وبعدين نط من منصة 🪂', 'gold', 4200);
+      setTimeout(() => { if (WS && state === 'world' && WD.S.hero.mode === 'sky') toast(WD.S.boardRead ? '🕹️ امشِ لأي منصة بالحافة (🪂) ونط منها — وما تگدر ترجع لفوك' : '📜 قدّامك لوحة طلبات أبو جاسم — اضغط «اقرا لوحة الطلبات»', 3800); }, 4600);
     } else {
-      banner('🏝️', 'جزيرة نطّة', '🌅 ساحة الفجر — قدّامك لوحة طلبات أبو جاسم 📜', 'gold', 3600);
-      setTimeout(() => { if (WS && state === 'world' && !WD.S.boardRead) toast('📜 اضغط «اقرا لوحة الطلبات» وشوف شيريد التاجر', 3400); }, 3800);
+      banner('🏝️', 'جزيرة نطّة', '🌅 ساحة الفجر — طلبات أبو جاسم 📜 عنده بالقمة 🏔️', 'gold', 3600);
       setTimeout(() => { if (WS && state === 'world' && !WS.usedJ) toast('🕹️ إبهامك اليسار يمشي، ودفعة كاملة = ركض', 3400); }, 7600);
     }
   }
@@ -3545,7 +3544,7 @@
       case 'tired': toast('الغزال تعب! 😮‍💨 هسه فرصتك', 2400); break;
       case 'call': say(S3.vq.caught ? 'هاااا! 🦌 جبت الغزال؟ تعال يمّي يا بطل!' : 'يا هلا! 👋 آني أبو جاسم التاجر… تعال يمّي، شفت طلباتي على لوحة ساحة الفجر؟ 📜🎁', 6, MERCHANT); break;
       case 'meet':
-        if (!S3.vq.caught) { say(S3.boardRead ? 'هلا بيك يا بطل! 🤝 شفت لوحتي بساحة الفجر 📜؟ كل طلب تجيبه لهنا أنطيك حقّه 💰. وأولها غزال 🦌 من «وادي الغزلان» شرق الجبل: 500 عملة وقبعة المغامر 🤠. وانتبه: إذا ركضت يمّه يهرب!' : 'هلا بيك يا بطل! 🤝 آني أبو جاسم التاجر. طلباتي معلّكة على لوحة بساحة الفجر 📜، وأولها غزال 🦌 من «وادي الغزلان» شرق الجبل: جيبه لهنا وأنطيك 500 عملة 💰 وقبعة المغامر 🤠. وانتبه: إذا ركضت يمّه يهرب!', 9, MERCHANT); setTimeout(() => { if (WS && state === 'world' && !WD.S.vq.caught) toast('🧭 علامة الطلب بالبوصلة توديك لمكانه', 3200); }, 9500); }
+        if (!S3.vq.caught) { say(S3.boardRead ? 'هلا بيك يا بطل! 🤝 شفت لوحتي بساحة السماء 📜؟ كل طلب تجيبه لهنا أنطيك حقّه 💰. وأولها غزال 🦌 من «وادي الغزلان» شرق الجبل: 500 عملة وقبعة المغامر 🤠. وانتبه: إذا ركضت يمّه يهرب!' : 'هلا بيك يا بطل! 🤝 آني أبو جاسم التاجر. كل طلباتي عندي هنا 📜 (بدكاني، ونفسها معلّكة بساحة السماء). وأولها غزال 🦌 من «وادي الغزلان» شرق الجبل: جيبه لهنا وأنطيك 500 عملة 💰 وقبعة المغامر 🤠. وانتبه: إذا ركضت يمّه يهرب!', 9, MERCHANT); setTimeout(() => { if (WS && state === 'world' && !WD.S.vq.caught) toast('🧭 علامة الطلب بالبوصلة توديك لمكانه', 3200); }, 9500); }
         else say('عفية عليك! 👏 جيبه لهنا، للدائرة الصفرة اللي يمّي', 5, MERCHANT);
         break;
       case 'catch': {
@@ -3561,7 +3560,7 @@
         if (!save.owned.includes('explorer')) save.owned.push('explorer');
         save.adventures = (save.adventures || 0) + 1; persist();
         Sfx.reward(); Music.celebrate();
-        say('تسلم إيدك يا بطل! 🙌 هاي جائزتك: 500 عملة 💰 وقبعة المغامر 🤠. وباقي طلباتي على اللوحة بساحة الفجر 📜 — والسنارة والحبل والجزمة عندي بالدكان 🛒', 7, MERCHANT);
+        say('تسلم إيدك يا بطل! 🙌 هاي جائزتك: 500 عملة 💰 وقبعة المغامر 🤠. وباقي طلباتي عندي هنا (اضغط 🛒 الدكان) وعلى لوحة ساحة السماء 📜 — والسنارة والحبل والجزمة عندي بالدكان 🛒', 7, MERCHANT);
         banner('🎁', 'الجائزة!', '+500 🪙  وشخصية «المغامر» 🤠', 'gold', 3600);
         const mw = S3.vq.merW; sparkleAt(mw.x, h.y + 1.7, mw.z, ['#FFD23F', '#FFB703'], 'coin', 34, 1.5);
         break;
@@ -3670,8 +3669,9 @@
     persist(); refreshShop3d();
   };
   $('mshopX').onclick = () => { Sfx.click(); closeShop3d(); };
+  $('mshopOrders').onclick = () => { closeShop3d(); WD.interact('board'); };
 
-  // ---------------------------------------------------------------- 📜 لوحة طلبات أبو جاسم (ساحة الفجر): تقراها وتختار شتتبع
+  // ---------------------------------------------------------------- 📜 لوحة طلبات أبو جاسم (ساحة السماء، أو من دكانه بالقمة): تقراها وتختار شتتبع
   function openBoard() {
     if (!WS || state !== 'world') return;
     WS.boardOpen = true; J.id = null; CAMD.id = null; Sfx.click(); renderBoard(); $('mboard').hidden = false; clearTimeout(toastT); $('toast').classList.remove('show');
@@ -3737,7 +3737,6 @@
       if (on) { g.strokeStyle = '#FFD23F'; g.lineWidth = 3 * f.d; g.beginPath(); g.arc(x, y, 17 * f.d, 0, TAU); g.stroke(); }
       g.fillStyle = 'rgba(90,55,32,.88)'; g.beginPath(); g.arc(x, y, 13 * f.d, 0, TAU); g.fill(); g.font = `${15 * f.d}px -apple-system,system-ui,sans-serif`; g.fillStyle = '#FFFFFF'; g.fillText(d.icon, x, y + 1);
     }
-    { const b = WD.G.I.board, [x, y] = at(b.x, b.z); g.font = `${16 * f.d}px -apple-system,system-ui,sans-serif`; g.fillText('📜', x - 14 * f.d, y - 12 * f.d); }
     { const g0 = WD.G.I.safari.gates[0], [x, y] = at(g0.x, g0.z); g.font = `${16 * f.d}px -apple-system,system-ui,sans-serif`; g.fillText('🏁', x, y - 10 * f.d); } // بداية السفاري
     { const gg = WD.G.I.garage, [x, y] = at(gg.x, gg.z); g.font = `${15 * f.d}px -apple-system,system-ui,sans-serif`; g.fillText('🔧', x, y); const c = WD.S.car; if (c && WD.S.hero.mode !== 'drive' && Math.hypot(c.x - gg.x, c.z - gg.z) > 15) { const [cx2, cy2] = at(c.x, c.z); g.fillText('🚙', cx2, cy2); } }
     const [px, py] = at(p.x, p.z);
@@ -3863,7 +3862,7 @@
     const marks = [...WS.pins.map((pin) => [pin.x, pin.z, PIN_ICON[pin.type]])];
     const tg = WD.trackTarget(); if (tg) marks.push([tg.x, tg.z, tg.icon]); // 🧭 الطلب اللي تتبعه
     { const c = WD.S.car, hh = WD.S.hero; if (c && hh.mode !== 'drive' && (c.x - hh.x) ** 2 + (c.z - hh.z) ** 2 > 30 * 30) marks.push([c.x, c.z, '🚙']); }
-    if (!WD.S.boardRead && !WD.S.vq.met) { const b = WD.G.I.board; marks.push([b.x, b.z, '📜']); }
+    if (!WD.S.boardRead && WD.S.hero.mode !== 'sky') { const M = WD.info.M; marks.push([M.x, M.z, '📜']); }
     for (const [mx, mz, ic] of marks) {
       const b = ((Math.atan2(mz - p.z, mx - p.x) * 180) / Math.PI + 360) % 360, d = ((b - hd + 540) % 360) - 180;
       if (Math.abs(d) > 58) continue;

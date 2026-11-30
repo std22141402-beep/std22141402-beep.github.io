@@ -30,6 +30,7 @@ export function createView(cfg, G, sim) {
   const R = rng(4242);
   const hemi = new HemisphereLight('#D2E6FF', '#6A8A4E', 1.0); scene.add(hemi);
   const SUN = new Vector3(0.5, 0.72, 0.45).normalize();
+  const _sR = new Vector3().crossVectors(new Vector3(0, 1, 0), SUN).normalize(), _sU = new Vector3().crossVectors(SUN, _sR).normalize(), _sp = new Vector3(); // محاور الشمس (لتثبيت الظل)
   const sun = new DirectionalLight('#FFE9C4', 2.9);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 180 });
@@ -192,7 +193,7 @@ export function createView(cfg, G, sim) {
   }
   IV = createIslandView({ scene, G, U, camera, waterN, glowTex, colorBase: colorAt, S });
   const RV = createRoadsView({ scene, G }); IV.mapExtra = RV.drawMap; // 🛣️ الطرق المعبّدة والسفاري
-  const SV = createSkyView({ scene, G, sim, mapShot: (n) => IV.mapShot(n) }); // ☁️ ساحة السماء العايمة
+  const SV = createSkyView({ scene, G, sim, mapShot: (n) => IV.mapShot(n), makeBoard: () => IV.makeBoard() }); // ☁️ ساحة السماء العايمة
   // ================================================================ الجسور، الحجار، الدرج، اللافتات، الاستراحات، صخور الجرف، الجذوع
   const signTex = (text, w = 256, h = 64, size = 34) => canvasTex(w, h, (g) => { g.fillStyle = '#8B5A2B'; g.fillRect(0, 0, w, h); g.strokeStyle = '#E8C170'; g.lineWidth = Math.max(4, h / 16); g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#FFF3D6'; g.font = `900 ${size}px -apple-system, "Geeza Pro", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; try { g.direction = 'rtl'; } catch (e) { /* */ } g.fillText(text, w / 2, h / 2 + 2); });
   const flags = new Map();
@@ -528,46 +529,61 @@ export function createView(cfg, G, sim) {
   }
 
   // ================================================================ الكاميرا (وراك وتلفها بإصبعك، ما تدخل بالجبل ولا بالشجر)
-  const cam = { yaw: 0, pitch: 0.26, dist: 5.6, init: false, tgt: new Vector3(), pos: new Vector3(), scopeYaw: 0, scopePitch: -0.38, effPitch: null, effDist: null };
+  const cam = { yaw: 0, pitch: 0.26, dist: 5.6, init: false, tgt: new Vector3(), pos: new Vector3(), look: new Vector3(), scopeYaw: 0, scopePitch: -0.38, effPitch: null, effDist: null };
   const _ct = new Vector3(), _cp = new Vector3();
   function updateCamera(dt) {
     const h = S.hero; if (!h) return;
     if (S.scope) { const ex = M.x + RP + 4.75, ey = HS + 1.45, ez = M.z, yaw = cam.scopeYaw, pt = cam.scopePitch; cam.pos.set(ex, ey, ez); cam.tgt.set(ex + Math.cos(yaw) * 100 * Math.cos(pt), ey + Math.sin(pt) * 100, ez + Math.sin(yaw) * 100 * Math.cos(pt)); return; }
-    const f = S.focus, story = h.mode === 'lift' || h.mode === 'carry' || h.mode === 'zip', glide = h.mode === 'glide' || h.mode === 'skyfall';
-    _ct.set(f && f.x != null ? f.x : h.x, h.y + (story || glide ? 0.9 : h.mode === 'zip' ? 1.6 : 1.42), f && f.z != null ? f.z : h.z); // نباوع على صدر/كتوف إنسان 1.72 م
+    const f = S.focus, story = h.mode === 'lift' || h.mode === 'carry' || h.mode === 'zip', glide = h.mode === 'glide' || h.mode === 'skyfall', skyG = h.mode === 'glide' && h.skyGlide, onSky = h.mode === 'sky';
+    _ct.set(f && f.x != null ? f.x : h.x, h.y + (skyG ? 2.3 : story || glide ? 0.9 : h.mode === 'zip' ? 1.6 : 1.42), f && f.z != null ? f.z : h.z); // نباوع على صدر/كتوف إنسان 1.72 م
+    // ☁️ فوك الجزيرة العايمة: الكاميرا تمشي ويّاها بالضبط (بلا تأخير ولا رجفة)، والتنعيم بس لحركتك إنت عليها
+    const SKYP = onSky ? G.SKY.pos(S.t) : null;
+    if (SKYP && cam.skyP && cam.init) { const ddx = SKYP.x - cam.skyP.x, ddy = SKYP.y - cam.skyP.y, ddz = SKYP.z - cam.skyP.z; cam.tgt.x += ddx; cam.tgt.y += ddy; cam.tgt.z += ddz;  }
+    cam.skyP = SKYP;
+    const floorAt = (x, z) => { if (SKYP) { const lx = x - SKYP.x, lz = z - SKYP.z; if (lx * lx + lz * lz < (G.SKY.R + G.SKY.PAD_L + 2) ** 2) return SKYP.y + G.SKY.floorAt(lx, lz); return -1e9; } return G.H(x, z); };
     if (f) cam.yaw = dampAngle(cam.yaw, f.yaw, 2.2, dt);
     if (h.mode === 'carry') cam.yaw = dampAngle(cam.yaw, Math.atan2(h.z - cam.pos.z, h.x - cam.pos.x), 1.5, dt);
     if (h.mode === 'zip') cam.yaw = dampAngle(cam.yaw, h.face, 1.4, dt); // الكاميرا وراك على الحبل
     const driving = h.mode === 'drive' || h.mode === 'getin' || h.mode === 'getout';
     if (driving) { const car = S.car; if (!(f && f.x != null)) _ct.set(car.x + car.vx * 0.08, car.y + 0.95, car.z + car.vz * 0.08); cam.dragT = (cam.dragT || 0) - dt; if (cam.dragT <= 0 && !f && h.mode === 'drive' && Math.abs(car.vf) > 1.5) cam.yaw = dampAngle(cam.yaw, car.yaw, 1.6 + Math.min(2, Math.abs(car.vf) * 0.08), dt); }
-    const wantDist = f ? f.dist * 0.85 : driving ? 6.2 + Math.min(2.2, Math.abs(S.car.vf) * 0.07) : h.mode === 'carry' ? 11 : h.mode === 'zip' ? 7.2 : story ? 7 : glide ? 9 : h.swim ? 5.2 : S.summit ? 5.6 : 4.9;
+    const wantDist = f ? f.dist * 0.85 : driving ? 6.2 + Math.min(2.2, Math.abs(S.car.vf) * 0.07) : h.mode === 'carry' ? 11 : h.mode === 'zip' ? 7.2 : story ? 7 : skyG ? 11.5 : glide ? 9 : h.swim ? 5.2 : S.summit ? 5.6 : 4.9;
     if (!cam.init) { cam.tgt.copy(_ct); cam.dist = wantDist; cam.effPitch = null; cam.effDist = null; cam.init = true; }
     const k = h.mode === 'faint' ? 2 : story ? 6 : driving ? 9 : 14;
     cam.tgt.x = damp(cam.tgt.x, _ct.x, k, dt); cam.tgt.z = damp(cam.tgt.z, _ct.z, k, dt); cam.tgt.y = damp(cam.tgt.y, _ct.y, h.air && !story && !glide ? 6 : 10, dt);
     cam.dist = damp(cam.dist, wantDist, 3, dt);
-    const dir = (dd, pt) => _cp.set(cam.tgt.x - Math.cos(cam.yaw) * Math.cos(pt) * dd, cam.tgt.y + Math.sin(pt) * dd, cam.tgt.z - Math.sin(cam.yaw) * Math.cos(pt) * dd);
+    // 👀 ترفع راسك (pitch سالب): الكاميرا تنزل لحد الأرض وتقرب شوية، والنظر يصعد للسما مثل إنسان يباوع لفوك
+    const lookUp = !story && !driving && !S.focus ? clamp(-cam.pitch, 0, 1) : 0;
+    const sh = lookUp * 0.75; // فوك الكتف: الكاميرا تزيح يمين شوية حتى جسمك ما يسد النظر
+    const dir = (dd, pt) => { const hd = dd * (pt < 0 ? Math.max(Math.cos(pt), 0.9) : Math.cos(pt)); _cp.set(cam.tgt.x - Math.cos(cam.yaw) * hd - Math.sin(cam.yaw) * sh, cam.tgt.y + Math.sin(pt) * dd, cam.tgt.z - Math.sin(cam.yaw) * hd + Math.cos(cam.yaw) * sh); if (pt < 0) { const fy = floorAt(_cp.x, _cp.z) + 0.45; if (_cp.y < fy) _cp.y = fy; } return _cp; };
     let bType = '';
+    const skyHit = () => { if (!SKYP) return false; const lx = _cp.x - SKYP.x, lz = _cp.z - SKYP.z, ly = _cp.y - SKYP.y; for (const c of G.SKY.tall) if (ly > c.y0 && ly < c.y1 && (lx - c.x) ** 2 + (lz - c.z) ** 2 < c.r * c.r) return true; return false; };
     const blocked = (dd, pt) => { // يفحص الخط من جسم البطل (مو بس راسه) للكاميرا
       bType = '';
       for (let i = 1; i <= 8; i++) {
-        const kk = i / 8; dir(dd * kk, pt); const gy = G.H(_cp.x, _cp.z);
-        if (_cp.y < gy + 0.4 || _cp.y - 0.85 * (1 - kk) < gy + 0.2) { bType = 'terr'; return kk; }
+        const kk = i / 8; dir(dd * kk, pt); const gy = floorAt(_cp.x, _cp.z);
+        if (_cp.y < gy + 0.4 - (pt < 0 ? 0.06 : 0) || (pt >= 0 && _cp.y - 0.85 * (1 - kk) < gy + 0.2)) { bType = 'terr'; return kk; }
+        if (i >= 2 && skyHit()) { bType = 'sky'; return kk; }
+        if (SKYP) continue;
         bType = 'canopy';
         if (!story && G.tallNear(_cp.x, _cp.z, (c) => { const dx = _cp.x - c.x, dz = _cp.z - c.z, d2 = dx * dx + dz * dz; const rr = c.r * (c.tree ? 3.4 : 1.2); return i >= 2 && !S.summit && d2 < rr * rr && _cp.y > gy + 1.9 && _cp.y < gy + 9; })) return kk;
       }
       bType = '';
       return 0;
     };
-    let pitch = story ? 0.35 : glide ? Math.max(cam.pitch, 0.42) : cam.pitch, dist = cam.dist, kb = blocked(dist, pitch);
+    let pitch = story ? 0.35 : skyG ? Math.max(cam.pitch, -0.35) : glide ? Math.max(cam.pitch, 0.42) : cam.pitch, dist = cam.dist * (1 + 0.35 * lookUp), kb = blocked(dist, pitch);
     if (kb && bType === 'canopy') { const low = Math.min(pitch, 0.04), kb2 = blocked(dist, low); if (!kb2 || kb2 > kb) { pitch = low; kb = kb2; } } // تحت الأغصان
-    else if (kb) { for (const up of [0.3, 0.6]) { const hi = Math.min(pitch + up, 1.05), kb2 = blocked(dist, hi); if (!kb2 || kb2 > kb) { pitch = hi; kb = kb2; } if (!kb) break; } } // الأرض تغطّيه: نصعد فوك بدل ما نلزگ بيه
+    else if (kb && bType === 'terr' && pitch >= 0) { for (const up of [0.3, 0.6]) { const hi = Math.min(pitch + up, 1.05), kb2 = blocked(dist, hi); if (!kb2 || kb2 > kb) { pitch = hi; kb = kb2; } if (!kb) break; } } // الأرض تغطّيه: نصعد فوك بدل ما نلزگ بيه
     if (kb) dist = Math.max(1.8, dist * (kb - 1 / 8));
     cam.effPitch = cam.effPitch == null ? pitch : damp(cam.effPitch, pitch, pitch < cam.effPitch ? 8 : 2.5, dt);
     cam.effDist = cam.effDist == null ? dist : damp(cam.effDist, dist, dist < cam.effDist ? 10 : 2.5, dt);
     dir(Math.min(cam.effDist, dist + 0.6), cam.effPitch);
-    G.tallNear(_cp.x, _cp.z, (c) => { const dx = _cp.x - c.x, dz = _cp.z - c.z, d2 = dx * dx + dz * dz, rr = c.r + 0.35; if (d2 < rr * rr) { const d = Math.sqrt(d2) || 0.01; _cp.x = c.x + (dx / d) * rr; _cp.z = c.z + (dz / d) * rr; } return false; });
-    const gh = G.H(_cp.x, _cp.z) + 0.4; if (_cp.y < gh) _cp.y = gh;
+    if (!SKYP && _cp.y < G.H(_cp.x, _cp.z) + 14) G.tallNear(_cp.x, _cp.z, (c) => { const dx = _cp.x - c.x, dz = _cp.z - c.z, d2 = dx * dx + dz * dz, rr = c.r + 0.35; if (d2 < rr * rr) { const d = Math.sqrt(d2) || 0.01; _cp.x = c.x + (dx / d) * rr; _cp.z = c.z + (dz / d) * rr; } return false; });
+    const gh = floorAt(_cp.x, _cp.z) + 0.4; if (_cp.y < gh) _cp.y = gh;
     cam.pos.copy(_cp);
+    // وين يباوع: على صدرك عادةً؛ ولمن ترفع راسك النظر يصعد بزاوية الإصبع (تشوف السما والجزيرة العايمة فوك)
+    const pe = cam.effPitch;
+    if (pe < 0 && lookUp > 0) { const u = -pe, L = Math.max(2, cam.pos.distanceTo(cam.tgt)), k = smooth(0, 0.35, u); cam.look.set(cam.pos.x + Math.cos(cam.yaw) * Math.cos(u) * L, cam.pos.y + Math.sin(u) * L, cam.pos.z + Math.sin(cam.yaw) * Math.cos(u) * L).lerp(cam.tgt, 1 - k); }
+    else cam.look.copy(cam.tgt);
   }
   const heading = () => ((cam.yaw * 180) / Math.PI % 360 + 360) % 360;
 
@@ -583,7 +599,8 @@ export function createView(cfg, G, sim) {
     // وين يباوع: أبو جاسم إذا قريب، الغزال، لوحة الطلبات، أو يتلفّت
     let look = null;
     const lookAt = (x, z, r) => { const d = Math.hypot(x - e.x, z - e.z); if (d < r && d > 0.8) { look = Math.PI / 2 - Math.atan2(z - e.z, x - e.x); return true; } return false; };
-    if (e.mode === 'walk' && !e.swim) { if (!(S.vq.merW && Math.abs(e.y - M.HS) < 4 && lookAt(S.vq.merW.x, S.vq.merW.z, 9))) if (!(!S.vq.caught && lookAt(sim.gz.x, sim.gz.z, 14)) && e.speed < 1.2) { const b = G.I.board; lookAt(b.x, b.z, 9); } }
+    if (e.mode === 'walk' && !e.swim) { if (!(S.vq.merW && Math.abs(e.y - M.HS) < 4 && lookAt(S.vq.merW.x, S.vq.merW.z, 9)) && !S.vq.caught) lookAt(sim.gz.x, sim.gz.z, 14); }
+    else if (e.mode === 'sky' && e.speed < 1.2) { const p = G.SKY.pos(S.t), b = G.SKY.board; lookAt(p.x + b.x, p.z + b.z, 9); } // يباوع للوحة الطلبات
     const P = anim.update(h, e, S, t, dt, look);
     if (e.mode === 'drive' || ((e.mode === 'getin' || e.mode === 'getout') && (e.drive || 0) > 0.98)) { // كاعد بالمقعد: يتحرك ويميل ويّا السيارة
       const q = seatPose(_sw); h.root.position.copy(_sw); h.root.quaternion.copy(q); h.turn = heroYaw(e.face);
@@ -615,12 +632,16 @@ export function createView(cfg, G, sim) {
     }
     const ch = h.chute; ch.visible = e.chute > 0.01;
     if (ch.visible) {
-      ch.position.copy(h.root.position); ch.rotation.y = h.root.rotation.y;
-      const k = e.chute, pop = k < 1 ? lerp(0.15, 1, k) + Math.sin(k * Math.PI) * 0.12 : 1;
-      h.canopyHolder.scale.set(pop, lerp(0.4, 1, k), pop); h.canopyHolder.position.y = lerp(2.2, 3.6, k);
-      ch.rotation.z = -(Math.hypot(e.vx, e.vz) * 0.05) + Math.sin(t * 1.5) * 0.05; ch.rotation.x = Math.sin(t * 1.1) * 0.05;
+      // المظلة فوك راسه بالضبط: تميل شوية ويّا اللفّة (bank) ولورا شوية ويّا السرعة، وما تطير بعيد عنه
+      ch.position.copy(h.root.position); ch.rotation.order = 'YXZ'; ch.rotation.y = h.root.rotation.y;
+      const k = e.chute, pop = k < 1 ? lerp(0.15, 1, k) + Math.sin(k * Math.PI) * 0.12 : 1, big = e.skyGlide ? 1.45 : 1;
+      h.canopyHolder.scale.set(pop * big, lerp(0.4, 1, k) * big, pop * big); h.canopyHolder.position.y = lerp(2.2, e.skyGlide ? 4.4 : 3.6, k);
+      h.bank = damp(h.bank || 0, clamp(-(e.turnRate || 0) * 0.35, -0.3, 0.3), 4, dt);
+      ch.rotation.z = h.bank + Math.sin(t * 1.5) * 0.025; ch.rotation.x = -clamp(Math.hypot(e.vx, e.vz) * 0.004, 0, 0.1) + Math.sin(t * 1.1) * 0.02;
+      h.root.rotation.order = 'YXZ'; h.root.rotation.z = h.bank * 0.6;
       const lp = h.lines.geometry.attributes.position, top = h.canopyHolder.position.y, R0 = 1.7 * Math.sin(Math.PI * 0.42) * pop, ry = top + 1.7 * Math.cos(Math.PI * 0.42) * 0.62 * lerp(0.4, 1, k);
-      for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU, sx = i % 2 ? 0.22 : -0.22; lp.setXYZ(i * 2, Math.cos(a) * R0, ry, Math.sin(a) * R0); lp.setXYZ(i * 2 + 1, sx, 2.05, 0); }
+      const bg = e.skyGlide ? 1.45 : 1, rr = R0 * bg, ry2 = top + (ry - top) * bg;
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU, sx = i % 2 ? 0.22 : -0.22; lp.setXYZ(i * 2, Math.cos(a) * rr, ry2, Math.sin(a) * rr); lp.setXYZ(i * 2 + 1, sx, 2.05, 0); }
       lp.needsUpdate = true;
     }
     const d = S.drop; h.drop.visible = !!(d && d.t < 2.4);
@@ -753,7 +774,7 @@ export function createView(cfg, G, sim) {
     const fNear = S.scope ? 900 : lerp(lerp(lerp(320, 90, inForest), 900, hiK), 2600, skyK), fFar = S.scope ? 6500 : lerp(lerp(lerp(3600, 1200, inForest), 6200, hiK), 13000, skyK);
     scene.fog.near = damp(scene.fog.near, fNear, 2, dt); scene.fog.far = damp(scene.fog.far, fFar, 2, dt);
     fx.scope.visible = !S.scope; const vCar = e.mode === 'drive' ? Math.abs(S.car.vf) : 0; camFov = damp(camFov, S.scope ? 13 : 62 + clamp(vCar - 8, 0, 22) * 0.35, 3, dt); if (S.scope) camFov = 13; camera.fov = camFov; camera.updateProjectionMatrix(); // السرعة توسّع النظر
-    camera.position.copy(cam.pos); camera.lookAt(cam.tgt);
+    camera.position.copy(cam.pos); camera.lookAt(S.scope ? cam.tgt : cam.look);
     if (opts.shake > 0) { const m = opts.shake * 0.25; camera.position.x += (Math.random() - 0.5) * m; camera.position.y += (Math.random() - 0.5) * m; }
     sky.position.copy(camera.position);
     const cx = camera.position.x, cz = camera.position.z, bonus = (S.scope ? 500 : 0) + smooth(40, 95, camera.position.y) * 160;
@@ -762,8 +783,14 @@ export function createView(cfg, G, sim) {
       if (c.lo) { const near = d2 < c.lodAt * c.lodAt && !S.scope; c.m.visible = vis && near; c.lo.visible = vis && !near; } else c.m.visible = vis;
     }
     IV.update(t, dt, camera.position, e, opts.budget != null ? opts.budget : 6); RV.update(camera.position, dt); SV.update(t, dt, camera.position);
-    const sx = Math.round(e.x / 0.25) * 0.25, sz = Math.round(e.z / 0.25) * 0.25;
-    sun.target.position.set(sx, e.y, sz); sun.position.set(sx + SUN.x * 90, e.y + SUN.y * 90, sz + SUN.z * 90);
+    // الظل ثابت (ما يرجف): مركزه ينقص على بكسلات خريطة الظل باتجاه الشمس، وبساحة السماء نسبةً للجزيرة العايمة نفسها
+    { const an = e.mode === 'sky' ? G.SKY.pos(S.t) : null, ax = an ? an.x : 0, ay = an ? an.y : 0, az = an ? an.z : 0, tx = 48 / 2048;
+      _sp.set(e.x - ax, e.y - ay, e.z - az); const a = Math.round(_sp.dot(_sR) / tx) * tx, b = Math.round(_sp.dot(_sU) / tx) * tx, c = _sp.dot(SUN);
+      _sp.copy(_sR).multiplyScalar(a).addScaledVector(_sU, b).addScaledVector(SUN, c); _sp.x += ax; _sp.y += ay; _sp.z += az;
+      sun.target.position.copy(_sp); sun.position.copy(_sp).addScaledVector(SUN, 90); }
+    // دقّة العمق: لمن الكاميرا بعيدة عن الأشياء القريبة (بالعالي) نبعّد الـ near حتى الأرض البعيدة ما ترجف
+    { const alt = Math.max(0, camera.position.y - Math.max(G.H(camera.position.x, camera.position.z), G.SEA)), clear = e.mode === 'sky' ? camera.position.y - G.SKY.pos(S.t).y : 1e9, nr = S.scope ? 0.25 : clamp(Math.min(0.25 + (alt - 60) * 0.0012, clear * 0.75), 0.25, 0.9);
+      const fr = lerp(7500, 16000, smooth(250, 900, alt)); if (Math.abs(camera.near - nr) > 0.01 || Math.abs(camera.far - fr) > 50) { camera.near = nr; camera.far = fr; camera.updateProjectionMatrix(); } }
     updateSee(e);
     renderer.render(scene, camera);
   }

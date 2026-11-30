@@ -327,7 +327,6 @@ export function buildIsland(def, M, valleyDef) {
     for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2 + 0.2; addSite({ kind: 'palm', ...L(Math.cos(a) * 15, Math.sin(a) * 15), s: 0.95 + (k % 3) * 0.08 }, false); }
     for (let k = 0; k < 5; k++) addSite({ kind: 'stall', ...L(-18 + k * 9, -38), rot: Math.PI / 2, w: 3.2, d: 2.4, h: 2.6, tint: k });
     addSite({ kind: 'teahouse', ...L(-20, 30), rot: Math.atan2(-30, 20), w: 6, d: 10, h: 3.3 }); // تواجه النافورة
-    addSite({ kind: 'board', ...L(25, 0), rot: Math.PI, w: 1.9, d: 4.6, h: 4.2 });
     // 🔧 كراج الفجر: يم الساحة من الغرب، بابه صوب الساحة، وقدّامه ساحة كونكريت ومضخة بانزين. جوّه بكي صحراوي
     addSite({ kind: 'garage', ...L(4, -80), rot: Math.PI / 2, w: 10.4, d: 8.4, h: 4.6 });
     addSite({ kind: 'apron', ...L(4, -68.8), rot: Math.PI / 2, w: 12, d: 9, h: 0 });
@@ -513,8 +512,6 @@ export function buildIsland(def, M, valleyDef) {
   ];
   for (const t of TASKS) for (const it of t.items) it.y = H(it.x, it.z);
   const taskNear = (x, z, r) => TASKS.some((t) => t.items.some((it) => Math.hypot(x - it.x, z - it.z) < r));
-  const boardSite = sites.find((st) => st.kind === 'board');
-  const BOARD = { x: boardSite.x, z: boardSite.z, fx: Math.cos(boardSite.rot), fz: Math.sin(boardSite.rot), w: boardSite.d };
   const gs = sites.find((st) => st.kind === 'garage'), ap = sites.find((st) => st.kind === 'apron');
   const GARAGE = { x: gs.x, z: gs.z, rot: gs.rot, w: gs.w, d: gs.d, fx: Math.cos(gs.rot), fz: Math.sin(gs.rot), apron: { x: ap.x, z: ap.z, rot: ap.rot, w: ap.w, d: ap.d }, car: { x: gs.x - Math.cos(gs.rot) * 0.6, z: gs.z - Math.sin(gs.rot) * 0.6, yaw: gs.rot } };
   /** أرضية كونكريت (الكراج وساحته) */
@@ -526,6 +523,6 @@ export function buildIsland(def, M, valleyDef) {
   ];
   return {
     SEA, HALF, SHOULDER, beasts: BEASTS, H, A, baseA, coastS, Rc, rivers, falls, lakes: LAKES, marsh: { ...MARSH, lv: MARSH_LV }, roads, sites, zones: ZONES, zoneAt, rest,
-    safari: SAFARI, pavedCarve: pavedA, pavedRoads: PAVED, bridges: BRIDGES, culverts: CULVERTS, signs: SIGNS, welcome: WELCOME, nearPaved, nearDirt, inBridge, nearRoad, nearRiver, water, flora, reserved, tasks: TASKS, board: BOARD, garage: GARAGE, paved, peaks: PEAKS, plateau: PLATEAU, islet: ISLET, fajr: FAJR, shBay, valley: VAL, scarp: SCARP, fallsAt: FALLS,
+    safari: SAFARI, pavedCarve: pavedA, pavedRoads: PAVED, bridges: BRIDGES, culverts: CULVERTS, signs: SIGNS, welcome: WELCOME, nearPaved, nearDirt, inBridge, nearRoad, nearRiver, water, flora, reserved, tasks: TASKS, garage: GARAGE, paved, peaks: PEAKS, plateau: PLATEAU, islet: ISLET, fajr: FAJR, shBay, valley: VAL, scarp: SCARP, fallsAt: FALLS,
   };
 }

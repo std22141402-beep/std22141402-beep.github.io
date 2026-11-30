@@ -10,7 +10,7 @@ import { TAU, clamp, lerp, rng, paint, tf, merge, mix, canvasTex, makeMan, palmG
 
 const FONT = '-apple-system, "Geeza Pro", "SF Arabic", sans-serif';
 
-export function createSkyView({ scene, G, sim, mapShot }) {
+export function createSkyView({ scene, G, sim, mapShot, makeBoard }) {
   const SKY = G.SKY, R = SKY.R;
   const root = new Group(); root.name = 'sky-island'; scene.add(root);
   const vc = (o = {}) => new MeshLambertMaterial({ vertexColors: true, fog: false, ...o });
@@ -40,7 +40,7 @@ export function createSkyView({ scene, G, sim, mapShot }) {
   for (const it of SKY.items.filter((q) => q.t === 'pad')) {
     const a = it.a, c = Math.cos(a), s = Math.sin(a), L = SKY.PAD_L + 2, W = SKY.PAD_W * 2;
     const deck = paint(new BoxGeometry(L, 0.5, W), (cc, x) => cc.set(Math.floor((x + L / 2) / 0.6) % 2 ? '#9C6B3E' : '#8A5A32'));
-    P.push(tf(deck, c * (R - 1 + L / 2), -0.25, s * (R - 1 + L / 2), 0, -a, 0));
+    P.push(tf(deck, c * (R - 1 + L / 2), -0.22, s * (R - 1 + L / 2), 0, -a, 0)); // سطحه 3 سم فوك العشب (ما يتداخل وياه)
     for (const sd of [-1, 1]) { for (let k = 0; k <= 5; k++) { const u = R + (k / 5) * (SKY.PAD_L - 0.5); P.push(tf(paint(new CylinderGeometry(0.06, 0.06, 1.1, 6), '#B8863B'), c * u - s * sd * (SKY.PAD_W - 0.1), 0.55, s * u + c * sd * (SKY.PAD_W - 0.1))); }
       P.push(tf(paint(new BoxGeometry(SKY.PAD_L, 0.08, 0.1), '#B8863B'), c * (R + SKY.PAD_L / 2) - s * sd * (SKY.PAD_W - 0.1), 1.1, s * (R + SKY.PAD_L / 2) + c * sd * (SKY.PAD_W - 0.1), 0, -a, 0)); }
     // القوس
@@ -48,7 +48,7 @@ export function createSkyView({ scene, G, sim, mapShot }) {
     for (const sd of [-1, 1]) P.push(tf(paint(new BoxGeometry(0.7, 5.2, 0.7), '#E8DCC2'), ax - s * sd * (SKY.PAD_W + 0.4), 2.6, az + c * sd * (SKY.PAD_W + 0.4)));
     const arch = new TorusGeometry(SKY.PAD_W + 0.4, 0.3, 8, 28, Math.PI); P.push(tf(paint(arch, '#E8DCC2'), ax, 5.2, az, 0, -a + Math.PI / 2, 0));
     // سهم مرسوم بالأرض
-    for (let k = 0; k < 3; k++) P.push(tf(paint(new ConeGeometry(0.9, 1.4, 3), '#F4D35E'), c * (R + 2 + k * 3), 0.03, s * (R + 2 + k * 3), Math.PI / 2, 0, -a + Math.PI / 2 * 0));
+    for (let k = 0; k < 3; k++) P.push(tf(paint(new CylinderGeometry(0.85, 0.85, 0.02, 3), '#F4D35E'), c * (R + 2 + k * 3), 0.045, s * (R + 2 + k * 3), 0, Math.atan2(c, s), 0)); // سهم مصبوغ عالخشب
     padLabels.push({ a, x: ax, z: az });
     // أعلام ملوّنة على حبل بين القوس والعمود
     for (const sd of [-1, 1]) P.push(tf(paint(new CylinderGeometry(0.05, 0.05, 4.2, 6), '#6B6B6B'), c * (R + SKY.PAD_L) - s * sd * (SKY.PAD_W - 0.1), 2.1, s * (R + SKY.PAD_L) + c * sd * (SKY.PAD_W - 0.1)));
@@ -57,12 +57,12 @@ export function createSkyView({ scene, G, sim, mapShot }) {
   const palmR = rng(33), PT = [], PP = [];
   for (const it of SKY.items) {
     if (it.t === 'pavilion') { // قبة بيضة على 8 أعمدة، ودرجتين، وطاولة خريطة بالنص
-      P.push(tf(paint(new CylinderGeometry(11, 11.6, 0.6, 48), '#E9E1CF'), 0, 0.3, 0), tf(paint(new CylinderGeometry(10, 10.5, 0.4, 48), '#F4EEE0'), 0, 0.7, 0));
-      for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; P.push(tf(paint(new CylinderGeometry(0.42, 0.5, 6.2, 12), '#F7F2E8'), Math.cos(a) * 8.5, 3.9, Math.sin(a) * 8.5), tf(paint(new BoxGeometry(1.2, 0.4, 1.2), '#E2D6BD'), Math.cos(a) * 8.5, 7.1, Math.sin(a) * 8.5)); }
+      P.push(tf(paint(new CylinderGeometry(11.6, 11.6, 0.3, 48), '#E9E1CF'), 0, 0.15, 0), tf(paint(new CylinderGeometry(10.5, 10.5, 0.3, 48), '#F4EEE0'), 0, 0.45, 0)); // درجتين: 0.3 و0.6
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; P.push(tf(paint(new CylinderGeometry(0.42, 0.5, 6.3, 12), '#F7F2E8'), Math.cos(a) * 8.5, 0.6 + 3.15, Math.sin(a) * 8.5), tf(paint(new BoxGeometry(1.2, 0.4, 1.2), '#E2D6BD'), Math.cos(a) * 8.5, 7.1, Math.sin(a) * 8.5)); }
       P.push(tf(paint(new TorusGeometry(8.5, 0.45, 8, 48), '#E2D6BD'), 0, 7.3, 0, Math.PI / 2, 0, 0));
       const dome = new SphereGeometry(9.2, 40, 16, 0, TAU, 0, Math.PI / 2); dome.scale(1, 0.62, 1); P.push(tf(paint(dome, (c, x, y, z) => mix(c, '#2E7D9A', '#4FB0C6', (Math.floor(Math.atan2(z, x) * 5) % 2) * 0.5 + y * 0.03)), 0, 7.4, 0));
       P.push(tf(paint(new SphereGeometry(0.7, 12, 8), '#E0B040'), 0, 13.4, 0), tf(paint(new CylinderGeometry(0.06, 0.06, 2.4, 6), '#E0B040'), 0, 14.6, 0));
-      P.push(tf(paint(new CylinderGeometry(1.9, 1.5, 1.0, 24), '#9C6B3E'), 0, 1.4, 0));
+      P.push(tf(paint(new CylinderGeometry(1.9, 1.5, 1.0, 24), '#9C6B3E'), 0, 1.1, 0));
     } else if (it.t === 'garden') { // حديقة دائرية: حافة حجر، ورد، شجرة بالنص
       P.push(tf(paint(new CylinderGeometry(5.2, 5.4, 0.5, 28), '#CFC5AE'), it.x, 0.25, it.z), tf(paint(new CylinderGeometry(4.8, 4.8, 0.52, 28), '#5A3E26'), it.x, 0.27, it.z));
       for (let k = 0; k < 26; k++) { const a = palmR() * TAU, r = 1.5 + palmR() * 3; P.push(tf(paint(new SphereGeometry(0.28, 6, 5), ['#E4572E', '#F3A712', '#E83F6F', '#FFFFFF', '#A06CD5'][k % 5]), it.x + Math.cos(a) * r, 0.65, it.z + Math.sin(a) * r)); }
@@ -82,32 +82,36 @@ export function createSkyView({ scene, G, sim, mapShot }) {
   const label = (text, w, h, bg) => { const m = new MeshBasicMaterial({ map: canvasTex(512, Math.round((512 * h) / w), (c, W, H) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.strokeStyle = '#F4E3B5'; c.lineWidth = 6; c.strokeRect(4, 4, W - 8, H - 8); c.fillStyle = '#FFF'; c.font = `900 ${Math.round(H * 0.52)}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W / 2, H / 2 + 3); }), fog: false }); return new Mesh(new PlaneGeometry(w, h), m); };
   for (const p of padLabels) for (const sd of [1, -1]) { const s1 = label('🪂 نقطة القفز', 7.2, 0.95, '#C0392B'); s1.position.set(p.x + Math.cos(p.a) * 0.06 * sd, 6.4, p.z + Math.sin(p.a) * 0.06 * sd); s1.rotation.y = -p.a + Math.PI / 2 + (sd > 0 ? 0 : Math.PI); root.add(s1); }
   { const s1 = label('☁️ ساحة السماء', 8, 1.2, '#1F4E79'); s1.position.set(0, 9.2, 9.5); root.add(s1); const s2 = s1.clone(); s2.rotation.y = Math.PI; s2.position.z = -9.5; root.add(s2); }
+  // 📜 لوحة طلبات أبو جاسم (نفس لوحة الجزيرة، والأوراق تتحدّث)
+  if (makeBoard) { const b = SKY.board, bg = makeBoard(); bg.position.set(b.x, 0, b.z); bg.rotation.y = -b.rot; root.add(bg); }
   // طاولة الخريطة: صورة الجزيرة (تتحدّث لمن تجهز)
-  const mapMat = new MeshBasicMaterial({ color: '#C9D8C0', fog: false }); const mapM = new Mesh(new CircleGeometry(1.75, 40), mapMat); mapM.rotation.x = -Math.PI / 2; mapM.position.y = 1.93; root.add(mapM); let mapDone = false;
+  const mapMat = new MeshBasicMaterial({ color: '#C9D8C0', fog: false }); const mapM = new Mesh(new CircleGeometry(1.75, 40), mapMat); mapM.rotation.x = -Math.PI / 2; mapM.position.y = 1.62; root.add(mapM); let mapDone = false;
   // ---------------- المحرّكات: ست نفّاثات تحت الحافة، مراوح تدور، حلقات تضوي، ولهب أزرق لتحت
   const engines = [], fans = [], flames = [];
   const nacM = new MeshPhongMaterial({ color: '#4B5563', shininess: 60, specular: '#AAAAAA', fog: false }), brass = new MeshPhongMaterial({ color: '#B8863B', shininess: 80, fog: false });
   const glowM = new MeshBasicMaterial({ color: '#7FDBFF', fog: false }), flameM = new MeshBasicMaterial({ color: '#5AC8FA', transparent: true, opacity: 0.55, blending: AdditiveBlending, depthWrite: false, fog: false, side: DoubleSide });
+  // كل محرّك: قطع ثابتة مدموجة بمادّتها (رسم أقل = أسلس)، والمروحة قطعة وحدة تدور
+  const NAC = [], BRS = [], INN = [], GLW = [], FL1 = [], FL2 = [];
+  const fanG = (() => { const b = []; for (let q = 0; q < 7; q++) { const a = (q / 7) * TAU; b.push(tf(new BoxGeometry(3.6, 0.12, 0.9), Math.cos(-a) * 2.1, 0, Math.sin(-a) * 2.1, 0.4, a, 0)); } return merge(b.map((g) => paint(g, '#4B5563'))); })();
   for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * TAU + Math.PI / 6 + 0.26, r = R + 9, g = new Group(); g.position.set(Math.cos(a) * r, -9, Math.sin(a) * r); g.scale.setScalar(1.35); root.add(g);
-    const arm = new Mesh(new BoxGeometry(2.4, 2.4, 22), nacM); arm.position.set(-Math.cos(a) * 9, 3, -Math.sin(a) * 9); arm.rotation.y = -a + Math.PI / 2; arm.rotation.x = 0.25 * 0; g.add(arm);
-    const strut = new Mesh(new BoxGeometry(1.2, 9, 1.2), brass); strut.position.set(-Math.cos(a) * 5, 6, -Math.sin(a) * 5); g.add(strut);
-    const nac = new Mesh(new CylinderGeometry(4.2, 3.4, 10, 28, 1, true), nacM); g.add(nac); const nacIn = new Mesh(new CylinderGeometry(4.0, 3.2, 10, 28, 1, true), new MeshBasicMaterial({ color: '#1C2530', side: 1, fog: false })); g.add(nacIn);
-    const ringTop = new Mesh(new TorusGeometry(4.2, 0.45, 10, 32), brass); ringTop.rotation.x = Math.PI / 2; ringTop.position.y = 5; g.add(ringTop);
-    const ringBot = new Mesh(new TorusGeometry(3.45, 0.35, 10, 32), glowM); ringBot.rotation.x = Math.PI / 2; ringBot.position.y = -5; g.add(ringBot);
-    const hub = new Mesh(new SphereGeometry(1, 14, 10), brass); hub.position.y = 1; g.add(hub);
-    const fan = new Group(); fan.position.y = 1; g.add(fan); fans.push(fan);
-    for (let b = 0; b < 7; b++) { const bl = new Mesh(new BoxGeometry(3.6, 0.12, 0.9), nacM); bl.position.x = 2.1; bl.rotation.x = 0.4; const piv = new Group(); piv.rotation.y = (b / 7) * TAU; piv.add(bl); fan.add(piv); }
-    const fl = new Mesh(new ConeGeometry(3.2, 26, 24, 1, true), flameM); fl.position.y = -18; fl.rotation.x = Math.PI; g.add(fl); flames.push(fl);
-    const fl2 = new Mesh(new ConeGeometry(1.8, 14, 18, 1, true), new MeshBasicMaterial({ color: '#E8FBFF', transparent: true, opacity: 0.6, blending: AdditiveBlending, depthWrite: false, fog: false })); fl2.position.y = -12; fl2.rotation.x = Math.PI; g.add(fl2); flames.push(fl2);
-    engines.push(g);
+    const a = (k / 6) * TAU + Math.PI / 6 + 0.26, r = R + 9, ex = Math.cos(a) * r, ez = Math.sin(a) * r, S = 1.35;
+    const L = (geo, x, y, z, rx = 0, ry = 0, rz = 0) => tf(geo, ex + x * S, -9 + y * S, ez + z * S, rx, ry, rz, S, S, S);
+    NAC.push(L(paint(new BoxGeometry(2.4, 2.4, 22), '#4B5563'), -Math.cos(a) * 9, 3, -Math.sin(a) * 9, 0, -a + Math.PI / 2, 0), L(paint(new CylinderGeometry(4.2, 3.4, 10, 28, 1, true), '#4B5563'), 0, 0, 0));
+    INN.push(L(paint(new CylinderGeometry(4.0, 3.2, 10, 28, 1, true), '#1C2530'), 0, 0, 0));
+    BRS.push(L(paint(new BoxGeometry(1.2, 9, 1.2), '#B8863B'), -Math.cos(a) * 5, 6, -Math.sin(a) * 5), L(paint(new TorusGeometry(4.2, 0.45, 10, 32), '#B8863B'), 0, 5, 0, Math.PI / 2), L(paint(new SphereGeometry(1, 14, 10), '#B8863B'), 0, 1, 0));
+    GLW.push(L(paint(new TorusGeometry(3.45, 0.35, 10, 32), '#7FDBFF'), 0, -5, 0, Math.PI / 2));
+    FL1.push(L(paint(new ConeGeometry(3.2, 26, 24, 1, true), '#FFFFFF'), 0, -18, 0, Math.PI)); FL2.push(L(paint(new ConeGeometry(1.8, 14, 18, 1, true), '#FFFFFF'), 0, -12, 0, Math.PI));
+    const fan = new Mesh(fanG, nacM); fan.position.set(ex, -9 + 1 * S, ez); fan.scale.setScalar(S); root.add(fan); fans.push(fan);
   }
+  const vcP = (o) => new MeshPhongMaterial({ vertexColors: true, fog: false, ...o });
+  root.add(new Mesh(merge(NAC), vcP({ shininess: 60, specular: '#AAAAAA' })), new Mesh(merge(BRS), vcP({ shininess: 80 })), new Mesh(merge(INN), new MeshBasicMaterial({ vertexColors: true, side: 1, fog: false })), new Mesh(merge(GLW), new MeshBasicMaterial({ vertexColors: true, fog: false })));
+  const fl1 = new Mesh(merge(FL1), flameM), fl2 = new Mesh(merge(FL2), new MeshBasicMaterial({ color: '#E8FBFF', transparent: true, opacity: 0.6, blending: AdditiveBlending, depthWrite: false, fog: false })); root.add(fl1, fl2); flames.push(fl1, fl2);
   // ---------------- شلالين يتناثرون بالهوا من الحافة
   const falls = [];
   for (const a of [1.1, 3.9]) { const fm = new MeshBasicMaterial({ color: '#CFEFFF', transparent: true, opacity: 0.5, fog: false, side: DoubleSide, depthWrite: false }); const pl = new Mesh(new PlaneGeometry(9, 120, 1, 12), fm); const pa = pl.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i), t = (60 - y) / 120; pa.setX(i, pa.getX(i) * (1 + t * 3)); } pl.position.set(Math.cos(a) * (R + 1.5), -60, Math.sin(a) * (R + 1.5)); pl.rotation.y = -a + Math.PI / 2; root.add(pl); falls.push(fm); }
   // غيوم صغيرة حواليها
   const cloudM = new MeshLambertMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.85, fog: false, emissive: '#B8C7D6' });
-  for (let k = 0; k < 9; k++) { const a = R0() * TAU, r = R + 30 + R0() * 60, cg = new Group(); for (let q = 0; q < 5; q++) { const s = new Mesh(new SphereGeometry(6 + R0() * 7, 10, 8), cloudM); s.position.set((q - 2) * 7 + R0() * 4, R0() * 3, R0() * 6); s.scale.y = 0.55; cg.add(s); } cg.position.set(Math.cos(a) * r, -40 - R0() * 60, Math.sin(a) * r); root.add(cg); }
+  { const CL = []; for (let k = 0; k < 9; k++) { const a = R0() * TAU, r = R + 30 + R0() * 60, cx = Math.cos(a) * r, cy = -40 - R0() * 60, cz = Math.sin(a) * r; for (let q = 0; q < 5; q++) { const g = paint(new SphereGeometry(6 + R0() * 7, 10, 8), '#FFFFFF'); CL.push(tf(g, cx + (q - 2) * 7 + R0() * 4, cy + R0() * 3, cz + R0() * 6, 0, 0, 0, 1, 0.55, 1)); } } root.add(new Mesh(merge(CL), cloudM)); } // غيوم بقطعة وحدة
   // ---------------- الناس اللي ينتظرون
   const LOOKS = ['#D8CDB8', '#F4F1EA', '#CFE0E8', '#E9E2D0', '#B9C7B1', '#F2E8D5', '#D6C7E8', '#F7D9C4'], SH = ['#C8102E', '#F4F1EA', '#1E1E1E'];
   const people = SKY.people.map((p, i) => { const m = makeMan({ thobe: LOOKS[i % LOOKS.length], bisht: i % 5 === 0 ? '#2D3A4E' : null, shmagh: SH[i % 3], beard: i % 3 ? '#3A3430' : 'none', beads: i % 4 === 0 }); m.root.position.set(p.x, 0, p.z); m.root.rotation.y = -p.face + Math.PI / 2; root.add(m.root); return { m, p }; });
@@ -116,9 +120,8 @@ export function createSkyView({ scene, G, sim, mapShot }) {
   function update(t, dt, cam) {
     const pos = SKY.pos(sim.S.t); root.position.set(pos.x, pos.y, pos.z);
     const dx = cam.x - pos.x, dy = cam.y - pos.y, dz = cam.z - pos.z, d = Math.hypot(dx, dy, dz); near = d < 450;
-    root.rotation.z = Math.sin(t * 0.13) * 0.004; root.rotation.x = Math.sin(t * 0.17 + 1) * 0.004;
     for (const f of fans) f.rotation.y += dt * 9;
-    flames.forEach((f, i) => { f.scale.y = 1 + Math.sin(t * 13 + i) * 0.07 + Math.sin(t * 31 + i * 2) * 0.04; f.material.opacity = (i % 2 ? 0.55 : 0.5) + Math.sin(t * 20 + i) * 0.06; });
+    flames.forEach((f, i) => { f.material.opacity = (i % 2 ? 0.55 : 0.5) + Math.sin(t * 20 + i) * 0.06 + Math.sin(t * 31 + i * 2) * 0.03; }); // يرفرف (الشفافية)
     falls.forEach((m, i) => { m.opacity = 0.42 + Math.sin(t * 3 + i) * 0.06; });
     for (const { m } of people) m.root.visible = near;
     if (near) people.forEach(({ m, p }) => { const ph = t * 1.3 + p.seed * 10; if (p.act === 0 && m.arms) { const a = m.arms[1]; if (a && a.sh) a.sh.rotation.z = -1.9 + Math.sin(ph * 3) * 0.4; } if (m.head) m.head.rotation.y = Math.sin(ph * 0.5) * 0.5; });

@@ -62,11 +62,12 @@ const hero = await G(() => { const W = window.__natta.WD; return { r: W.S.hero.r
 ok(hero.height > 1.66 && hero.height < 1.78 && hero.shoulders > 0.36 && hero.shoulders < 0.44 && hero.leg > 0.85 && hero.leg < 0.95 && hero.r < 0.4, `🧍 البطل إنسان: طوله ${hero.height} م، بين الكتوف ${hero.shoulders} م، الورك ${hero.leg} م، نص قطره ${hero.r} م`);
 await until(() => !document.getElementById('jumpBtn').hidden, 5000);
 const ui = await G(() => ({ jump: !document.getElementById('jumpBtn').hidden, map: !document.getElementById('vMap').hidden, obj: document.getElementById('vobj').textContent, g3d: !document.getElementById('g3d').hidden }));
-ok(ui.jump && ui.map && ui.g3d && ui.obj.includes('لوحة'), `الواجهة: نطة، خريطة، والهدف «${ui.obj}»`);
+ok(ui.jump && ui.map && ui.g3d && ui.obj.includes('أبو جاسم'), `الواجهة: نطة، خريطة، والهدف «${ui.obj}»`);
 await wait(1500); await shot('01-start');
 
-// 1ب) 📜 لوحة الطلبات بساحة الفجر: تقراها، تختار طلب، تجمعه، وتسلّمه لأبو جاسم بالقمة
-ok(await until(() => !document.getElementById('actBtn').hidden && document.getElementById('actBtn').textContent.includes('لوحة'), 5000), '📜 تبدي قبال لوحة الطلبات وزر «اقرا لوحة الطلبات» يطلع');
+// 1ب) 📜 لوحة الطلبات بساحة السماء: تقراها، تختار طلب، تجمعه، وتسلّمه لأبو جاسم بالقمة
+await G(() => { const W = window.__natta.WD; W.sim.enterSky(); W.cam.init = false; });
+ok(await until(() => !document.getElementById('actBtn').hidden && document.getElementById('actBtn').textContent.includes('لوحة'), 5000), '📜 بساحة السماء تبدي قبال لوحة الطلبات وزر «اقرا لوحة الطلبات» يطلع');
 await page.tap('#actBtn', { force: true });
 ok(await until(() => !document.getElementById('mboard').hidden, 4000), 'اللوحة تنفتح');
 const bd = await G(() => ({ n: document.querySelectorAll('#mboard .note').length, names: [...document.querySelectorAll('#mboard .note .nm')].map((e) => e.textContent), on: document.querySelector('#mboard .note.on .nm') && document.querySelector('#mboard .note.on .nm').textContent }));
@@ -241,7 +242,9 @@ await page.tap('#actBtn', { force: true });
 ok(await until(() => !document.getElementById('mshop').hidden, 4000), 'الدكان ينفتح');
 for (const t of ['rope', 'boots', 'rod']) await page.click(`#mshop [data-tool="${t}"]`);
 ok(await G(() => { const s = window.__natta.save; return !!(s.tools && s.tools.rope && s.tools.boots && s.tools.rod) && s.coins === 300 && window.__natta.WD.S.hero.boots; }), 'اشترى حبل التسلّق والجزمة والسنارة (700 🪙)، والجزمة صارت بالرجل');
-await shot('12-shop'); await page.click('#mshopX');
+await shot('12-shop'); await page.click('#mshopOrders');
+ok(await until(() => !document.getElementById('mboard').hidden && document.getElementById('mshop').hidden, 3000) && await G(() => document.querySelectorAll('#mboard .note').length === 6), '📜 من الدكان: زر «طلبات أبو جاسم» يفتح كل طلباته');
+await page.click('#mboardX'); await wait(200);
 const zr = await G(() => { const W = window.__natta.WD, z = W.G.zips[0], h = W.S.hero, M = W.info.M; Object.assign(h, { x: z.stand.x, z: z.stand.z, y: M.HS, air: false, mode: 'walk' }); const n = W.nearInteract(); if (!n || n.id !== 'zip:0') return { n: n && n.id }; W.interact('zip:0'); let k = 0, minClr = 1e9; while (h.mode === 'zip' && k++ < 20000) { W.sim.step(1 / 60, {}); if (h.mode === 'zip') minClr = Math.min(minClr, h.y - W.G.H(h.x, h.z)); } return { ok: h.mode === 'walk', t: Math.round(k / 60), clr: +minClr.toFixed(1), zone: W.G.zoneAt(h.x, h.z).name, alt: Math.round(h.y - W.G.SEA), L: Math.round(z.L) }; });
 ok(zr.ok && zr.clr > 0.3, `🚡 «حبل الفجر» ${zr.L} م من القمة نزل بـ ${zr.t} ث (أقل علو فوك الأرض ${zr.clr} م) ← ${zr.zone} (${zr.alt} م)`);
 const cl = await G(() => { const W = window.__natta.WD, a = W.G.anchors.find((q) => q.h < 25), h = W.S.hero; Object.assign(h, { x: a.bot.x, z: a.bot.z, y: a.bot.y, air: false, mode: 'walk' }); const n = W.nearInteract(); const y0 = h.y; if (!n || !n.id.startsWith('rope')) return { n: n && n.id }; W.interact(n.id); let k = 0; while (h.mode === 'climb' && k++ < 6000) W.sim.step(1 / 60, {}); return { ok: h.mode === 'walk', up: +(h.y - y0).toFixed(1), name: a.name }; });
@@ -386,6 +389,9 @@ ok(water.landed && water.mode === 'drive', `🏖️ لف ورجع طلع للش�
   const sk = await G(() => {
     const W = window.__natta.WD, S = W.sim.S, h = S.hero, SKY = W.G.SKY, SEA = W.G.SEA, f = W.G.I.light || W.G.zoneAt;
     W.sim.enterSky(); const y0 = h.y - SEA, m0 = h.mode;
+    let orb = 0, land = 0; for (let q = 0; q < 300; q++) { const p = SKY.pos((q / 300) * SKY.PERIOD); orb = Math.max(orb, Math.hypot(p.x, p.z)); if (W.G.H(p.x, p.z) > SEA + 0.5) land++; }
+    S.boardRead = false; const board = (W.sim.nearInteract() || {}).label; W.sim.interact('board'); const boardRead = S.boardRead; W.sim.step(1 / 60, {});
+    let pav = 0; { const sx = h.lx, sz = h.lz; h.lx = Math.cos(SKY.PADS[0]) * 25; h.lz = Math.sin(SKY.PADS[0]) * 25; for (let i = 0; i < 60 * 8; i++) { const l = Math.hypot(h.lx, h.lz) || 1; W.sim.step(1 / 60, { mx: -h.lx / l, mz: -h.lz / l, mag: 0.75 }); pav = Math.max(pav, h.hy); } h.lx = sx; h.lz = sz; }
     const pa = SKY.PADS[2]; const ev = []; let t = 0;
     // يحاول يعبر السياج بعيد عن المنصة: ما يطيح
     const side = pa + Math.PI / 6; for (let i = 0; i < 60 * 30; i++) { const dx = Math.cos(side) * 200 - h.lx, dz = Math.sin(side) * 200 - h.lz, l = Math.hypot(dx, dz); W.sim.step(1 / 60, { mx: dx / l, mz: dz / l, mag: 1 }); }
@@ -395,11 +401,16 @@ ok(water.landed && water.mode === 'drive', `🏖️ لف ورجع طلع للش�
     // أبعد منطقة عن مكان القفز
     let far = null, fd = 0; for (const z of W.G.I.zones) { if (z.id === 'summit' || z.id === 'shoulder' || z.id === 'mount') continue; const d = Math.hypot(z.x - h.x, z.z - h.z); if (d > fd) { fd = d; far = z; } }
     let opened = null; for (t = 0; t < 60 * 900 && h.mode !== 'walk'; t++) { const dx = far.x - h.x, dz = far.z - h.z, l = Math.hypot(dx, dz); const c = { mx: dx / l, mz: dz / l, mag: 1 }; if (h.mode === 'skyfall' && t === 90) W.sim.interact('chute'); for (const e of W.sim.step(1 / 60, c)) ev.push(Array.isArray(e) ? e[0] : e); if (!opened && h.mode === 'glide') opened = Math.round(h.y - SEA); }
-    const res = { y0: Math.round(y0), m0, railOK, jumped, btn: btn && btn.label, opened, far: far.name, fd: Math.round(fd), land: Math.round(Math.hypot(far.x - h.x, far.z - h.z)), mode: h.mode, tmin: +(t / 3600).toFixed(1), hp: h.hp, ev: [...new Set(ev)].filter((e) => /sky|chute|land/.test(e)), yEnd: Math.round(h.y - SEA), skyNow: W.sim.nearInteract() };
+    // أبو جاسم بالقمة: إذا ما قريت اللوحة يعطيك الطلبات هو
+    const mer = (() => { const keep = { ...h }, sb = S.boardRead, sm = S.summit, met = S.vq.met, foc = S.focus; S.boardRead = false; S.vq.met = false; const mw = S.vq.merW, M = W.info.M; Object.assign(h, { mode: 'walk', air: false, x: mw.x + 2, z: mw.z, y: M.HS + 0.05 }); S.summit = { t: 0, phase: 'wait', wind: 0 }; for (let i = 0; i < 3; i++) W.sim.step(1 / 60, {}); const r = S.boardRead && S.vq.met ? 'met+read' : null; S.vq.met = met; S.boardRead = sb; S.summit = sm; S.focus = foc; Object.assign(h, keep); return r; })();
+    const res = { orb: Math.round(orb), overLand: land / 300, pav: +pav.toFixed(2), board, boardRead, merBtn: mer, y0: Math.round(y0), m0, railOK, jumped, btn: btn && btn.label, opened, far: far.name, fd: Math.round(fd), land: Math.round(Math.hypot(far.x - h.x, far.z - h.z)), mode: h.mode, tmin: +(t / 3600).toFixed(1), hp: h.hp, ev: [...new Set(ev)].filter((e) => /sky|chute|land/.test(e)), yEnd: Math.round(h.y - SEA), skyNow: W.sim.nearInteract() };
     W.sim.respawn ? 0 : 0; return res;
   });
   ok(sk.m0 === 'sky' && sk.y0 > 1700, `☁️ تبدي بساحة السماء على ${sk.y0} م فوك البحر`);
   ok(sk.railOK && sk.jumped && sk.btn && sk.btn.includes('المظلة'), `🪂 السياج يمسك، والنطة بس من منصة القفز، وطلع زر «${sk.btn}»`);
+  ok(sk.orb < 800 && sk.overLand > 0.8, `🧭 الجزيرة العايمة تلف فوك نص الجزيرة (أبعد شي ${sk.orb} م من المركز، ${Math.round(sk.overLand * 100)}٪ من الوقت فوك اليابسة)`);
+  ok(sk.pav > 0.55 && sk.board && sk.board.includes('لوحة') && sk.boardRead, `🏛️ تصعد درجات الجناح (${sk.pav} م)، ولوحة الطلبات قبال مكان الوصول («${sk.board}»)`);
+  ok(sk.merBtn === 'met+read', '⛰️ إذا ما قريت اللوحة فوك: توصل لأبو جاسم بالقمة ويعطيك طلباته بنفسه (وبدكانه زر 📜 الطلبات)');
   ok(sk.mode === 'walk' && sk.land < 120 && sk.hp > 90 && sk.ev.includes('skyLand'), `🏝️ فتح المظلة على ${sk.opened} م ونزل بأبعد منطقة «${sk.far}» (${(sk.fd / 1000).toFixed(1)} كم) بـ ${sk.tmin} دقيقة، على بعد ${sk.land} م منها`);
 }
 

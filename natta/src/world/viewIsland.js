@@ -178,17 +178,17 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     }
     scene.add(grp); return grp;
   }
-  function updateVeg(cx, cz, budget, genBudget = budget * 0.5) {
+  function updateVeg(cx, cz, budget, genBudget = budget * 0.5, high = false) {
     const t0 = performance.now();
     genCells(cx, cz, genBudget);
     // القريب
     const ci = Math.floor(cx / NC), cj = Math.floor(cz / NC), need = new Set();
-    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const x = (ci + a + 0.5) * NC, z = (cj + b + 0.5) * NC; if (Math.hypot(Math.max(0, Math.abs(cx - x) - NC / 2), Math.max(0, Math.abs(cz - z) - NC / 2)) < NEAR_R) need.add((ci + a) * 100003 + (cj + b)); }
+    if (!high) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const x = (ci + a + 0.5) * NC, z = (cj + b + 0.5) * NC; if (Math.hypot(Math.max(0, Math.abs(cx - x) - NC / 2), Math.max(0, Math.abs(cz - z) - NC / 2)) < NEAR_R) need.add((ci + a) * 100003 + (cj + b)); }
     let changed = false;
     for (const [k, c] of nearChunks) if (!need.has(k)) { scene.remove(c.group); c.group.children.forEach((m) => m.dispose && m.dispose()); nearChunks.delete(k); changed = true; }
     for (const k of need) if (!nearChunks.has(k) && performance.now() - t0 < budget) { const i = Math.round(k / 100003), j = k - i * 100003; nearChunks.set(k, { group: buildNear(i, j) }); changed = true; }
     // الوسط والبعيد: نعيد ملي القوائم إذا تحرّكت أو تولّدت خلايا جديدة
-    const moved = !refillAt || Math.hypot(cx - refillAt[0], cz - refillAt[1]) > 24;
+    const moved = !refillAt || Math.hypot(cx - refillAt[0], cz - refillAt[1]) > (high ? 220 : 24);
     if ((moved || changed || newCells > 60) && performance.now() - lastRefill > 350) refill(cx, cz);
   }
   function refill(cx, cz) {
@@ -405,18 +405,6 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
       for (const u of [-2.5, 1.5]) { const lb = new Mesh(new BoxGeometry(1.2, 0.06, 0.14), lampM); lb.position.set(u, 4.05, 0); grp.add(lb); const gl = new Sprite(new SpriteMaterial({ map: glowTex, color: '#FFF0C8', transparent: true, opacity: 0.5, depthWrite: false, blending: AdditiveBlending })); gl.position.set(u, 3.9, 0); gl.scale.setScalar(2.4); grp.add(gl); lamps.push(gl); }
     }
     if (st.kind === 'fuel') { const lb = new Mesh(new PlaneGeometry(0.5, 0.2), new MeshLambertMaterial({ map: signTex('⛽ بانزين', 256, 100, 50, '#F4F4F4', '#D62839') })); lb.position.set(0.305, 1.86, 0); lb.rotation.y = Math.PI / 2; grp.add(lb); }
-    if (st.kind === 'board') {
-      const title = new Mesh(new PlaneGeometry(2.6, 0.46), new MeshLambertMaterial({ map: signTex('📜 طلبات أبو جاسم', 1024, 180, 96, '#5A3720', '#FFE7A8') })); title.position.set(-0.215, 3.55, 0); title.rotation.y = Math.PI / 2; grp.add(title);
-      boardTex = canvasTex(1024, 600, () => {}); const cards = new Mesh(new PlaneGeometry(3.4, 1.99), new MeshLambertMaterial({ map: boardTex, emissive: '#2A1C10', emissiveIntensity: 0.25 })); cards.position.set(-0.28, 2.12, 0); cards.rotation.y = Math.PI / 2; grp.add(cards);
-      for (const sz of [-1, 1]) { // فانوسين معلّقين
-        const ln = new Group(); ln.position.set(0.25, 3.9, sz * 2.05);
-        const cage = new Mesh(new CylinderGeometry(0.09, 0.11, 0.26, 6), new MeshLambertMaterial({ color: '#FFD27A', emissive: '#FFB347', emissiveIntensity: 0.9 })); cage.position.y = -0.3; ln.add(cage);
-        const cap = new Mesh(new ConeGeometry(0.13, 0.12, 6), new MeshLambertMaterial({ color: '#2E2E2E' })); cap.position.y = -0.12; ln.add(cap);
-        const ch2 = new Mesh(new CylinderGeometry(0.008, 0.008, 0.25, 4), new MeshLambertMaterial({ color: '#2E2E2E' })); ch2.position.y = 0.0; ln.add(ch2);
-        const gl = new Sprite(new SpriteMaterial({ map: glowTex, color: '#FFC85A', transparent: true, opacity: 0.85, depthWrite: false, blending: AdditiveBlending })); gl.position.y = -0.3; gl.scale.setScalar(1.3); ln.add(gl); lamps.push(gl);
-        grp.add(ln); boardLamps.push(ln);
-      }
-    }
     if (st.kind === 'signpost') ['⛰️ قمة السحاب', '🏘️ قرية الطين', '🌴 بساتين الرطب', '🗼 المنارة'].forEach((t, i) => { const b = new Mesh(new PlaneGeometry(1.9, 0.42), new MeshLambertMaterial({ map: signTex(t, 512, 112, 54), side: DoubleSide })); b.position.set(0, 2.9 - i * 0.5, 0); b.rotation.y = [Math.PI / 2, 0, Math.PI, -Math.PI / 2][i] + 0.2; b.translateX(0.95); grp.add(b); });
     if (st.kind === 'gate') { const b = new Mesh(new PlaneGeometry(4.2, 0.8), new MeshLambertMaterial({ map: signTex('⛰️ طريق القمة', 512, 100, 58), side: DoubleSide })); b.position.set(0.62, 5.6, 0); b.rotation.y = Math.PI / 2; grp.add(b); }
     if (st.kind === 'lamp' || st.kind === 'lighthouse') { const sp = new Sprite(new SpriteMaterial({ map: glowTex, color: '#FFC85A', transparent: true, opacity: 0.8, depthWrite: false, blending: AdditiveBlending })); sp.position.y = st.kind === 'lamp' ? 3.3 : 18.4; sp.scale.setScalar(st.kind === 'lamp' ? 1 : 7); grp.add(sp); lamps.push(sp); }
@@ -504,6 +492,22 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
       scene.add(grp); itemObjs.push({ it, idx, grp, fe, beam, gl });
     });
   }
+  /** 📜 لوحة طلبات أبو جاسم (تنحط بساحة السماء): نفس الدكّة والإطار والفوانيس، والأوراق تتحدّث ويّا التقدّم */
+  function makeBoard() {
+    const st = { kind: 'board', x: 0, z: 0, y: 0, rot: 0, w: 1.9, d: 4.6, h: 4.2 }, grp = new Group();
+    const m = new Mesh(merge(siteParts(st)), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })); m.castShadow = true; m.receiveShadow = true; grp.add(m);
+      const title = new Mesh(new PlaneGeometry(2.6, 0.46), new MeshLambertMaterial({ map: signTex('📜 طلبات أبو جاسم', 1024, 180, 96, '#5A3720', '#FFE7A8') })); title.position.set(-0.215, 3.55, 0); title.rotation.y = Math.PI / 2; grp.add(title);
+      boardTex = canvasTex(1024, 600, () => {}); const cards = new Mesh(new PlaneGeometry(3.4, 1.99), new MeshLambertMaterial({ map: boardTex, emissive: '#2A1C10', emissiveIntensity: 0.25 })); cards.position.set(-0.28, 2.12, 0); cards.rotation.y = Math.PI / 2; grp.add(cards);
+      for (const sz of [-1, 1]) { // فانوسين معلّقين
+        const ln = new Group(); ln.position.set(0.25, 3.9, sz * 2.05);
+        const cage = new Mesh(new CylinderGeometry(0.09, 0.11, 0.26, 6), new MeshLambertMaterial({ color: '#FFD27A', emissive: '#FFB347', emissiveIntensity: 0.9 })); cage.position.y = -0.3; ln.add(cage);
+        const cap = new Mesh(new ConeGeometry(0.13, 0.12, 6), new MeshLambertMaterial({ color: '#2E2E2E' })); cap.position.y = -0.12; ln.add(cap);
+        const ch2 = new Mesh(new CylinderGeometry(0.008, 0.008, 0.25, 4), new MeshLambertMaterial({ color: '#2E2E2E' })); ch2.position.y = 0.0; ln.add(ch2);
+        const gl = new Sprite(new SpriteMaterial({ map: glowTex, color: '#FFC85A', transparent: true, opacity: 0.85, depthWrite: false, blending: AdditiveBlending })); gl.position.y = -0.3; gl.scale.setScalar(1.3); ln.add(gl); lamps.push(gl);
+        grp.add(ln); boardLamps.push(ln);
+      }
+    return grp;
+  }
   /** يرسم أوراق الطلبات على اللوحة (تتحدّث وية التقدّم) */
   function drawBoard() {
     if (!boardTex) return;
@@ -578,8 +582,9 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     drawBoard(); for (const ln of boardLamps) ln.rotation.z = Math.sin(t * 1.4 + ln.position.z) * 0.06;
     selectTerrain(cam.x, cam.z, cam.y);
     const left = buildSome(budget * 0.45);
-    updateVeg(cam.x, cam.z, budget * 0.4);
-    if (hero) updateGrass(hero.x, hero.z);
+    const high = cam.y - Math.max(G.H(cam.x, cam.z), SEA) > 350; // ☁️ بالعالي: لا شجر قريب ولا حشيش تحت الجزيرة العايمة (ما ينشافن ويقطّعن)
+    updateVeg(cam.x, cam.z, budget * 0.4, budget * 0.2, high);
+    if (hero && !high) updateGrass(hero.x, hero.z);
     if (mapRow < MAPN && !left) mapRows(budget * 0.15);
     waterT += dt; for (const m of waters) { m.normalMap.offset.set(waterT * 0.01, waterT * 0.006); }
     fires.forEach((f, fi) => { const k = 0.85 + Math.sin(t * 13 + fi * 1.7) * 0.1 + Math.sin(t * 23 + fi) * 0.06; f.children.slice(0, 3).forEach((c, i) => { c.scale.set(1, k + i * 0.05, 1); c.rotation.y = t * (1 + i); }); });
@@ -596,6 +601,6 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     updateVeg(x, z, 1e9, 0); refill(x, z); grassAt = null; updateGrass(x, z);
   }
   const pending = () => want.length + (mapRow < MAPN ? 1 : 0);
-  const api = { update, warm, colorIsland, mapShot, pending, buildSome, selectTerrain, tiles, refill, nearChunks, mid, far, sea, mapRows, mapExtra: null };
+  const api = { update, warm, colorIsland, mapShot, makeBoard, pending, buildSome, selectTerrain, tiles, refill, nearChunks, mid, far, sea, mapRows, mapExtra: null };
   return api;
 }
