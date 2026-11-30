@@ -40,7 +40,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     }
     { const pv = I.nearPaved(x, z); if (pv && pv.d < pv.hw + 1.4) out.lerp(K3.set(pv.style === 'pavers' ? '#B59C80' : pv.style === 'cobble' ? '#6A645C' : '#56585B'), smooth(pv.hw + 1.4, pv.hw, pv.d)); } // من بعيد: لون الطريق المعبّد
     if (lod > 0) {
-      const rd = I.nearDirt(x, z); if (rd && rd.d < rd.hw + 1.2) out.lerp(K3.set(lod > 1 ? '#A88A5E' : '#9E8A62'), smooth(rd.hw + 1.2, rd.hw - 0.3, rd.d) * 0.9);
+      const rd = I.nearDirt(x, z); if (rd && rd.d < rd.hw + (rd.mud ? 2.6 : 1.2)) out.lerp(K3.set(rd.mud ? ((Math.floor(x * 0.7) + Math.floor(z * 0.7)) % 3 ? '#5A4330' : '#4A3A2C') : lod > 1 ? '#A88A5E' : '#9E8A62'), smooth(rd.hw + (rd.mud ? 2.6 : 1.2), rd.hw - 0.3, rd.d) * (rd.mud ? 0.95 : 0.9)); // 🟤 الطين غامج ومبلول
       const rv = I.nearRiver(x, z); if (rv && rv.d < rv.w + 2.5) out.lerp(K3.set('#857A55'), smooth(rv.w + 2.5, rv.w, rv.d) * 0.7);
     }
     return out;
@@ -222,7 +222,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
       const y = G.H(x, z), alt = y - SEA; if (alt < 0.6 || (alt < 4 && I.coastS(x, z) < 160) || I.reserved(x, z)) continue;
       const rd = I.nearRoad(x, z); if (rd && rd.d < rd.hw + (rd.road.paved ? 1.5 : 0.4)) continue;
       if (I.safari.fieldK(x, z, 120) > 0.2) continue; // ماكو عشب بالكثبان
-      if (M.rad(x, z) < 250) { const q = M.nearest(x, z, y, 1); if (M.rad(x, z) < M.RP + 1 || (q && q.d < q.p.hw + 0.3)) continue; }
+      if (M.rad(x, z) < M.edge + 5) { const q = M.nearest(x, z, y, 1); if (M.rad(x, z) < M.RP + 1 || (q && q.d < q.p.hw + 0.3)) continue; }
       const rv = I.nearRiver(x, z); if (rv && rv.d < rv.w + 0.5) continue;
       o3.position.set(x, y, z); o3.rotation.set(0, hash2(x, z) * TAU, 0); o3.scale.setScalar(1.0 + hash2(z, x) * 0.75); // عشب حقيقي 35–60 سم o3.updateMatrix(); grass.setMatrixAt(n++, o3.matrix);
     }
@@ -439,9 +439,13 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     for (const a of [0.4, 2.5]) { const lg = new Mesh(new CylinderGeometry(0.22, 0.24, 1.8, 8), new MeshLambertMaterial({ color: '#7A5434' })); lg.rotation.set(0, a, Math.PI / 2); lg.position.set(Math.cos(a) * 1.9, 0.22, Math.sin(a) * 1.9); lg.castShadow = true; grp.add(lg); }
     fires.push(addFlame(grp)); scene.add(grp); siteObjs.push({ grp, x: r.x, z: r.z, st: { kind: 'rest' } });
   }
+  // 🟤 برك طين على الطرق الطينية (تلمع شوية)
+  { const pm = []; for (const rd of I.roads) rd.pts.forEach((p, i) => { if (!p.mud || i % 2) return; const h = hash2(Math.floor(p.x), Math.floor(p.z)); if (h < 0.35) return; const q = rd.pts[Math.min(i + 1, rd.pts.length - 1)], dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, off = (h - 0.65) * rd.hw * 1.6; pm.push([p.x - (dz / l) * off, p.z + (dx / l) * off, 0.7 + h * 1.4, Math.atan2(dz, dx)]); });
+    if (pm.length) { const im = new InstancedMesh(new CircleGeometry(1, 14), new MeshPhongMaterial({ color: '#4B3B2E', specular: '#B8C4CC', shininess: 90, transparent: true, opacity: 0.92 }), pm.length), o = new Object3D();
+      pm.forEach(([x, z, r, a], k) => { o.position.set(x, G.H(x, z) + 0.06, z); o.rotation.set(-Math.PI / 2, 0, a); o.scale.set(r * 1.6, r, 1); o.updateMatrix(); im.setMatrixAt(k, o.matrix); }); im.receiveShadow = true; scene.add(im); } }
   // 👳 بسطة أبو جاسم بساحة القمة (بين الجرس والمصطبة)
   {
-    const a = 80 * Math.PI / 180, x = M.x + Math.cos(a) * 10.1, z = M.z + Math.sin(a) * 10.1, grp = new Group();
+    const a = 82 * Math.PI / 180, x = M.x + Math.cos(a) * 19.2, z = M.z + Math.sin(a) * 19.2, grp = new Group();
     const P = [];
     P.push(paint(tf(new BoxGeometry(2.2, 0.03, 3.2), 0, 0.02, 0), (c, xx, y, zz) => c.set(Math.floor((zz + 2) * 2.2) % 2 ? '#9B2226' : '#CA6702')));
     for (const [sx, sz] of [[-1.1, -1.6], [-1.1, 1.6], [0.9, -1.6], [0.9, 1.6]]) P.push(cyl(0.05, 0.05, 2.4, '#6B4A2E', sx, 1.2, sz, 5));
@@ -534,7 +538,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     const t0 = performance.now(), st = (HALF * 2) / MAPN;
     while (mapRow < MAPN && performance.now() - t0 < budget) {
       const x = HALF - (mapRow + 0.5) * st;
-      for (let i = 0; i < MAPN; i++) { const z = -HALF + (i + 0.5) * st, a = I.A(x, z), k = mapRow * MAPN + i; mapA[k] = M.rad(x, z) < 230 ? G.H(x, z) - SEA : a; mapF[k] = a > 0.4 ? I.flora(x, z, a, 999, 0).t : 0; }
+      for (let i = 0; i < MAPN; i++) { const z = -HALF + (i + 0.5) * st, a = I.A(x, z), k = mapRow * MAPN + i; mapA[k] = M.rad(x, z) < M.edge * 0.94 ? G.H(x, z) - SEA : a; mapF[k] = a > 0.4 ? I.flora(x, z, a, 999, 0).t : 0; }
       mapRow++;
     }
     return MAPN - mapRow;

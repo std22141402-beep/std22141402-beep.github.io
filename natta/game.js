@@ -3465,6 +3465,7 @@
       case 'carFlip': Sfx.thud(); toast('🔄 البكي انقلب… ورجع عدل', 2000); break;
       case 'carTow': toast('🛻 سحبنا البكي للكراج', 2200); break;
       case 'carSplash': Sfx.splash(); shake = Math.max(shake, 0.2); if (!save.amphiTip) { save.amphiTip = 1; persist(); toast('🌊 البكي برمائي! يطوف ويمشي بالماي (~35 كم/س) ويطلع للشاطئ وحده', 3400); } else toast('🌊 شلپ!', 700); break;
+      case 'gate': if (a[0]) { toast('🚧 بوابة القمة انفتحت — أبو جاسم ينتظر طلبك فوك 🏔️', 2800); Sfx.reward && Sfx.reward(); } else toast('🚧 بوابة القمة مسدودة: بس للي جايب طلب كامل لأبو جاسم (أو الغزال وياه) — كمّل طلبك وارجع', 3600); break;
       case 'carNo': toast('🦌 الغزال بعيد! جيبه يمّ البكي حتى يركب ويّاك', 2200); break;
       case 'gzLoad': Sfx.snort(); toast('🦌 نط الغزال لصندوق البكي! سوق على كيفك 😉', 2600); break;
       case 'gzUnload': Sfx.snort(); toast('🦌 نزل الغزال ويمشي وراك', 1600); break;

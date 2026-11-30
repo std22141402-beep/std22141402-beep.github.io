@@ -242,7 +242,7 @@ export function createBuggy(G, spawn) {
       let bx = 0, bz = 0, bl = 0, bo = 0;
       for (const o of circles) {
         const cx = car.x + Math.cos(car.yaw) * o, cz = car.z + Math.sin(car.yaw) * o;
-        const [px, pz] = G.collide(cx, cz, 0.86);
+        const [px, pz] = G.collide(cx, cz, 0.86, G.CAR_F);
         const dx = px - cx, dz = pz - cz, l = Math.hypot(dx, dz);
         if (l > bl) { bl = l; bx = dx; bz = dz; bo = o; }
       }

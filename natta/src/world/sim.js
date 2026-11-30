@@ -241,6 +241,15 @@ export function createSim(G, opts = {}) {
     if (gz.state === 'ride') { const b = bedWorld(); Object.assign(gz, { state: 'unload', t: 0, from: [b.x, b.y, b.z], vx: 0, vz: 0 }); emit('gzUnload'); } // ينزل وراك
     h.mode = 'getout'; h.carT = 0; car.driven = false; emit('carDoor'); emit('carOff'); return true;
   }
+  /** 🚧 بوابة طريق القمة: تنفتح للي عنده طلب كامل لأبو جاسم (أو الغزال وياه، أو خلّص كل الطلبات)، ودايماً للنازل من فوك */
+  function readyOrder() { return S.tasks.some((t) => !t.done && (t.id === 'gazelle' ? S.vq.caught && !S.vq.delivered : have(t) >= t.def.need)) || S.tasks.every((t) => t.done); }
+  function stepGate(dt) {
+    const g = G.gate; if (!g) return;
+    const rx = car.x - g.x, rz = car.z - g.z, along = rx * g.dx + rz * g.dz, d = Math.hypot(rx, rz), ready = readyOrder();
+    const open = ready || along > 0.5; g.coll.open = open; g.open = open;
+    S.gate = S.gate || { said: 0, cool: 0 }; S.gate.cool -= dt;
+    if (d < 34 && along < -2 && S.gate.cool <= 0 && Math.abs(car.vf) > 0.5) { S.gate.cool = 9; emit(['gate', ready ? 1 : 0]); }
+  }
   function stepDriver(h, c, dt) {
     G.ensureVeg(car.x, car.z, 170);
     const seat = VEH.seatWorld();
@@ -269,6 +278,7 @@ export function createSim(G, opts = {}) {
       }
       return;
     }
+    stepGate(dt);
     // 🚙 سواقة: الجويستك لفوك بنزين، لتحت فرامل/ريوس، يمين ويسار دركسون. زر النطة = فرامل يد
     const raw = c.kx != null ? { x: c.kx, y: c.ky } : { x: c.jx || 0, y: c.jy || 0 };
     const out = VEH.step(dt, { ty: clamp(raw.y * 1.25, -1, 1), sx: clamp(raw.x * 1.3, -1, 1), hand: !!c.hand });
@@ -428,13 +438,13 @@ export function createSim(G, opts = {}) {
   G.restPoints.push(campRest);
   function campToWorld(c, lx, lz) { const cs = Math.cos(c.rot), sn = Math.sin(c.rot); return { x: V.x + c.x + lx * cs + lz * sn, z: V.z + c.z - lx * sn + lz * cs }; }
   /** أبو جاسم بساحة القمة: بسطة صغيرة بين الجرس والمصطبة، ودائرة التسليم يمّه */
-  const MER_A = 80 * Math.PI / 180, ZONE_A = 60 * Math.PI / 180;
+  const MER_A = 82 * Math.PI / 180, ZONE_A = 58 * Math.PI / 180;
   function placeCamp() {
     for (const k of campColl) G.removeColl(k);
-    const mx = M.x + Math.cos(MER_A) * 8.7, mz = M.z + Math.sin(MER_A) * 8.7, face = Math.atan2(M.z - mz, M.x - mx);
+    const mx = M.x + Math.cos(MER_A) * 17.4, mz = M.z + Math.sin(MER_A) * 17.4, face = Math.atan2(M.z - mz, M.x - mx);
     S.vq.camp = { summit: true, rot: Math.PI / 2 - face, base: M.HS - V.VF, x: 0, z: 0 };
-    S.vq.merW = { x: mx, z: mz }; S.vq.zoneW = { x: M.x + Math.cos(ZONE_A) * 7.2, z: M.z + Math.sin(ZONE_A) * 7.2 }; S.vq.penW = { x: M.x + Math.cos(ZONE_A + 0.25) * 9.2, z: M.z + Math.sin(ZONE_A + 0.25) * 9.2 };
-    campColl = [G.addColl({ x: M.x + Math.cos(MER_A) * 10, z: M.z + Math.sin(MER_A) * 10, r: 1.1 })];
+    S.vq.merW = { x: mx, z: mz }; S.vq.zoneW = { x: M.x + Math.cos(ZONE_A) * 14.5, z: M.z + Math.sin(ZONE_A) * 14.5 }; S.vq.penW = { x: M.x + Math.cos(ZONE_A + 0.14) * 16.6, z: M.z + Math.sin(ZONE_A + 0.14) * 16.6 };
+    campColl = [G.addColl({ x: M.x + Math.cos(MER_A) * 19, z: M.z + Math.sin(MER_A) * 19, r: 1.1 })];
     Object.assign(merchant, { x: mx, z: mz, y: M.HS, face });
   }
   function startFlee(g) { g.state = 'flee'; g.t = 0; g.stuck = 0; const h = S.hero, d = Math.hypot(g.x - h.x, g.z - h.z) || 1; g.fx = (g.x - h.x) / d; g.fz = (g.z - h.z) / d; emit('snort'); }

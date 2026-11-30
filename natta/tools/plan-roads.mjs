@@ -17,6 +17,7 @@ globalThis.NATTA_PLAN = true; // الجزيرة بدون الطرق المعبّ
 const { buildGeo, NATTA_MAP } = await import('../src/world/geo.js');
 const { resample } = await import('../src/world/geom2d.js');
 const { smooth } = await import('../src/lib3d.js');
+const { planCone } = await import('./summitRoad.mjs');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const t0 = Date.now();
@@ -41,7 +42,7 @@ for (let i = 0; i < NG; i++) for (let j = 0; j < NG; j++) {
   if (w && w.kind === 'marsh') { f |= MARSH; base += 5; }
   const rv = I.nearRiver(x, z); if (rv && rv.d < rv.w + 2) { f |= RIVER; RW[k] = rv.w; }
   if (s < 28) f |= BLOCK; else if (s < 90) base += 0.5 * (1 - (s - 28) / 62);
-  if (Math.hypot(x - G.M.x, z - G.M.z) < 330) f |= BLOCK; // راس الجبل للطرق الترابية والدرج
+  if (Math.hypot(x - G.M.x, z - G.M.z) < G.M.edge + 8) f |= BLOCK; // مخروط الجبل: إله طريقه الخاص (summitRoad.mjs)
   if (I.reserved(x, z)) f |= BLOCK;
   if (SF.fieldK(x, z, s) > 0.02) f |= BLOCK;
   const fl = a > 0.4 ? I.flora(x, z, a, s, 0) : null; if (fl) base += fl.t * 0.45;
@@ -228,7 +229,10 @@ const SPURS = [ // [اسم، من وين، إلى (الشبكة)، النوع]
   { name: 'طريق الشلال', from: rp('falls', -10, -10), cls: 'road' },
   { name: 'طريق جزيرة الطيور', from: P(isl.bar.ax + 30, isl.bar.az - 30), cls: 'road' }, // لحد الشاطئ، والباقي مشي بالماي الضحل
 ];
-const GMAX = { hwy: 0.07, road: 0.1, street: 0.12 }, RMIN = { hwy: 60 }, HW = { hwy: 3.6, road: 3.0, street: 3.2 };
+// 🏔️ طريق القمة: الجزء اللي على المخروط مصمّم (دبابيس شعر + لولب)، والباقي من مصطبة الغيم للشبكة يخطّطه A* مثل باقي الفرعية
+const CONE = await planCone(G, log);
+SPURS.push({ name: 'طريق القمة', from: P(CONE.foot.x, CONE.foot.z), cls: 'summit', gmax: 0.1, cone: CONE });
+const GMAX = { hwy: 0.07, road: 0.1, street: 0.12, summit: 0.1 }, RMIN = { hwy: 60 }, HW = { hwy: 3.6, road: 3.0, street: 3.2, summit: 4.0 };
 // خلايا حوالين الأهداف مفتوحة (حتى نوصل للساحات)
 for (const r of RING) openAround(r.at.x, r.at.z, 45);
 for (const s of SPURS) openAround(s.from.x, s.from.z, s.name === 'طريق جزيرة الطيور' ? 70 : 55);
@@ -287,7 +291,7 @@ for (const sp of SPURS) {
   const sbl = straightenBridges(raw5, false), fair5 = fairCurve(raw5, 9, false, sp.gmax || GMAX[sp.cls], 3, 2, lockedBy(sbl));
   const steep = (pts) => { let m = 0; for (let k = 4; k < pts.length; k++) m = Math.max(m, Math.abs(G.H(pts[k].x, pts[k].z) - G.H(pts[k - 4].x, pts[k - 4].z)) / 20); return m; };
   const pts5 = steep(fair5) <= steep(raw5) + 0.03 ? fair5 : raw5;
-  const rd = { name: sp.name, cls: sp.cls, gmax: sp.gmax, closed: false, pts: pts5, host: roads.indexOf(host), hostI: best.i };
+  const rd = { name: sp.name, cls: sp.cls, gmax: sp.gmax, closed: false, pts: sp.cone ? sp.cone.pts.concat(pts5.slice(1)) : pts5, fixes: sp.cone ? sp.cone.fix : null, host: roads.indexOf(host), hostI: best.i };
   roads.push(rd); markNet(rd.pts);
   log('spur', sp.name, 'len', Math.round(rd.pts.length * 5), 'm → ', host.name);
 }
@@ -320,6 +324,7 @@ for (const [ri, rd] of roads.entries()) {
   // تقاطع: البداية تلصگ بالطريق الأم
   if (rd.host != null) for (let k = n - 4; k < n; k++) if (k >= 0) fix[k] = roads[rd.host].prof[rd.hostI]; // آخر 15 م مستوية عند التقاطع
   if (rd.name === 'طريق السفاري') fix[0] = fix[1] = park.a;
+  if (rd.fixes) for (const f of rd.fixes) fix[f.i] = f.a;
   // تليين ثم حد الانحدار
   let a = nat.map((_, k) => { let s = 0, c = 0; for (let m = -W; m <= W; m++) { const kk = rd.closed ? (k + m + n) % n : Math.max(0, Math.min(n - 1, k + m)); s += nat[kk]; c++; } return s / c; });
   // حدود: L = أوطى ارتفاع مسموح (الجسور، الهور، النقاط الثابتة) منتشر بحد الانحدار، و U = أعلى ارتفاع (النقاط الثابتة)
@@ -349,7 +354,7 @@ const link = (a, b) => { const d = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].
 for (const [ri, rd] of roads.entries()) { const nn = nodeOf[ri]; for (let i = 1; i < nn.length; i++) link(nn[i - 1], nn[i]); if (rd.closed) link(nn[nn.length - 1], nn[0]); if (rd.host != null) link(nn[nn.length - 1], nodeOf[rd.host][rd.hostI]); }
 function dijkstra(src) { const dist = new Float64Array(nodes.length).fill(Infinity); dist[src] = 0; const h = new Heap(); h.push(0, src); while (h.size) { const u = h.pop(); for (const [v, w] of edges[u]) { const d2 = dist[u] + w; if (d2 < dist[v]) { dist[v] = d2; h.push(d2, v); } } } return dist; }
 // كل منطقة: أقرب عقدة إلها
-const DEST = ['fajr', 'groves', 'falcons', 'gulls', 'falls', 'valley', 'plateau', 'birds', 'thyme', 'pearl', 'oaks', 'fort', 'wheat', 'mudhif', 'marsh', 'lake', 'huts', 'kohl', 'light', 'village'].map((id) => {
+const DEST = ['summit', 'fajr', 'groves', 'falcons', 'gulls', 'falls', 'valley', 'plateau', 'birds', 'thyme', 'pearl', 'oaks', 'fort', 'wheat', 'mudhif', 'marsh', 'lake', 'huts', 'kohl', 'light', 'village'].map((id) => {
   const z = Z_[id], t = RST[id] ? { x: RST[id].fx, z: RST[id].fz } : z; let b = 0, bd = 1e9; nodes.forEach((n, k) => { const d = Math.hypot(n.x - t.x, n.z - t.z); if (d < bd) { bd = d; b = k; } });
   return { id, name: z.name, icon: z.icon, node: b, off: bd };
 }).filter((d) => d.off < 450);

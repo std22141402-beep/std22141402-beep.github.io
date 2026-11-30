@@ -20,6 +20,7 @@ const smin = (a, b, k) => -smax(-a, -b, k);
 export function buildIsland(def, M, valleyDef) {
   const SEA = def.sea ?? -300, HALF = def.half || 4330, MX = M.x, MZ = M.z, R = rng(def.seed || 7);
   const SHOULDER = 286; // ارتفاع مصطبة الغيم (قاعدة المخروط) فوك البحر
+  const RING_R = (M.edge || 245) + 32, FLAT_R = RING_R + 22; // طريق الغيم الترابي يلف حوالين قاعدة المخروط
 
   // ================================================================ الساحل
   const BAY = 0; // خليج الفجر بالشمال
@@ -47,7 +48,7 @@ export function buildIsland(def, M, valleyDef) {
   ];
   function massifA(x, z) {
     const dx = x - MX, dz = z - MZ, r = Math.hypot(dx, dz);
-    if (r < 300) return SHOULDER;
+    if (r < FLAT_R) return SHOULDER;
     const th = Math.atan2(dz, dx);
     let Rm = 2150 + 380 * Math.sin(3 * th + 0.4) + 260 * Math.sin(5 * th + 2.2) + 160 * Math.sin(8 * th + 1.1);
     Rm -= 700 * gauss(angDiff(th, BAY), 0.33);
@@ -57,7 +58,7 @@ export function buildIsland(def, M, valleyDef) {
     a *= 1 + 0.1 * Math.sin(11 * th + r * 0.0035) * smooth(320, 700, r) * (1 - t);
     for (const b of BANDS) { const m = smooth(b.w, b.w * 0.55, Math.abs(angDiff(th, b.a))); if (m > 0) a -= b.h * m * smooth(b.r - 6, b.r + 6, r) * (1 - t * 0.6); }
     a += ((fbm(x * 0.004 + 2, z * 0.004 - 6) - 0.5) * 46 + (fbm(x * 0.02, z * 0.02) - 0.5) * 5) * smooth(300, 650, r);
-    return a;
+    return lerp(SHOULDER, a, smooth(FLAT_R, FLAT_R + 140, r)); // مصطبة مستوية حوالين قاعدة المخروط الكبير
   }
   const PEAKS = [
     { id: 'falcons', x: 1900, z: 1900, h: 230, r: 820 }, // جبل الصقور
@@ -145,7 +146,8 @@ export function buildIsland(def, M, valleyDef) {
   }
 
   // ================================================================ الطرق الترابية (تربط المناطق، وتتسوّى بيها الأرض)
-  const ring = []; for (let k = 0; k <= 24; k++) { const a = (k / 24) * Math.PI * 2; ring.push([MX + Math.cos(a) * 278, MZ + Math.sin(a) * 278]); }
+  const ring = []; for (let k = 0; k <= 24; k++) { const a = (k / 24) * Math.PI * 2; ring.push([MX + Math.cos(a) * RING_R, MZ + Math.sin(a) * RING_R]); }
+  const RG = (deg) => [MX + Math.cos(deg * Math.PI / 180) * RING_R, MZ + Math.sin(deg * Math.PI / 180) * RING_R];
   const P = (o) => [o.x, o.z];
   const ROAD_DEFS = [
     { name: 'طريق الفجر', hw: 1.9, way: [P(FAJR), [FAJR.x - 140, 220], [1520, 120], [1330, 260], [1150, 150], [980, 270], [820, 150], [660, 250], [520, 120], [400, 200], [300, 80], [195, 42]] },
@@ -153,13 +155,19 @@ export function buildIsland(def, M, valleyDef) {
     { name: 'درب الرطب', hw: 1.6, way: [P(FAJR), [FAJR.x - 60, 420], [GROVES.x, GROVES.z], [1500, 1100], [1650, 1450]] },
     { name: 'طريق القرية', hw: 1.8, way: [P(FAJR), [FAJR.x - 120, -200], [1450, -450], [VILLAGE.x + 60, VILLAGE.z + 120], [VILLAGE.x, VILLAGE.z], [VILLAGE.x + 250, -1050], [LIGHT.x - 300, LIGHT.z + 150], P(LIGHT)] },
     { name: 'درب البحيرة', hw: 1.4, way: [[VILLAGE.x, VILLAGE.z], [1180, -1350], [LAKE.x + 300, LAKE.z + 120], [LAKE.x + 200, LAKE.z + 300], [HUTS.x + 150, HUTS.z - 200], P(HUTS)] },
-    { name: 'درب الحطّابين', hw: 1.4, way: [[MX - 20, MZ - 278], [60, -650], [300, -1100], P(HUTS)] },
-    { name: 'طريق الهور', hw: 1.6, way: [[MX - 197, MZ - 197], [-600, -700], [-1000, -1200], [WHEAT.x, WHEAT.z], [MARSH.x - 150, MARSH.z + 350], P(MARSH)] },
+    { name: 'درب الحطّابين', hw: 1.4, way: [RG(266), [60, -650], [300, -1100], P(HUTS)] },
+    { name: 'طريق الهور', hw: 1.6, way: [RG(225), [-600, -700], [-1000, -1200], [WHEAT.x, WHEAT.z], [MARSH.x - 150, MARSH.z + 350], P(MARSH)] },
     { name: 'درب الحصن', hw: 1.3, way: [[WHEAT.x, WHEAT.z], [-2050, -1830], P(FORT)] },
-    { name: 'طريق البلوط', hw: 1.6, way: [[MX - 278, MZ], [-900, -100], [-1600, -250], [-2300, -200], [PEARL.x + 250, PEARL.z - 100], P(PEARL)] },
-    { name: 'طريق الوادي', hw: 1.6, way: [[MX, MZ + 278], [-150, 700], [-250, 1100], [valleyDef.x - 75, valleyDef.z], [-700, 1500], [-1300, 1700], [-1800, 2150], [ISLET.bar.ax + 60, ISLET.bar.az - 60], [ISLET.bar.ax, ISLET.bar.az]] },
+    { name: 'طريق البلوط', hw: 1.6, way: [RG(180), [-900, -100], [-1600, -250], [-2300, -200], [PEARL.x + 250, PEARL.z - 100], P(PEARL)] },
+    { name: 'طريق الوادي', hw: 1.6, way: [RG(90), [-150, 700], [-250, 1100], [valleyDef.x - 75, valleyDef.z], [-700, 1500], [-1300, 1700], [-1800, 2150], [ISLET.bar.ax + 60, ISLET.bar.az - 60], [ISLET.bar.ax, ISLET.bar.az]] },
     { name: 'درب الهضبة', hw: 1.3, way: [[-1300, 1700], [-1000 + Math.cos(-2.2) * 900, 2500 + Math.sin(-2.2) * 900], [PLATEAU.x, PLATEAU.z]] },
-    { name: 'درب الشلال', hw: 1.4, way: [[MX + 197, MZ + 197], [480, 600], [700, 1150], [560, 1780], [650, 2400], [GULLS.x - 120, GULLS.z - 200], P(GULLS)] },
+    // 🟤 افرع ترابية إضافية (وبعضها طين): تلف حوالين الجبال والتلال وتربط المناطق بطرق غير الإسفلت
+    { name: 'درب الصقور', hw: 1.6, way: [[1666, 640], [1450, 1100], [1350, 1600], [1300, 2100], [1450, 2600], [1567, 2932]] },
+    { name: 'درب الكحل', hw: 1.5, way: [[1150, -820], [1300, -1250], [1250, -1700], [1100, -2000]] },
+    { name: 'درب الظلال', hw: 1.5, way: [[400, -1150], [0, -1300], [-400, -1450], [-900, -1600], [-1500, -1650]], mud: [[1020, 1260]] }, // مخاضة نهر العنبر: طين
+    { name: 'درب الزعتر', hw: 1.5, way: [[-2000, 1400], [-2200, 900], [-2100, 400], [-1900, 0], [-1700, -250]], mud: [[700, 860]] },
+    { name: 'درب الطين', hw: 1.9, way: [[-881, -2000], [-600, -1950], [-350, -1800], [-200, -1550]], mud: [[0, 1e9]] }, // طريق طين بحافة الهور
+    { name: 'درب الشلال', hw: 1.4, way: [RG(45), [480, 600], [700, 1150], [560, 1780], [650, 2400], [GULLS.x - 120, GULLS.z - 200], P(GULLS)] },
   ];
   // ================================================================ 🛣️ الطرق المعبّدة (مخطّطة مسبقاً بـ tools/plan-roads.mjs على الأرض الحقيقية)
   // كل طريق: نقاط كل 10 م بيها ارتفاع السطح بعد الحفر والردم → نليّنها كل 4 م. النوع حسب المنطقة:
@@ -204,7 +212,7 @@ export function buildIsland(def, M, valleyDef) {
     if (!best) return null;
     return { d: bd, a: lerp(best.a.a, best.b.a, bt), hw: best.road.hw, road: best.road, style: best.a.style, causeway: best.a.causeway, i: best.i, t: bt };
   }
-  const _pr = [], _pd = [], _pa = [], RANK = { hwy: 3, road: 2, street: 1 };
+  const _pr = [], _pd = [], _pa = [], RANK = { hwy: 3, summit: 2, road: 2, street: 1 };
   /** الأرض تحت الطريق المعبّد وجنبه: السطح مستوي، والكتف (حفر أو ردم) ينزل/يصعد للأرض بميل ~1:1.3. التقاطعات تتمازج */
   function pavedA(x, z, a) {
     const l = pIdxR.at(x, z); if (!l) return a;
@@ -230,6 +238,7 @@ export function buildIsland(def, M, valleyDef) {
   for (const rd of ROAD_DEFS) {
     const pts = resample(rd.way, 5);
     for (const p of pts) p.a0 = siteA(p.x, p.z, baseA(p.x, p.z));
+    if (rd.mud) { let L = 0; pts.forEach((p, i) => { if (i) L += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z); p.mud = rd.mud.some(([a0, a1]) => L >= a0 && L <= a1); }); }
     for (let i = 0; i < pts.length; i++) { let s = 0, n = 0; for (let k = -6; k <= 6; k++) { const q = pts[clamp(i + k, 0, pts.length - 1)]; s += q.a0; n++; } pts[i].a = Math.max(s / n, 0.6); }
     { const whole = { name: rd.name, hw: rd.hw, pts }; for (let i = 0; i < pts.length - 1; i++) rIdxAll.add(mkSeg(pts[i], pts[i + 1], { road: whole }), rd.hw + 8); }
     // نقطّعه: نشيل كل جزء قريب من طريق معبّد (صار مبلّط أو يعبره)
@@ -244,7 +253,7 @@ export function buildIsland(def, M, valleyDef) {
     const l = rIdx.at(x, z); if (!l) return null;
     let best = null, bd = 1e9, bt = 0;
     for (const s of l) { segDist(s, x, z, _q); if (_q.d < bd) { bd = _q.d; best = s; bt = _q.t; } }
-    return best ? { d: bd, a: lerp(best.a.a, best.b.a, bt), hw: best.road.hw, road: best.road } : null;
+    return best ? { d: bd, a: lerp(best.a.a, best.b.a, bt), hw: best.road.hw, road: best.road, mud: !!(bt < 0.5 ? best.a.mud : best.b.mud) } : null;
   }
   /** أقرب طريق (ترابي أو معبّد) */
   function nearRoad(x, z) { const a = nearDirt(x, z), b = nearPaved(x, z); if (!a) return b; if (!b) return a; return b.d - b.hw < a.d - a.hw ? b : a; }
@@ -442,8 +451,8 @@ export function buildIsland(def, M, valleyDef) {
 
   // ================================================================ المناطق وأسماؤها (كل منطقة إلها استراحة 🔥)
   const ZONES = [
-    { id: 'summit', name: 'قمة السحاب', icon: '🏔️', x: MX, z: MZ, r: 22, sub: 'أبو جاسم والچايچي' },
-    { id: 'shoulder', name: 'مصطبة الغيم', icon: '☁️', x: MX, z: MZ, r: 340, ring: 225, sub: 'كتف الجبل' },
+    { id: 'summit', name: 'قمة السحاب', icon: '🏔️', x: MX, z: MZ, r: (M.RP || 22) + 4, sub: 'أبو جاسم والچايچي' },
+    { id: 'shoulder', name: 'مصطبة الغيم', icon: '☁️', x: MX, z: MZ, r: RING_R + 70, ring: (M.foot || 225) + 20, sub: 'كتف الجبل' },
     { id: 'mount', name: 'جبل الهيبة', icon: '⛰️', x: MX, z: MZ, r: 1700, sub: 'قلب الجزيرة' },
     { id: 'fajr', name: 'ساحة الفجر', icon: '🌅', x: FAJR.x, z: FAJR.z, r: 110, sub: 'سوق وچايخانة يم الخليج' },
     { id: 'bay', name: 'خليج الفجر', icon: '⛵', x: shBay.x + 200, z: shBay.z, r: 520 },
@@ -517,6 +526,6 @@ export function buildIsland(def, M, valleyDef) {
   ];
   return {
     SEA, HALF, SHOULDER, beasts: BEASTS, H, A, baseA, coastS, Rc, rivers, falls, lakes: LAKES, marsh: { ...MARSH, lv: MARSH_LV }, roads, sites, zones: ZONES, zoneAt, rest,
-    safari: SAFARI, pavedRoads: PAVED, bridges: BRIDGES, culverts: CULVERTS, signs: SIGNS, welcome: WELCOME, nearPaved, nearDirt, inBridge, nearRoad, nearRiver, water, flora, reserved, tasks: TASKS, board: BOARD, garage: GARAGE, paved, peaks: PEAKS, plateau: PLATEAU, islet: ISLET, fajr: FAJR, shBay, valley: VAL, scarp: SCARP, fallsAt: FALLS,
+    safari: SAFARI, pavedCarve: pavedA, pavedRoads: PAVED, bridges: BRIDGES, culverts: CULVERTS, signs: SIGNS, welcome: WELCOME, nearPaved, nearDirt, inBridge, nearRoad, nearRiver, water, flora, reserved, tasks: TASKS, board: BOARD, garage: GARAGE, paved, peaks: PEAKS, plateau: PLATEAU, islet: ISLET, fajr: FAJR, shBay, valley: VAL, scarp: SCARP, fallsAt: FALLS,
   };
 }

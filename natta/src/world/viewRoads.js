@@ -19,7 +19,7 @@ export function createRoadsView({ scene, G }) {
   const addChunk = (obj, x, z, far = 1500) => { root.add(obj); chunks.push({ obj, x, z, far }); obj.visible = false; return obj; };
 
   // ================================================================ أنسجة الطرق
-  const SHOULDER = { hwy: 0.7, road: 0.5, street: 0.35 };
+  const SHOULDER = { hwy: 0.7, summit: 0.6, road: 0.5, street: 0.35 };
   const noise = (g, w, h, n, c0, c1, a = 0.25) => { const r = rng(w * 7 + h); for (let i = 0; i < n; i++) { g.fillStyle = r() < 0.5 ? c0 : c1; g.globalAlpha = a * (0.4 + r() * 0.6); const s = 1 + r() * 2.2; g.fillRect(r() * w, r() * h, s, s); } g.globalAlpha = 1; };
   /** إسفلت: العرض الكلي = 2×(نص العرض + الكتف)، الطول = 12 م (خط 3 م + فراغ 9 م) */
   function asphaltTex(hw, sh, edges, center) {
@@ -79,7 +79,7 @@ export function createRoadsView({ scene, G }) {
   };
 
   // ================================================================ شرائط الطرق (قطع ~200 م)
-  const LIFT = { hwy: 0.04, road: 0.035, street: 0.03 }; // الرئيسي فوك (بالتقاطع خطّه يكمل)
+  const LIFT = { hwy: 0.04, summit: 0.037, road: 0.035, street: 0.03 }; // الرئيسي فوك (بالتقاطع خطّه يكمل)
   for (const road of I.pavedRoads) {
     const P = road.pts, n = P.length, closed = road.closed, cum = [0];
     for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z));
@@ -260,7 +260,27 @@ export function createRoadsView({ scene, G }) {
 
   // ================================================================ كل فريم: نطفي البعيد، ونبني اللوحات القريبة
   let tick = 0;
-  function update(cam) {
+  // ================================================================ 🚧 بوابة طريق القمة: عمودين حجر وقوس بلوحة، ذراع حاجز أحمر وأبيض يرتفع لمن تنفتح، وكشك حارس
+  let gateArm = null;
+  if (G.gate) {
+    const g = G.gate, grp = new Group(), P = [], ang = Math.atan2(g.dz, g.dx); // محور x المحلي = لفوك (صوب القمة)، z = عرض الطريق
+    grp.position.set(g.x, g.y, g.z); grp.rotation.y = -ang;
+    const stone = (c, x, y, z) => c.set(((Math.floor(y * 2.2) + Math.floor((x + z) * 1.3)) % 2) ? '#A79C88' : '#BEB39E');
+    for (const sd of [-1, 1]) { P.push(paint(tf(new BoxGeometry(1.1, 5.2, 1.1), 0, 2.6, sd * (g.hw + 1.1)), stone)); P.push(paint(tf(new BoxGeometry(1.4, 0.35, 1.4), 0, 5.35, sd * (g.hw + 1.1)), '#8E846F')); P.push(paint(tf(new ConeGeometry(0.5, 0.9, 4), 0, 5.95, sd * (g.hw + 1.1), 0, Math.PI / 4, 0), '#7A3E2B')); }
+    P.push(paint(tf(new BoxGeometry(0.7, 0.8, g.hw * 2 + 3.3), 0, 5.0, 0), '#8E846F'));
+    // كشك الحارس
+    const bx = 0, bz = g.hw + 3.6; P.push(paint(tf(new BoxGeometry(2.2, 2.5, 2.2), bx, 1.25, bz), '#E8DCC2'), paint(tf(new BoxGeometry(2.7, 0.18, 2.7), bx, 2.6, bz), '#7A3E2B'), paint(tf(new BoxGeometry(1.2, 0.8, 0.05), bx - 1.11, 1.55, bz), '#5FA8D3'), paint(tf(new BoxGeometry(0.05, 0.8, 1.0), bx, 1.55, bz - 1.11), '#5FA8D3'));
+    const m = new Mesh(merge(P), new MeshLambertMaterial({ vertexColors: true })); m.castShadow = true; m.receiveShadow = true; grp.add(m);
+    const sign = new Mesh(new PlaneGeometry(g.hw * 2 + 1.2, 0.72), new MeshLambertMaterial({ map: textBoard(1024, 128, (c, w, h) => { c.fillStyle = '#1F4E79'; c.fillRect(0, 0, w, h); c.strokeStyle = '#F4E3B5'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#FFFFFF'; c.font = `900 68px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('🏔️ طريق القمة', w / 2, h / 2 + 4); }), side: DoubleSide }));
+    sign.position.set(-0.37, 5.0, 0); sign.rotation.y = -Math.PI / 2; grp.add(sign);
+    // ذراع الحاجز (يدور حول العمود اليمين)
+    const pivot = new Group(); pivot.position.set(-0.75, 1.05, g.hw + 0.5); grp.add(pivot);
+    const arm = new Mesh(paint(tf(new BoxGeometry(0.16, 0.16, g.hw * 2 + 0.6), 0, 0, -(g.hw + 0.3)), (c, x, y, z) => c.set(Math.floor(-z / 0.8) % 2 ? '#D62828' : '#FFFFFF')), new MeshLambertMaterial({ vertexColors: true }));
+    arm.castShadow = true; pivot.add(arm); gateArm = { pivot, a: 0 };
+    addChunk(grp, g.x, g.z, 900);
+  }
+  function update(cam, dt = 1 / 60) {
+    if (gateArm) { gateArm.a += ((G.gate.open ? 1 : 0) - gateArm.a) * Math.min(1, dt * 2.5); gateArm.pivot.rotation.x = gateArm.a * 1.45; }
     if ((tick++ & 7) !== 0) return; // كل 8 فريمات يكفي
     for (const c of chunks) c.obj.visible = (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2 < c.far * c.far;
     for (const l of lazy) if (!l.done && (l.x - cam.x) ** 2 + (l.z - cam.z) ** 2 < 420 * 420) { l.done = true; addChunk(l.build(), l.x, l.z, 600); }
@@ -269,9 +289,9 @@ export function createRoadsView({ scene, G }) {
   function drawMap(o, P, size) {
     const k = size / 1024;
     const pathOf = (pts, closed) => { o.beginPath(); pts.forEach((p, i) => { const [u, v] = P(p.x, p.z); i ? o.lineTo(u, v) : o.moveTo(u, v); }); if (closed) o.closePath(); };
-    const order = ['street', 'road', 'hwy'];
+    const order = ['street', 'road', 'summit', 'hwy'];
     for (const cls of order) for (const r of I.pavedRoads) if (r.cls === cls) { pathOf(r.pts, r.closed); o.strokeStyle = 'rgba(40,34,28,.85)'; o.lineWidth = (cls === 'hwy' ? 6 : 4.4) * k; o.stroke(); }
-    for (const cls of order) for (const r of I.pavedRoads) if (r.cls === cls) { pathOf(r.pts, r.closed); o.strokeStyle = cls === 'hwy' ? '#FFC93C' : cls === 'road' ? '#FFFFFF' : '#F7D9C9'; o.lineWidth = (cls === 'hwy' ? 3.8 : 2.4) * k; o.stroke(); }
+    for (const cls of order) for (const r of I.pavedRoads) if (r.cls === cls) { pathOf(r.pts, r.closed); o.strokeStyle = cls === 'hwy' ? '#FFC93C' : cls === 'summit' ? '#FFE08A' : cls === 'road' ? '#FFFFFF' : '#F7D9C9'; o.lineWidth = (cls === 'hwy' ? 3.8 : cls === 'summit' ? 3.2 : 2.4) * k; o.stroke(); }
     pathOf(SF.pts, true); o.strokeStyle = '#7A4A1E'; o.lineWidth = 3.2 * k; o.stroke(); o.setLineDash([5 * k, 4 * k]); o.strokeStyle = '#FFF'; o.lineWidth = 1.2 * k; o.stroke(); o.setLineDash([]);
   }
   return { update, drawMap, chunks };

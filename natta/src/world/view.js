@@ -242,16 +242,19 @@ export function createView(cfg, G, sim) {
     const tileTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#B9B1A3'; g.fillRect(0, 0, w, h); for (let ring = 0; ring < 12; ring++) { const r0 = ring * 22, r1 = r0 + 22, n = Math.max(6, Math.round((TAU * (r0 + 11)) / 34)); for (let i = 0; i < n; i++) { const a0 = (i / n) * TAU, a1 = ((i + 1) / n) * TAU, t = 0.82 + ((ring * 7 + i * 3) % 5) * 0.04; g.fillStyle = `rgb(${Math.round(196 * t)},${Math.round(186 * t)},${Math.round(168 * t)})`; g.beginPath(); g.arc(w / 2, h / 2, r1 - 1.5, a0 + 0.01, a1 - 0.01); g.arc(w / 2, h / 2, Math.max(0, r0 + 1.5), a1 - 0.01, a0 + 0.01, true); g.closePath(); g.fill(); } } });
     const floor = new Mesh(new CircleGeometry(RP, 64), new MeshLambertMaterial({ map: tileTex })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.03; floor.receiveShadow = true; plaza.add(floor);
     const P = [];
-    for (let i = 0; i < 64; i++) { const a = (i / 64) * TAU; if (Math.abs(angDiff(a, M.ENTRY_A)) < 0.16 || Math.abs(angDiff(a, M.DECK_A)) < 0.2) continue; P.push(tf(paint(new BoxGeometry(1.36, 0.72, 0.55), (c, x, y, z) => mix(c, '#8E877B', '#B8AF9F', 0.4 + y + hash2(i, z * 4) * 0.3)), Math.cos(a) * (RP - 0.1), 0.36, Math.sin(a) * (RP - 0.1), 0, -a + Math.PI / 2, 0)); }
+    for (let i = 0; i < PL.wallN; i++) { const a = (i / PL.wallN) * TAU; if (Math.abs(angDiff(a, M.ENTRY_A)) < 0.1 || Math.abs(angDiff(a, M.DECK_A)) < 0.09 || Math.abs(angDiff(a, PL.ROAD_A)) < 0.19) continue; P.push(tf(paint(new BoxGeometry(1.5, 0.72, 0.55), (c, x, y, z) => mix(c, '#8E877B', '#B8AF9F', 0.4 + y + hash2(i, z * 4) * 0.3)), Math.cos(a) * (RP - 0.1), 0.36, Math.sin(a) * (RP - 0.1), 0, -a + Math.PI / 2, 0)); }
     for (let k = 0; k < 10; k++) P.push(tf(paint(new BoxGeometry(0.46, 0.08, 3.6), (c, x, y, z) => mix(c, '#7A5634', '#A57B4C', hash2(k, z) * 0.5 + 0.3)), RP - 0.3 + k * 0.48, 0.05, 0));
     for (const sd of [-1, 1]) { P.push(tf(paint(new BoxGeometry(4.8, 0.07, 0.07), '#6B4423'), RP + 2.1, 0.95, sd * 1.8)); for (let k = 0; k < 5; k++) P.push(tf(paint(new CylinderGeometry(0.05, 0.05, 1, 6), '#5C3A1A'), RP + 0.1 + k * 1.1, 0.5, sd * 1.8)); }
     P.push(tf(paint(new BoxGeometry(0.07, 0.07, 3.6), '#6B4423'), RP + 4.5, 0.95, 0));
     for (let k = -1; k <= 1; k++) P.push(tf(paint(new CylinderGeometry(0.06, 0.06, 1, 6), '#5C3A1A'), RP + 4.5, 0.5, k * 1.6));
     for (let k = 0; k < 4; k++) P.push(tf(paint(new CylinderGeometry(0.12, 0.14, 7, 6), '#4F3420'), RP + 0.5 + k * 1.3, -3.4, (k % 2 ? 1 : -1) * 1.5));
-    P.push(paint(new LatheGeometry([new Vector2(0.001, 0), new Vector2(2.35, 0), new Vector2(2.45, 0.08), new Vector2(2.4, 0.62), new Vector2(2.15, 0.66), new Vector2(2.1, 0.22), new Vector2(0.001, 0.22)], 40), (c, x, y) => mix(c, '#9F988C', '#D6CFC2', y * 1.5 + 0.2)));
-    P.push(paint(new LatheGeometry([new Vector2(0.001, 0.2), new Vector2(0.32, 0.2), new Vector2(0.22, 0.9), new Vector2(0.18, 1.4), new Vector2(0.7, 1.55), new Vector2(0.72, 1.68), new Vector2(0.15, 1.72), new Vector2(0.12, 2.15), new Vector2(0.2, 2.3), new Vector2(0.001, 2.38)], 24), (c, x, y) => mix(c, '#A79F92', '#DCD5C8', y * 0.4)));
+    { const fk = PL.R.fountain / 2.45; const g1 = paint(new LatheGeometry([new Vector2(0.001, 0), new Vector2(2.35, 0), new Vector2(2.45, 0.08), new Vector2(2.4, 0.62), new Vector2(2.15, 0.66), new Vector2(2.1, 0.22), new Vector2(0.001, 0.22)], 56), (c, x, y) => mix(c, '#9F988C', '#D6CFC2', y * 1.5 + 0.2)); g1.scale(fk, 1, fk); P.push(g1);
+    const g2 = paint(new LatheGeometry([new Vector2(0.001, 0.2), new Vector2(0.32, 0.2), new Vector2(0.22, 0.9), new Vector2(0.18, 1.4), new Vector2(0.7, 1.55), new Vector2(0.72, 1.68), new Vector2(0.15, 1.72), new Vector2(0.12, 2.15), new Vector2(0.2, 2.3), new Vector2(0.001, 2.38)], 24), (c, x, y) => mix(c, '#A79F92', '#DCD5C8', y * 0.4)); g2.scale(1.35, 1.35, 1.35); P.push(g2);
+    // حلقة ورد وحجر حوالين النافورة، وخطوط بلاط تشع للأطراف
+    { const t0 = paint(new TorusGeometry(PL.R.bed, 0.16, 6, 96), '#8E877B'); t0.rotateX(Math.PI / 2); t0.translate(0, 0.12, 0); P.push(t0); }
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; P.push(tf(paint(new BoxGeometry(RP - PL.R.bed - 2.5, 0.02, 0.32), '#D9D2C3'), Math.cos(a) * (PL.R.bed + (RP - PL.R.bed) / 2), 0.045, Math.sin(a) * (PL.R.bed + (RP - PL.R.bed) / 2), 0, -a, 0)); } }
     // كشك الشاي
-    const kA = PL.kioskA * D2R, [kx, kz] = pzL(PL.kioskA, 9.2), kr = Math.atan2(-Math.cos(kA), -Math.sin(kA));
+    const kA = PL.kioskA * D2R, [kx, kz] = pzL(PL.kioskA, PL.R.kiosk), kr = Math.atan2(-Math.cos(kA), -Math.sin(kA));
     const kiosk = [], K2 = (g) => kiosk.push(g), plank = (c, x) => c.set(Math.floor((x + 1.6) / 0.4) % 2 ? '#A97B4C' : '#93683E');
     K2(tf(paint(new BoxGeometry(3.2, 2.4, 0.12), plank), 0, 1.2, -1.05));
     for (const sd of [-1, 1]) K2(tf(paint(new BoxGeometry(0.12, 2.4, 2.2), '#8A5F36'), sd * 1.55, 1.2, 0));
@@ -266,20 +269,20 @@ export function createView(cfg, G, sim) {
     for (let i = 0; i < 6; i++) { const cup = new Mesh(new CylinderGeometry(0.045, 0.032, 0.1, 10), glassM); cup.position.set(-0.3 + i * 0.2, 1.05, 0.9); kioskG.add(cup); fx.cups.push(cup); }
     const seller = makeMan({ thobe: '#EDE6DA', bisht: null, shmagh: '#1E1E1E', beard: '#2E2A26', beads: false }); seller.root.position.set(0.35, 0, -0.25); kioskG.add(seller.root);
     npcs.push({ m: seller, base: seller.root.position.clone(), kind: 'seller' });
-    for (const d of PL.benches) { const a = d * D2R, [x, z] = pzL(d, 6.6), rot = -a - Math.PI / 2, tx = -Math.sin(a), tz = Math.cos(a); P.push(tf(paint(new BoxGeometry(2.2, 0.1, 0.55), '#8A5F36'), x, 0.45, z, 0, rot, 0)); P.push(tf(paint(new BoxGeometry(2.2, 0.5, 0.08), '#7A5232'), x + Math.cos(a) * 0.3, 0.75, z + Math.sin(a) * 0.3, 0, rot, 0)); for (const sd of [-0.9, 0.9]) P.push(tf(paint(new BoxGeometry(0.1, 0.45, 0.5), '#6B4423'), x + tx * sd, 0.22, z + tz * sd, 0, rot, 0)); }
+    for (const d of PL.benches) { const a = d * D2R, [x, z] = pzL(d, PL.R.bench), rot = -a - Math.PI / 2, tx = -Math.sin(a), tz = Math.cos(a); P.push(tf(paint(new BoxGeometry(2.2, 0.1, 0.55), '#8A5F36'), x, 0.45, z, 0, rot, 0)); P.push(tf(paint(new BoxGeometry(2.2, 0.5, 0.08), '#7A5232'), x + Math.cos(a) * 0.3, 0.75, z + Math.sin(a) * 0.3, 0, rot, 0)); for (const sd of [-0.9, 0.9]) P.push(tf(paint(new BoxGeometry(0.1, 0.45, 0.5), '#6B4423'), x + tx * sd, 0.22, z + tz * sd, 0, rot, 0)); }
     const teaGlass = () => { const g = new Mesh(new CylinderGeometry(0.035, 0.026, 0.08, 10), glassM); g.position.set(0, -0.43, 0.05); return g; };
-    const looks = { tea: [PL.meet[0] - PL.x, PL.meet[1] - PL.z], stand: [kx, kz] };
-    const gm = [makeMan({ thobe: '#D8CDB8', bisht: '#2D3A4E', shmagh: '#C8102E', beads: false, beard: '#5A524C' }), makeMan({ thobe: '#F4F1EA', bisht: null, shmagh: '#F4F1EA', beard: 'none', beads: true }), makeMan({ thobe: '#CFE0E8', bisht: null, shmagh: '#C8102E', beard: '#3A3430', beads: false })];
-    PL.guests.forEach((gst, i) => { const m = gm[i], [x, z] = pzL(gst.a, gst.r), lk = looks[gst.kind]; m.root.position.set(x, 0, z); m.root.rotation.y = Math.atan2(lk[0] - x, lk[1] - z); plaza.add(m.root); npcs.push({ m, base: m.root.position.clone(), kind: gst.kind, ph: R() * 6 }); if (gst.kind === 'tea') m.arms[1].el.add(teaGlass()); });
+    const LOOKS = [{ thobe: '#D8CDB8', bisht: '#2D3A4E', shmagh: '#C8102E', beads: false, beard: '#5A524C' }, { thobe: '#F4F1EA', bisht: null, shmagh: '#F4F1EA', beard: 'none', beads: true }, { thobe: '#CFE0E8', bisht: null, shmagh: '#C8102E', beard: '#3A3430', beads: false }, { thobe: '#E9E2D0', bisht: '#5B3A29', shmagh: '#F4F1EA', beard: '#D9D9D9', beads: true }, { thobe: '#B9C7B1', bisht: null, shmagh: '#1E1E1E', beard: '#2E2A26', beads: false }, { thobe: '#F2E8D5', bisht: '#1F2A44', shmagh: '#C8102E', beard: 'none', beads: false }];
+    const gm = PL.guests.map((g, i) => makeMan(LOOKS[i % LOOKS.length]));
+    PL.guests.forEach((gst, i) => { const m = gm[i], [x, z] = pzL(gst.a, gst.r), lk = [gst.look[0] - PL.x, gst.look[1] - PL.z]; m.root.position.set(x, 0, z); m.root.rotation.y = Math.atan2(lk[0] - x, lk[1] - z); plaza.add(m.root); npcs.push({ m, base: m.root.position.clone(), kind: gst.kind, ph: R() * 6 }); if (gst.kind === 'tea') m.arms[1].el.add(teaGlass()); });
     // الجرس
-    const bA = 118 * D2R, [bx, bz] = pzL(118, 9), btx = -Math.sin(bA), btz = Math.cos(bA);
+    const bA = 142 * D2R, [bx, bz] = pzL(142, PL.R.bell), btx = -Math.sin(bA), btz = Math.cos(bA);
     for (const sd of [-1, 1]) P.push(tf(paint(new BoxGeometry(0.18, 2.8, 0.18), '#5C3A1A'), bx + btx * 0.9 * sd, 1.4, bz + btz * 0.9 * sd));
     P.push(tf(paint(new BoxGeometry(2.3, 0.2, 0.24), '#4F3420'), bx, 2.8, bz, 0, -bA - Math.PI / 2, 0));
     const bell = new Group(); bell.position.set(bx, 2.7, bz); plaza.add(bell);
     const bm = new Mesh(new LatheGeometry([new Vector2(0.001, -0.05), new Vector2(0.18, -0.06), new Vector2(0.24, -0.25), new Vector2(0.3, -0.55), new Vector2(0.42, -0.72), new Vector2(0.4, -0.76), new Vector2(0.001, -0.76)], 24), new MeshPhongMaterial({ color: '#B07A2E', specular: '#FFE2A0', shininess: 100 })); bm.castShadow = true;
     const clap = new Mesh(new SphereGeometry(0.07, 10, 8), phong('#3B2A1A')); clap.position.y = -0.7; bell.add(bm, clap); fx.bell = { g: bell, swing: 0, v: 0 };
     // العلم العراقي
-    const [fxp, fzp] = pzL(300, 10.2);
+    const [fxp, fzp] = pzL(334, PL.R.flag);
     P.push(tf(paint(new CylinderGeometry(0.08, 0.1, 9, 8), '#D9D9D9'), fxp, 4.5, fzp)); P.push(tf(paint(new SphereGeometry(0.16, 10, 8), '#E8C170'), fxp, 9.05, fzp));
     const flagG = new PlaneGeometry(3.2, 2, 20, 10); flagG.translate(1.6, 0, 0);
     const fcol = new Float32Array(flagG.attributes.position.count * 3);
@@ -295,21 +298,62 @@ export function createView(cfg, G, sim) {
     shadowAll(scope); fx.scope = scope;
     // فوانيس وضوايات ملونة وأحواض ورد
     const lampPosts = PL.lamps.map((d) => d * D2R);
-    for (const a of lampPosts) { const x = Math.cos(a) * 12.2, z = Math.sin(a) * 12.2; P.push(tf(paint(new CylinderGeometry(0.06, 0.08, 3.2, 6), '#2E2E2E'), x, 1.6, z)); const lan = new Group(); lan.position.set(x, 3.0, z); const glass = new Mesh(new CylinderGeometry(0.11, 0.11, 0.26, 8), new MeshBasicMaterial({ color: '#FFD36B' })); const halo = new Sprite(new SpriteMaterial({ map: glowTex, color: '#FFC14D', transparent: true, opacity: 0.7, depthWrite: false, blending: AdditiveBlending })); halo.scale.setScalar(0.75); lan.add(glass, halo); plaza.add(lan); fx.lanterns.push(lan); }
-    const bulbs = []; for (let i = 0; i < 4; i++) { const a0 = lampPosts[i], a1 = lampPosts[(i + 1) % 4]; let da = angDiff(a0, a1); if (da < 0) da += TAU; for (let k = 1; k < 9; k++) { const a = a0 + (da * k) / 9, sag = Math.sin((k / 9) * Math.PI) * 0.6; bulbs.push([Math.cos(a) * 12.2, 3.05 - sag, Math.sin(a) * 12.2]); } }
+    for (const a of lampPosts) { const x = Math.cos(a) * PL.R.lamp, z = Math.sin(a) * PL.R.lamp; P.push(tf(paint(new CylinderGeometry(0.06, 0.08, 3.2, 6), '#2E2E2E'), x, 1.6, z)); const lan = new Group(); lan.position.set(x, 3.0, z); const glass = new Mesh(new CylinderGeometry(0.11, 0.11, 0.26, 8), new MeshBasicMaterial({ color: '#FFD36B' })); const halo = new Sprite(new SpriteMaterial({ map: glowTex, color: '#FFC14D', transparent: true, opacity: 0.7, depthWrite: false, blending: AdditiveBlending })); halo.scale.setScalar(0.75); lan.add(glass, halo); plaza.add(lan); fx.lanterns.push(lan); }
+    const bulbs = []; for (let i = 0; i < lampPosts.length; i++) { const a0 = lampPosts[i], a1 = lampPosts[(i + 1) % lampPosts.length]; let da = angDiff(a0, a1); if (da < 0) da += TAU; for (let k = 1; k < 9; k++) { const a = a0 + (da * k) / 9, sag = Math.sin((k / 9) * Math.PI) * 0.6; bulbs.push([Math.cos(a) * PL.R.lamp, 3.05 - sag, Math.sin(a) * PL.R.lamp]); } }
     const bulbM = new InstancedMesh(new SphereGeometry(0.07, 8, 6), new MeshBasicMaterial({ color: '#FFFFFF' }), bulbs.length), oo = new Object3D(), bcols = ['#FF5D8F', '#FFD23F', '#7FD1FF', '#8DE26B'];
     bulbs.forEach(([x, y, z], n) => { oo.position.set(x, y, z); oo.updateMatrix(); bulbM.setMatrixAt(n, oo.matrix); bulbM.setColorAt(n, _c.set(bcols[n % 4])); }); plaza.add(bulbM);
-    for (const d of PL.beds) { const [x, z] = pzL(d, 11); P.push(tf(paint(new CylinderGeometry(0.7, 0.6, 0.5, 12), '#8E877B'), x, 0.25, z)); for (let i = 0; i < 9; i++) P.push(tf(paint(new IcosahedronGeometry(0.13, 0), ['#FF5D8F', '#FFD23F', '#FFFFFF', '#B28DFF'][i % 4]), x + Math.cos(i) * 0.4, 0.58, z + Math.sin(i) * 0.4)); }
+    for (const d of PL.beds) { const [x, z] = pzL(d, PL.R.bed); P.push(tf(paint(new CylinderGeometry(0.7, 0.6, 0.5, 12), '#8E877B'), x, 0.25, z)); for (let i = 0; i < 9; i++) P.push(tf(paint(new IcosahedronGeometry(0.13, 0), ['#FF5D8F', '#FFD23F', '#FFFFFF', '#B28DFF'][i % 4]), x + Math.cos(i) * 0.4, 0.58, z + Math.sin(i) * 0.4)); }
+    // ---- 🎨 لمسات الساحة الكبيرة
+    const onR = (a, r, f) => { const [x, z] = pzL(a, r); f(x, z, -a * D2R); };
+    const rug = (w, d, c1, c2, c3) => (c, x, y, z) => { const u = Math.abs(x) / (w / 2), v = Math.abs(z) / (d / 2), e = Math.max(u, v); c.set(e > 0.88 ? c3 : e > 0.8 ? c2 : ((Math.floor(x * 2.2) + Math.floor(z * 2.2)) % 2 ? c1 : c2)); if (Math.abs(Math.abs(x) - Math.abs(z) * (w / d)) < 0.12 && e < 0.8) c.set(c3); };
+    // مجلس الچايخانة: زولية كبيرة، مساند، صينية شاي بالنص، ومظلة قماش مقلّمة على أربع أعمدة
+    onR(288, 13.6, (x, z, ry) => {
+      P.push(paint(tf(new BoxGeometry(6.2, 0.04, 4.4), x, 0.06, z, 0, ry, 0), rug(6.2, 4.4, '#8E1B1B', '#B5492A', '#E8C170')));
+      for (const [u, v] of [[-2.8, -1.9], [-2.8, 1.9], [2.8, -1.9], [2.8, 1.9]]) { const cx = x + Math.cos(ry) * u + Math.sin(ry) * v, cz = z - Math.sin(ry) * u + Math.cos(ry) * v; P.push(tf(paint(new CylinderGeometry(0.07, 0.08, 3.1, 6), '#6B4423'), cx, 1.55, cz)); }
+      const can = paint(new BoxGeometry(6.6, 0.06, 4.8, 12, 1, 1), (c, xx) => c.set(Math.floor((xx + 3.3) / 0.55) % 2 ? '#F4EDE0' : '#2E8B57')); can.translate(0, 0, 0); { const pa = can.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, pa.getY(i) - Math.cos((pa.getX(i) / 3.3) * Math.PI / 2) * 0.25); } P.push(tf(can, x, 3.15, z, 0, ry, 0));
+      for (let k = 0; k < 8; k++) { const u = -2.4 + (k % 4) * 1.6, v = k < 4 ? -1.75 : 1.75, cx = x + Math.cos(ry) * u + Math.sin(ry) * v, cz = z - Math.sin(ry) * u + Math.cos(ry) * v; P.push(paint(tf(new BoxGeometry(1.2, 0.32, 0.5), cx, 0.24, cz, 0, ry, 0), k % 2 ? '#C0612B' : '#2D3A4E'), paint(tf(new BoxGeometry(1.2, 0.5, 0.18), cx + Math.sin(ry) * Math.sign(v) * 0.22, 0.48, cz + Math.cos(ry) * Math.sign(v) * 0.22, 0, ry, 0), '#7A2E2E')); }
+      P.push(tf(paint(new CylinderGeometry(0.55, 0.55, 0.05, 20), '#C9A13B'), x, 0.34, z), tf(paint(new CylinderGeometry(0.06, 0.06, 0.28, 6), '#6B4423'), x, 0.18, z));
+      for (let k = 0; k < 6; k++) P.push(tf(paint(new CylinderGeometry(0.04, 0.03, 0.09, 8), '#B5562A'), x + Math.cos(k) * 0.35, 0.41, z + Math.sin(k) * 0.35));
+      P.push(tf(paint(new SphereGeometry(0.12, 10, 8), '#C9A13B'), x, 0.47, z));
+    });
+    // بازار أبو جاسم: خيمة شعر كبيرة ورا البسطة، شوالات بهارات ملوّنة، صناديق، وزوالي معلّقة للبيع
+    onR(84, 23.2, (x, z, ry) => {
+      const tent = new BoxGeometry(7.5, 0.08, 5.2, 16, 1, 10); { const pa = tent.attributes.position; for (let i = 0; i < pa.count; i++) { const u = pa.getX(i) / 3.75, v = pa.getZ(i) / 2.6; pa.setY(i, pa.getY(i) + 2.9 - Math.abs(v) * 1.1 - (1 - Math.cos(u * Math.PI)) * 0.18 + (Math.abs(Math.sin(u * Math.PI * 2)) < 0.15 ? 0.25 : 0)); } }
+      P.push(tf(paint(tent, (c, xx, yy, zz) => c.set(Math.floor((xx + 3.75) / 0.9) % 2 ? '#3B2A20' : '#4A3426')), x, 0, z, 0, ry + Math.PI / 2, 0));
+      for (const [u, v] of [[-3.5, -2.4], [3.5, -2.4], [-3.5, 2.4], [3.5, 2.4], [0, -2.5], [0, 2.5]]) { const cx = x + Math.cos(ry + Math.PI / 2) * u + Math.sin(ry + Math.PI / 2) * v, cz = z - Math.sin(ry + Math.PI / 2) * u + Math.cos(ry + Math.PI / 2) * v; P.push(tf(paint(new CylinderGeometry(0.06, 0.07, v ? 1.85 : 3.1, 6), '#5C3A1A'), cx, v ? 0.92 : 1.55, cz)); }
+      const spice = ['#C0392B', '#E67E22', '#F1C40F', '#7D3C98', '#27AE60', '#8E5B3A'];
+      for (let k = 0; k < 6; k++) { const u = -2.6 + k * 1.05, cx = x - Math.cos(ry) * 3.6 + Math.sin(ry) * u * -1, cz = z + Math.sin(ry) * 3.6 + Math.cos(ry) * u * -1; P.push(tf(paint(new CylinderGeometry(0.3, 0.36, 0.55, 10), '#D9C7A3'), cx, 0.28, cz), tf(paint(new ConeGeometry(0.29, 0.26, 10), spice[k]), cx, 0.66, cz)); }
+      for (let k = 0; k < 3; k++) { const u = 1.6 + k * 0.7, cx = x + Math.sin(ry) * -u, cz = z + Math.cos(ry) * -u; P.push(paint(tf(new BoxGeometry(0.6, 0.45, 0.6), cx, 0.23 + (k === 1 ? 0.45 : 0), cz, 0, ry, 0), '#9C6B3E')); }
+      P.push(paint(tf(new BoxGeometry(0.04, 1.6, 1.1), x + Math.cos(ry) * 0.9, 1.5, z - Math.sin(ry) * 0.9 + 2.2, 0, ry, 0), rug(0.04, 1.1, '#1F4E79', '#8E1B1B', '#E8C170')));
+    });
+    // قوس مدخل طريق السيارات + موقف (3 خانات مخطوطة) + لافتة
+    onR(PL.ROAD_A * 180 / Math.PI, RP - 0.2, (x, z, ry) => {
+      const tx = -Math.sin(-ry), tz = Math.cos(-ry); // مماس للسور
+      for (const sd of [-1, 1]) { P.push(paint(tf(new BoxGeometry(1.0, 4.6, 1.0), x + tx * sd * 5.2, 2.3, z + tz * sd * 5.2, 0, ry, 0), (c, xx, yy) => c.set(Math.floor(yy * 2.4) % 2 ? '#A79C88' : '#C3B8A2'))); P.push(tf(paint(new SphereGeometry(0.35, 10, 8), '#E8C170'), x + tx * sd * 5.2, 4.95, z + tz * sd * 5.2)); }
+      const arch = new TorusGeometry(5.2, 0.32, 8, 32, Math.PI); P.push(tf(paint(arch, (c, xx, yy) => c.set(Math.floor((Math.atan2(yy, xx) + 4) * 4) % 2 ? '#A79C88' : '#8E846F')), x, 4.4, z, 0, ry + Math.PI / 2, 0));
+    });
+    { const pk = PL.parking; for (let k = -pk.n; k <= pk.n; k++) { const a = (pk.a + k * 8.5) * D2R, r0 = pk.r - 2.4, r1 = pk.r + 2.4; P.push(tf(paint(new BoxGeometry(r1 - r0, 0.02, 0.12), '#F4F4F0'), Math.cos(a) * (r0 + r1) / 2, 0.05, Math.sin(a) * (r0 + r1) / 2, 0, -a, 0)); } }
+    // علامة القمة: كومة حجر (رجم) ولوحة الارتفاع جنب الإطلالة
+    onR(348, RP - 2.6, (x, z) => { for (let k = 0; k < 7; k++) P.push(tf(paint(new DodecahedronGeometry(0.55 - k * 0.06, 0), k % 2 ? '#8E877B' : '#A79F92'), x + Math.cos(k * 2.1) * 0.25, 0.4 + k * 0.42, z + Math.sin(k * 2.1) * 0.25, k, k * 0.7, 0)); });
+    // سرو بأحواض حجر على جنبي مدخل الدرب والإطلالة
+    for (const [a, r] of [[160, RP - 2.2], [176, RP - 2.2], [-9, RP - 1.8], [9, RP - 1.8]]) onR(a, r, (x, z) => { P.push(tf(paint(new CylinderGeometry(0.55, 0.45, 0.6, 10), '#8E877B'), x, 0.3, z), tf(paint(new ConeGeometry(0.55, 3.2, 8), '#2F5D34'), x, 2.2, z), tf(paint(new ConeGeometry(0.42, 2.2, 8), '#3B7042'), x, 3.2, z)); });
     const pm = new Mesh(merge(P), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })); pm.castShadow = true; pm.receiveShadow = true; plaza.add(pm);
-    scatterChunks(geos.pineA, mats.pine, PL.pines.map((d) => { const [x, z] = pzL(d, 11.6); return { x: PL.x + x, y: HS - 0.1, z: PL.z + z, ry: R() * TAU, s: 0.9 }; }), { cast: true, size: 100, far: 500 });
-    const water = new Mesh(new CircleGeometry(2.12, 40), new MeshPhongMaterial({ color: '#4AA6D8', specular: '#FFFFFF', shininess: 140, normalMap: waterN, transparent: true, opacity: 0.88 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.55; plaza.add(water); fx.water = water;
+    { // لافتة الموقف واللافتة الكبيرة على القوس
+      const mk = (text, w, h, bg) => new Mesh(new PlaneGeometry(w, h), new MeshLambertMaterial({ map: canvasTex(512, Math.round(512 * h / w), (c, W2, H2) => { c.fillStyle = bg; c.fillRect(0, 0, W2, H2); c.strokeStyle = '#F4E3B5'; c.lineWidth = 6; c.strokeRect(4, 4, W2 - 8, H2 - 8); c.fillStyle = '#FFF'; c.font = `900 ${Math.round(H2 * 0.5)}px -apple-system, "Geeza Pro", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W2 / 2, H2 / 2 + 3); }), side: DoubleSide }));
+      const ra = PL.ROAD_A; for (const sd of [1, -1]) { const s1 = mk('🏔️ ساحة قمة السحاب', 6.4, 0.9, '#1F4E79'); s1.material.side = 0; s1.position.set(Math.cos(ra) * (RP - 0.2 + sd * 0.05), 5.3, Math.sin(ra) * (RP - 0.2 + sd * 0.05)); s1.rotation.y = -ra + Math.PI / 2 + (sd > 0 ? 0 : Math.PI); plaza.add(s1); } // وجهين: تنقرا من برّا ومن جوّه
+      const pa = (PL.parking.a + PL.parking.n * 8.5 + 6) * D2R, s2 = mk('🅿️ موقف', 1.4, 0.7, '#1F4E79'); s2.position.set(Math.cos(pa) * (PL.parking.r + 2), 1.9, Math.sin(pa) * (PL.parking.r + 2)); s2.rotation.y = -pa; plaza.add(s2);
+      const pole = new Mesh(new CylinderGeometry(0.05, 0.05, 1.6, 6), phong('#5E6468')); pole.position.set(Math.cos(pa) * (PL.parking.r + 2), 0.8, Math.sin(pa) * (PL.parking.r + 2)); plaza.add(pole);
+      const s3 = mk(`قمة السحاب · ${Math.round(HS - G.SEA)} م`, 2.4, 0.55, '#5C3A1A'); const [cx, cz] = pzL(348, RP - 2.6); s3.position.set(cx - 0.9, 0.9, cz + 0.9); s3.rotation.y = -348 * D2R + Math.PI / 2; plaza.add(s3);
+    }
+    scatterChunks(geos.pineA, mats.pine, PL.pines.map((d) => { const [x, z] = pzL(d, PL.R.pine); return { x: PL.x + x, y: HS - 0.1, z: PL.z + z, ry: R() * TAU, s: 0.9 }; }), { cast: true, size: 100, far: 500 });
+    const water = new Mesh(new CircleGeometry(2.12 * PL.R.fountain / 2.45, 48), new MeshPhongMaterial({ color: '#4AA6D8', specular: '#FFFFFF', shininess: 140, normalMap: waterN, transparent: true, opacity: 0.88 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.55; plaza.add(water); fx.water = water;
     const dropN = 140, dseed = []; for (let i = 0; i < dropN; i++) dseed.push([R() * TAU, R(), 0.5 + R() * 0.5]);
     const dg = new BufferGeometry(); dg.setAttribute('position', new BufferAttribute(new Float32Array(dropN * 3), 3));
     fx.drops = new Points(dg, new PointsMaterial({ size: 0.16, map: glowTex, color: '#E6F6FF', transparent: true, opacity: 0.9, depthWrite: false })); fx.drops.userData.seed = dseed; fx.drops.frustumCulled = false; plaza.add(fx.drops);
-    const leafN = 220, lseed = []; for (let i = 0; i < leafN; i++) lseed.push([R() * 60 - 30, R() * 8, R() * 60 - 30, R()]);
+    const leafN = 220, lseed = []; for (let i = 0; i < leafN; i++) lseed.push([(R() * 2 - 1) * RP * 1.6, R() * 8, (R() * 2 - 1) * RP * 1.6, R()]);
     const lg = new BufferGeometry(); lg.setAttribute('position', new BufferAttribute(new Float32Array(leafN * 3), 3));
     fx.leaves = new Points(lg, new PointsMaterial({ size: 0.22, map: glowTex, color: '#A8D46A', transparent: true, opacity: 0, depthWrite: false })); fx.leaves.userData.seed = lseed; fx.leaves.frustumCulled = false; plaza.add(fx.leaves);
-    const stN = 70, stS = []; for (let i = 0; i < stN; i++) stS.push([R() * 50 - 25, R() * 9 - 1, R() * 50 - 25, 0.5 + R()]);
+    const stN = 70, stS = []; for (let i = 0; i < stN; i++) stS.push([(R() * 2 - 1) * RP * 1.3, R() * 9 - 1, (R() * 2 - 1) * RP * 1.3, 0.5 + R()]);
     const stG = new BufferGeometry(); stG.setAttribute('position', new BufferAttribute(new Float32Array(stN * 6), 3));
     fx.streaks = new LineSegments(stG, new LineBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0, depthWrite: false })); fx.streaks.userData.seed = stS; fx.streaks.frustumCulled = false; plaza.add(fx.streaks);
   }
@@ -442,8 +486,8 @@ export function createView(cfg, G, sim) {
   for (let i = 0; i < 130; i++) { const sp = new Sprite(new SpriteMaterial({ map: dustTex, color: '#D9C49A', transparent: true, opacity: 0, depthWrite: false })); sp.visible = false; scene.add(sp); dust.push({ sp, t: 1, life: 1, vx: 0, vy: 0, vz: 0, s0: 1 }); }
   let dustI = 0, dustAcc = 0;
   const B_RIDE = BUGGY.rideY;
-  const DUSTC = { dune: '#E3CC98', track: '#D2B883', sand: '#DCC79C', grass: '#A9A07A', forest: '#8F8466', trail: '#C2A985', path: '#C2A985', rock: '#B5ADA0', water: '#E8F4FF', plaza: '#C9C4BA', mud: '#7A6248' };
-  function spawnDust(x, y, z, kind, k, vx, vz) { const d = dust[dustI++ % dust.length]; d.sp.visible = true; d.sp.material.color.set(DUSTC[kind] || '#C2A985'); d.sp.position.set(x, y, z); d.t = 0; d.life = 1.1 + Math.random() * 1.5 * k; d.vx = vx * 0.12 + (Math.random() - 0.5) * 1.8; d.vz = vz * 0.12 + (Math.random() - 0.5) * 1.8; d.vy = 0.5 + Math.random() * 1.2; d.s0 = 0.55 + k * 1.05; d.a0 = kind === 'water' ? 0.75 : 0.32 + 0.26 * k; } // الغبار يعلگ بالهوا وتسحبه السيارة شوية وراها، فيطلع عمود ورا البكي
+  const DUSTC = { dune: '#E3CC98', track: '#D2B883', sand: '#DCC79C', grass: '#A9A07A', forest: '#8F8466', trail: '#C2A985', path: '#C2A985', rock: '#B5ADA0', water: '#E8F4FF', plaza: '#C9C4BA', mud: '#5A4330' };
+  function spawnDust(x, y, z, kind, k, vx, vz) { const d = dust[dustI++ % dust.length]; d.sp.visible = true; d.sp.material.color.set(DUSTC[kind] || '#C2A985'); d.sp.position.set(x, y, z); d.t = 0; d.life = 1.1 + Math.random() * 1.5 * k; d.vx = vx * 0.12 + (Math.random() - 0.5) * 1.8; d.vz = vz * 0.12 + (Math.random() - 0.5) * 1.8; d.vy = 0.5 + Math.random() * 1.2; d.s0 = 0.55 + k * 1.05; d.a0 = kind === 'water' ? 0.75 : kind === 'mud' ? 0.8 : 0.32 + 0.26 * k; d.mud = kind === 'mud'; if (d.mud) { d.vy = 1.2 + Math.random() * 2.2; d.life *= 0.45; d.s0 *= 0.5; } } // الطين: كتل غامجة تطير وتنزل بسرعة // الغبار يعلگ بالهوا وتسحبه السيارة شوية وراها، فيطلع عمود ورا البكي
   const _sw = new Vector3();
   function animateCar(t, dt) {
     const car = S.car; if (!car) return;
@@ -453,10 +497,10 @@ export function createView(cfg, G, sim) {
     // غبار من التايرات الورا (والرمل يطيّر أكثر)، ورشّ ماي بالمخاضات
     const v = Math.hypot(car.vx, car.vz), k = clamp((v - 2.5) / 14, 0, 1) + clamp(car.slip / 3, 0, 1);
     if (!car.air && (k > 0.05) && !HARD.has(car.kind)) {
-      dustAcc += dt * ({ sand: 56, dune: 62, track: 54, water: 40, trail: 46, path: 46, mud: 22, rock: 16, grass: 12, forest: 14 }[car.kind] || 20) * Math.min(1.3, k); // التراب والرمل يغبّرون هواية، العشب شوية
+      dustAcc += dt * ({ sand: 56, dune: 62, track: 54, water: 40, trail: 46, path: 46, mud: 70, rock: 16, grass: 12, forest: 14 }[car.kind] || 20) * Math.min(1.3, k); // التراب والرمل يغبّرون هواية، العشب شوية
       while (dustAcc > 1) { dustAcc -= 1; const w = car.wheels[2 + (dustI & 1)]; spawnDust(w.x - Math.cos(car.yaw) * 0.3, car.float || car.sub > 0.2 ? car.y - B_RIDE + car.sub + 0.1 : w.g + 0.15, w.z - Math.sin(car.yaw) * 0.3, car.kind, Math.min(1, k), car.vx, car.vz); } // 🌊 بالماي: رشّة بيضة على السطح
     }
-    for (const d of dust) { if (!d.sp.visible) continue; d.t += dt; const q = d.t / d.life; if (q >= 1) { d.sp.visible = false; continue; } d.sp.position.x += d.vx * dt; d.sp.position.y += d.vy * dt; d.sp.position.z += d.vz * dt; d.vy *= 1 - 0.8 * dt; d.sp.scale.setScalar(d.s0 * (0.6 + q * 3.2)); d.vx *= 1 - 1.4 * dt; d.vz *= 1 - 1.4 * dt; d.sp.material.opacity = d.a0 * (1 - q) * Math.min(1, q * 6); }
+    for (const d of dust) { if (!d.sp.visible) continue; d.t += dt; const q = d.t / d.life; if (q >= 1) { d.sp.visible = false; continue; } d.sp.position.x += d.vx * dt; d.sp.position.y += d.vy * dt; d.sp.position.z += d.vz * dt; d.vy = d.mud ? d.vy - 9 * dt : d.vy * (1 - 0.8 * dt); d.sp.scale.setScalar(d.s0 * (0.6 + q * 3.2)); d.vx *= 1 - 1.4 * dt; d.vz *= 1 - 1.4 * dt; d.sp.material.opacity = d.a0 * (1 - q) * Math.min(1, q * 6); }
   }
   /** مكان السايق بالمقعد (بالعالم) ودوران الجسم */
   const _seatQ = new Quaternion(), _qy = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
@@ -493,7 +537,7 @@ export function createView(cfg, G, sim) {
     if (h.mode === 'carry') cam.yaw = dampAngle(cam.yaw, Math.atan2(h.z - cam.pos.z, h.x - cam.pos.x), 1.5, dt);
     if (h.mode === 'zip') cam.yaw = dampAngle(cam.yaw, h.face, 1.4, dt); // الكاميرا وراك على الحبل
     const driving = h.mode === 'drive' || h.mode === 'getin' || h.mode === 'getout';
-    if (driving) { const car = S.car; _ct.set(car.x + car.vx * 0.08, car.y + 0.95, car.z + car.vz * 0.08); cam.dragT = (cam.dragT || 0) - dt; if (cam.dragT <= 0 && !f && h.mode === 'drive' && Math.abs(car.vf) > 1.5) cam.yaw = dampAngle(cam.yaw, car.yaw, 1.6 + Math.min(2, Math.abs(car.vf) * 0.08), dt); }
+    if (driving) { const car = S.car; if (!(f && f.x != null)) _ct.set(car.x + car.vx * 0.08, car.y + 0.95, car.z + car.vz * 0.08); cam.dragT = (cam.dragT || 0) - dt; if (cam.dragT <= 0 && !f && h.mode === 'drive' && Math.abs(car.vf) > 1.5) cam.yaw = dampAngle(cam.yaw, car.yaw, 1.6 + Math.min(2, Math.abs(car.vf) * 0.08), dt); }
     const wantDist = f ? f.dist * 0.85 : driving ? 6.2 + Math.min(2.2, Math.abs(S.car.vf) * 0.07) : h.mode === 'carry' ? 11 : h.mode === 'zip' ? 7.2 : story ? 7 : glide ? 9 : h.swim ? 5.2 : S.summit ? 5.6 : 4.9;
     if (!cam.init) { cam.tgt.copy(_ct); cam.dist = wantDist; cam.effPitch = null; cam.effDist = null; cam.init = true; }
     const k = h.mode === 'faint' ? 2 : story ? 6 : driving ? 9 : 14;
@@ -685,7 +729,7 @@ export function createView(cfg, G, sim) {
     if (builtFor !== S.vq.camp) { placeCampVisual(); builtFor = S.vq.camp; }
     buildHi(opts.budget != null ? opts.budget : 4, e.x, e.z);
     animateCar(t, dt); animateHero(t, dt); animateBeasts(t, dt); animateGazelle(t, dt); animateMerchant(t, dt, opts.dlg); updateRope();
-    if (M.rad(camera.position.x, camera.position.z) < 120 || S.scope) animatePlaza(t, dt);
+    if (M.rad(camera.position.x, camera.position.z) < M.RP + 110 || S.scope) animatePlaza(t, dt);
     let n = 0;
     for (let i = 0; i < S.coins.length && n < coinMax; i++) { const c = S.coins[i]; if (c.taken || (c.x - e.x) ** 2 + (c.z - e.z) ** 2 > 3600) continue; o3.position.set(c.x, c.y + Math.sin(t * 2 + i) * 0.08, c.z); o3.rotation.set(Math.PI / 2, t * 3 + i, 0); o3.scale.setScalar(1); o3.updateMatrix(); coinMesh.setMatrixAt(n++, o3.matrix); }
     coinMesh.count = n; coinMesh.instanceMatrix.needsUpdate = true;
@@ -700,7 +744,7 @@ export function createView(cfg, G, sim) {
     for (const b of birds) { const u = b.userData, a = t * u.sp + u.ph; b.position.set(u.cx + Math.cos(a) * u.rad, u.y + Math.sin(t + u.ph) * 0.8, u.cz + Math.sin(a) * u.rad); b.rotation.y = -a; const f = Math.sin(t * 8 + u.ph) * 0.6; u.l.rotation.z = f; u.r.rotation.z = -f; }
     updateCamera(dt);
     // الضباب: كثيف بالغابة، خفيف بالسهل والوادي، ويصفى بالعالي
-    const r = M.rad(e.x, e.z), inForest = smooth(195, 170, r) * smooth(78, 62, e.y), alt = smooth(50, 95, e.y) * smooth(200, 120, r);
+    const r = M.rad(e.x, e.z), inForest = smooth(195 * M.S, 170 * M.S, r) * smooth(M.B0 + 92 * M.S, M.B0 + 76 * M.S, e.y), alt = smooth(M.B0 + 64 * M.S, M.HS, e.y) * smooth(200 * M.S, 120 * M.S, r);
     const altSea = Math.max(0, camera.position.y - G.SEA), hiK = smooth(20, 420, altSea);
     const fNear = S.scope ? 900 : lerp(lerp(320, 90, inForest), 900, hiK), fFar = S.scope ? 6500 : lerp(lerp(3600, 1200, inForest), 6200, hiK);
     scene.fog.near = damp(scene.fog.near, fNear, 2, dt); scene.fog.far = damp(scene.fog.far, fFar, 2, dt);
@@ -713,7 +757,7 @@ export function createView(cfg, G, sim) {
       const d2 = (c.x - cx) ** 2 + (c.z - cz) ** 2, far = c.small ? c.far : c.far + bonus, vis = d2 < far * far;
       if (c.lo) { const near = d2 < c.lodAt * c.lodAt && !S.scope; c.m.visible = vis && near; c.lo.visible = vis && !near; } else c.m.visible = vis;
     }
-    IV.update(t, dt, camera.position, e, opts.budget != null ? opts.budget : 6); RV.update(camera.position);
+    IV.update(t, dt, camera.position, e, opts.budget != null ? opts.budget : 6); RV.update(camera.position, dt);
     const sx = Math.round(e.x / 0.25) * 0.25, sz = Math.round(e.z / 0.25) * 0.25;
     sun.target.position.set(sx, e.y, sz); sun.position.set(sx + SUN.x * 90, e.y + SUN.y * 90, sz + SUN.z * 90);
     updateSee(e);

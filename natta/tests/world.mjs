@@ -52,7 +52,7 @@ const info = await G(() => { const W = window.__natta.WD, M = W.info.M, V = W.in
 const area = (info.half * 2 / 1000) ** 2;
 ok(area >= 74 && area <= 76, `خريطة ${(info.half * 2 / 1000).toFixed(2)}×${(info.half * 2 / 1000).toFixed(2)} كم = ${area.toFixed(1)} كم² (بناء ${info.build} مللي ثانية)`);
 ok(info.zones >= 20 && info.rivers >= 2 && info.lakes >= 1 && info.falls >= 1, `${info.zones} منطقة بأسمائها، ${info.rivers} أنهار، بحيرة، ${info.falls} شلال، ${info.sites} بناية`);
-ok(info.summit > 380 && info.summit < 410 && info.plaza > 500 && info.plaza < 600, `قمة السحاب ${info.summit} م فوك البحر وساحتها ${info.plaza} م²`);
+ok(info.summit > 440 && info.summit < 490 && info.plaza > 2000 && info.plaza < 2600, `قمة السحاب ${info.summit} م فوك البحر وساحتها ${info.plaza} م²`);
 ok(info.startZone === 'ساحة الفجر' && info.startAlt < 30, `البداية بـ «${info.startZone}» (${info.startAlt} م فوك البحر)`);
 ok(info.valley[0] * info.valley[1] >= 2500 && info.vdist > 1000 && info.vdist < 1700, `وادي الغزلان ${info.valley[0]}×${info.valley[1]} م على كتف الجبل، ${info.vdist} م من القمة`);
 ok(info.len > 1000 && info.road > 15 && info.bridges >= 2 && info.stones >= 3 && info.rest >= 15, `درب القمة ${info.len} م، طرق ترابية ${info.road} كم، ${info.rest} نار استراحة`);
@@ -78,7 +78,7 @@ const tk = await G(() => { const W = window.__natta.WD, t = W.trackTarget(), h =
 ok(tk.icon === '🌿' && tk.items.length === 5 && tk.items.every((z) => z === 'thyme'), `البوصلة تدل على 🌿 (${tk.d} م)، و٥ باقات زعتر كلها بتلال الزعتر`);
 const picks = await G(() => { const W = window.__natta.WD, h = W.S.hero; let n = 0; for (const it of W.S.items.filter((i) => i.task === 'thyme')) { Object.assign(h, { x: it.x + 0.6, z: it.z, y: it.y, air: false, vx: 0, vz: 0, mode: 'walk' }); for (let i = 0; i < 6; i++) for (const e of W.sim.step(1 / 60, {})) if (Array.isArray(e) && e[0] === 'pick') n++; } return { n, have: W.have(W.S.tasks.find((t) => t.id === 'thyme')), obj: W.objective() }; });
 ok(picks.n === 5 && picks.have === 5 && picks.obj.includes('سلّم'), `🌿 جمع ${picks.n} باقات زعتر، والهدف: «${picks.obj}»`);
-const c0 = await G(() => { const W = window.__natta.WD, M = W.info.M, mw = W.S.vq.merW, h = W.S.hero; Object.assign(h, { x: M.x + (mw.x - M.x) * 0.72, z: M.z + (mw.z - M.z) * 0.72, y: M.HS, air: false, vx: 0, vz: 0, mode: 'walk' }); W.warm(h.x, h.z, h.y); return window.__natta.save.coins; });
+const c0 = await G(() => { const W = window.__natta.WD, M = W.info.M, mw = W.S.vq.merW, h = W.S.hero; Object.assign(h, { x: M.x + (mw.x - M.x) * (1 - 2.4 / Math.hypot(mw.x - M.x, mw.z - M.z)), z: M.z + (mw.z - M.z) * (1 - 2.4 / Math.hypot(mw.x - M.x, mw.z - M.z)), y: M.HS, air: false, vx: 0, vz: 0, mode: 'walk' }); W.warm(h.x, h.z, h.y); return window.__natta.save.coins; });
 const handed = await until(() => window.__natta.WD.S.tasks.find((t) => t.id === 'thyme').done && /سلّمت/.test(document.getElementById('bnTitle').textContent), 8000);
 const c1 = await G(() => window.__natta.save.coins);
 ok(handed && c1 >= c0 + 150, `🎁 سلّم الزعتر لأبو جاسم بالقمة: «${await G(() => document.getElementById('bnTitle').textContent)}» (+${c1 - c0} 🪙 مع مكافأة القمة)`);
@@ -107,8 +107,8 @@ await wait(800);
 await put(210, -60, { face: 0 });
 const free = await G(() => { const W = window.__natta.WD, h = W.S.hero, x0 = h.x, z0 = h.z; for (let i = 0; i < 180; i++) W.sim.step(1 / 60, { mx: -1, mz: 0.2, mag: 1 }); return [Math.hypot(h.x - x0, h.z - z0), W.G.groundKind(h.x, h.z, h.y)]; });
 ok(free[0] > 8, `يمشي بحرية بالسهل وبالغابة (${free[0].toFixed(1)} م، الأرض: ${free[1]})`);
-const cliff = await G(() => { const W = window.__natta.WD, M = W.info.M, h = W.S.hero, a = 200 * Math.PI / 180, r0 = 51; Object.assign(h, { x: M.x + Math.cos(a) * r0, z: M.z + Math.sin(a) * r0, air: false, vx: 0, vz: 0, mode: 'walk' }); h.y = W.G.H(h.x, h.z); const r1 = Math.hypot(h.x, h.z); for (let i = 0; i < 240; i++) W.sim.step(1 / 60, { mx: -Math.cos(a), mz: -Math.sin(a), mag: 1 }); return [r1, Math.hypot(h.x, h.z)]; });
-ok(cliff[1] > 46.5, `حزام الصخر حوالين المخروط ما ينصعد (${cliff[0].toFixed(1)} ← ${cliff[1].toFixed(1)} م من النص)`);
+const cliff = await G(() => { const W = window.__natta.WD, M = W.info.M, h = W.S.hero, a = 5 * Math.PI / 180, r0 = 51 * M.S; Object.assign(h, { x: M.x + Math.cos(a) * r0, z: M.z + Math.sin(a) * r0, air: false, vx: 0, vz: 0, mode: 'walk' }); h.y = W.G.H(h.x, h.z); const r1 = Math.hypot(h.x, h.z); for (let i = 0; i < 240; i++) W.sim.step(1 / 60, { mx: -Math.cos(a), mz: -Math.sin(a), mag: 1 }); return [r1, Math.hypot(h.x, h.z)]; });
+ok(cliff[1] > 46.5 * 1.8, `حزام الصخر حوالين المخروط ما ينصعد (${cliff[0].toFixed(1)} ← ${cliff[1].toFixed(1)} م من النص)`);
 const swim = await G(() => { const W = window.__natta.WD, sh = W.G.I.shBay, h = W.S.hero; Object.assign(h, { x: sh.x + 60, z: sh.z, y: W.G.SEA, air: false, vx: 0, vz: 0, mode: 'walk' }); for (let i = 0; i < 240; i++) W.sim.step(1 / 60, { mx: 1, mz: 0, mag: 1 }); return { swim: h.swim, y: +(h.y - W.G.SEA).toFixed(2), x: h.x - sh.x - 60, v: +h.speed.toFixed(2), st: 'st' in h }; });
 ok(swim.swim && swim.y < 0 && swim.x > 3 && swim.v > 1.2 && swim.v < 1.8 && !swim.st, `🏊 بالبحر يسبح بسرعة إنسان (${swim.v} م/ث، ${swim.x.toFixed(1)} م) وماكو عداد نفَس`);
 const gait = await G(() => { const W = window.__natta.WD, h = W.S.hero, f = W.G.I.fajr, sp = {}; for (const [k, mag] of [['walk', 0.58], ['jog', 0.86], ['run', 1]]) { Object.assign(h, { x: f.x - 10, z: f.z - 20, y: W.G.H(f.x - 10, f.z - 20), air: false, vx: 0, vz: 0, mode: 'walk', swim: false, hopPh: 0 }); let steps = 0; for (let i = 0; i < 240; i++) for (const e of W.sim.step(1 / 60, { mx: 0, mz: 1, mag })) if (Array.isArray(e) && e[0] === 'step') steps++; sp[k] = +h.speed.toFixed(2); sp[k + 'Cad'] = +(steps / 4).toFixed(1); } Object.assign(h, { x: f.x - 10, z: f.z - 20, y: W.G.H(f.x - 10, f.z - 20), air: false, vx: 0, vz: 0 }); const y0 = h.y; let top = 0; W.sim.step(1 / 60, { jump: true }); for (let i = 0; i < 90; i++) { W.sim.step(1 / 60, {}); top = Math.max(top, h.y - y0); } sp.jump = +top.toFixed(2); return sp; });
@@ -197,7 +197,7 @@ ok(await until(() => window.__natta.state === 'world', 5000), 'بعد العد �
 
 // 9) أبو جاسم بساحة القمة: يصيحك ويطلب غزال من وادي الغزلان (ماكو ريح ولا مظلة)
 ok(await G(() => document.getElementById('skip').hidden), 'ماكو زر «تخطّى» ولا ريح بالقمة');
-await G(() => { const W = window.__natta.WD, mw = W.S.vq.merW, M = W.info.M, h = W.S.hero; Object.assign(h, { x: M.x - 2, z: M.z + 2, y: M.HS, air: false, vx: 0, vz: 0 }); W.cam.yaw = Math.atan2(mw.z - h.z, mw.x - h.x); W.cam.init = false; });
+await G(() => { const W = window.__natta.WD, mw = W.S.vq.merW, M = W.info.M, h = W.S.hero; const ua = Math.atan2(mw.z - M.z, mw.x - M.x); Object.assign(h, { x: M.x + Math.cos(ua) * 8.5, z: M.z + Math.sin(ua) * 8.5, y: M.HS, air: false, vx: 0, vz: 0 }); W.cam.yaw = Math.atan2(mw.z - h.z, mw.x - h.x); W.cam.init = false; });
 await fast(1); await page.keyboard.down('KeyW');
 const met = await until(() => window.__natta.WD.S.vq.met, 15000);
 await page.keyboard.up('KeyW'); await fast(0);
@@ -235,7 +235,7 @@ await page.tap('#eCont', { force: true }); await wait(400);
 ok(await G(() => window.__natta.state === 'world' && /زعتر|محار|عسل|ريشة|سمچ|استكشف/.test(document.getElementById('vobj').textContent)), `يرجع للجزيرة ويكمل، والطلب الجاي من اللوحة: «${await G(() => document.getElementById('vobj').textContent)}»`);
 
 // 12) 🛒 دكان أبو جاسم: يشتري أدوات تفتح طرق، 🚡 حبل منزلق، 🧗 تسلّق، 🎣 صيد وبيع
-await G(() => { window.__natta.save.coins = 1000; window.__natta.save.tools = {}; window.__natta.WD.setTools({}); const W = window.__natta.WD, M = W.info.M, mw = W.S.vq.merW; Object.assign(W.S.hero, { x: M.x + (mw.x - M.x) * 0.78, z: M.z + (mw.z - M.z) * 0.78, y: M.HS, air: false, mode: 'walk' }); });
+await G(() => { window.__natta.save.coins = 1000; window.__natta.save.tools = {}; window.__natta.WD.setTools({}); const W = window.__natta.WD, M = W.info.M, mw = W.S.vq.merW; Object.assign(W.S.hero, { x: M.x + (mw.x - M.x) * (1 - 1.9 / Math.hypot(mw.x - M.x, mw.z - M.z)), z: M.z + (mw.z - M.z) * (1 - 1.9 / Math.hypot(mw.x - M.x, mw.z - M.z)), y: M.HS, air: false, mode: 'walk' }); });
 ok(await until(() => !document.getElementById('actBtn').hidden && document.getElementById('actBtn').textContent.includes('دكان'), 5000), '🛒 زر «دكان أبو جاسم» يطلع يمّه');
 await page.tap('#actBtn', { force: true });
 ok(await until(() => !document.getElementById('mshop').hidden, 4000), 'الدكان ينفتح');
@@ -351,6 +351,35 @@ ok(water.landed && water.mode === 'drive', `🏖️ لف ورجع طلع للش�
     return res;
   });
   ok(off.every((r) => r.ok && !r.flips && r.roll < 60), `🧗 البكي عبر ${off.filter((r) => r.ok).length}/${off.length} طرق وعرة وجدول (${off.map((r) => r.t + 'ث').join('، ')}) بلا انقلاب، أكثر ميلان ${Math.max(...off.map((r) => r.roll))}°`);
+}
+
+{ // 🏔️ طريق القمة: بوابة تسد بوجه اللي ما عنده طلب، وتنفتح للي جايب طلب كامل؛ والبكي يطلع دبابيس الشعر لحد الساحة
+  const sr = await G(() => {
+    const W = window.__natta.WD, S = W.sim.S, c = S.car, G2 = W.G, gt = G2.gate, M = W.info.M;
+    const road = G2.I.pavedRoads.find((r) => r.cls === 'summit'), P = road.pts, gi = P.findIndex((p) => Math.hypot(p.x - gt.x, p.z - gt.z) < 3);
+    let len = 0; for (let k = 1; k < P.length; k++) len += Math.hypot(P[k].x - P[k - 1].x, P[k].z - P[k - 1].z);
+    const t = S.tasks.find((q) => q.id === 'thyme'), got0 = t.got;
+    const drive = (ready, maxT) => {
+      S.hero.mode = 'drive'; c.driven = true; c.engine = true; t.got = ready ? t.def.need : 0;
+      const i0 = gi + 12, p = P[i0], q = P[i0 - 1]; W.sim.placeCar(p.x, p.z, Math.atan2(q.z - p.z, q.x - p.x)); W.cam.yaw = c.yaw; let k = i0; const ev = []; let flips = 0, tt = 0;
+      for (; tt < 60 * maxT; tt++) { let bd = 1e9; const k0 = k; for (let m = Math.max(0, k0 - 3); m <= k0 + 1; m++) { const d = Math.hypot(P[m].x - c.x, P[m].z - c.z); if (d < bd) { bd = d; k = m; } } const tg = k <= 1 ? { x: M.x, z: M.z } : P[Math.max(0, k - 2)]; let d = Math.atan2(tg.z - c.z, tg.x - c.x) - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); let crv = 0; for (let m = Math.max(1, k - 8); m < k; m++) { const a1 = Math.atan2(P[m].z - P[m + 1].z, P[m].x - P[m + 1].x), a2 = Math.atan2(P[m - 1].z - P[m].z, P[m - 1].x - P[m].x); crv = Math.max(crv, Math.abs(Math.atan2(Math.sin(a2 - a1), Math.cos(a2 - a1)))); }
+        const want = crv > 0.5 || k < 6 ? 14 : crv > 0.25 ? 24 : 40; for (const e of W.sim.step(1 / 60, { jx: Math.max(-1, Math.min(1, d * 2.5)), jy: c.vf * 3.6 < want ? 1 : -0.3 })) { ev.push(e[0]); if (e[0] === 'carFlip') flips++; }
+        if (Math.hypot(c.x - M.x, c.z - M.z) < M.RP - 3 && Math.abs(c.y - 0.53 - M.HS) < 1.5) break; }
+      return { along: (c.x - gt.x) * gt.dx + (c.z - gt.z) * gt.dz, plaza: Math.hypot(c.x - M.x, c.z - M.z) < M.RP - 3, t: +(tt / 60).toFixed(0), flips, gateEv: ev.includes('gate'), k };
+    };
+    const no = drive(false, 14), yes = drive(true, 200);
+    // البطل ماشي: البوابة ما تصدّه
+    S.hero.mode = 'walk'; W.sim.placeCar(gt.x + gt.dx * 40, gt.z + gt.dz * 40, 0); t.got = 0; const h = S.hero; Object.assign(h, { x: gt.x - gt.dx * 6, z: gt.z - gt.dz * 6, vx: 0, vz: 0, air: false }); h.y = G2.H(h.x, h.z);
+    for (let n = 0; n < 240; n++) W.sim.step(1 / 60, { mx: gt.dx, mz: gt.dz, mag: 1 });
+    const walk = (h.x - gt.x) * gt.dx + (h.z - gt.z) * gt.dz; t.got = got0;
+    const mud = G2.I.roads.filter((r) => r.pts.some((p) => p.mud)).length, mp = G2.I.roads.find((r) => r.pts.some((p) => p.mud)).pts.find((p) => p.mud);
+    return { len: Math.round(len), no, yes, walk: +walk.toFixed(1), dirt: G2.I.roads.length, mud, mudKind: G2.groundKind(mp.x, mp.z, G2.H(mp.x, mp.z)), HS: M.HS - G2.SEA, RP: M.RP };
+  });
+  ok(sr.HS > 470 && sr.RP >= 26, `🏔️ القمة صارت أعلى (${Math.round(sr.HS)} م) والساحة أوسع (نص قطر ${sr.RP} م)`);
+  ok(sr.no.along < 0 && sr.no.gateEv, `🚧 بلا طلب: البوابة سدّت (${sr.no.along.toFixed(1)} م قبلها) وطلع تنبيه`);
+  ok(sr.yes.plaza && !sr.yes.flips, `🚙 ويّا طلب كامل: انفتحت وطلع البكي دبابيس الشعر لحد ساحة القمة (${sr.yes.t} ث، طريق ${(sr.len / 1000).toFixed(1)} كم)`);
+  ok(sr.walk > 3, `🚶 البوابة للسيارات بس: الماشي يعبر (${sr.walk} م)`);
+  ok(sr.mud >= 3 && sr.mudKind === 'mud' && sr.dirt >= 20, `🟤 ${sr.dirt} طريق ترابي، و${sr.mud} بيها طين (الأرض «${sr.mudKind}»)`);
 }
 
 // 11ج) 🛣️ الطرق المعبّدة: شبكة تربط كل المناطق، جسور، لوحات، انحدار معقول، والأرض تحتها مضبوطة
