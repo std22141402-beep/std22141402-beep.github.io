@@ -651,7 +651,10 @@ export function buildGeo(map = NATTA_ISLAND) {
       else if (it.t === 'cafe') tall.push({ x: it.x, z: it.z, r: 3, y0: 0, y1: 3.1 });
       else if (it.t === 'pavilion') tall.push({ x: 0, z: 0, r: 9.9, y0: 6.8, y1: 13.8 });
     }
-    return { R, PADS, PAD_W, PAD_L, Y, ORB, PERIOD, items, col, people, pos, floorAt, board, spawn, tall };
+    // 🎆 «الرجعة للسما»: لمن تنطلق شعلة، المحاكاة تقود الجزيرة بنفسها (live)؛ وإلا تمشي بمسارها الهادي (pos)
+    const live = { on: false, x: 0, z: 0, y: Y, vx: 0, vz: 0, vy: 0 }, BOTTOM = 101; // راس الصخرة تحتها بـ 101 م (منه يتدلّى حبل السلّة)
+    const now = (t) => (live.on ? live : pos(t));
+    return { R, PADS, PAD_W, PAD_L, Y, ORB, PERIOD, items, col, people, pos, now, live, BOTTOM, floorAt, board, spawn, tall };
   })();
   return {
     SKY, gate, CAR_F,

@@ -115,10 +115,37 @@ export function createSkyView({ scene, G, sim, mapShot, makeBoard }) {
   // ---------------- الناس اللي ينتظرون
   const LOOKS = ['#D8CDB8', '#F4F1EA', '#CFE0E8', '#E9E2D0', '#B9C7B1', '#F2E8D5', '#D6C7E8', '#F7D9C4'], SH = ['#C8102E', '#F4F1EA', '#1E1E1E'];
   const people = SKY.people.map((p, i) => { const m = makeMan({ thobe: LOOKS[i % LOOKS.length], bisht: i % 5 === 0 ? '#2D3A4E' : null, shmagh: SH[i % 3], beard: i % 3 ? '#3A3430' : 'none', beads: i % 4 === 0 }); m.root.position.set(p.x, 0, p.z); m.root.rotation.y = -p.face + Math.PI / 2; root.add(m.root); return { m, p }; });
+  // ---------------- 🎆 الرجعة للسما: عمود الشعلة الذهبية، والحبل الذهبي، والسلّة
+  const goldM = new MeshPhongMaterial({ color: '#E9B949', emissive: '#7A5200', shininess: 90, fog: false });
+  const rope = new Mesh(new CylinderGeometry(0.09, 0.09, 1, 6, 1, true), goldM); rope.visible = false; scene.add(rope);
+  const basket = new Group(); scene.add(basket); basket.visible = false;
+  basket.add(new Mesh(merge([
+    paint(new CylinderGeometry(1.35, 1.1, 1.05, 20, 3, true), (c, x, y, z) => mix(c, '#8A5A32', '#C08A4E', (Math.sin(Math.atan2(z, x) * 20 + y * 9) + 1) / 2)),
+    tf(paint(new CylinderGeometry(1.1, 1.1, 0.08, 20), '#6B4528'), 0, -0.5, 0),
+    tf(paint(new TorusGeometry(1.35, 0.08, 6, 24), '#E9B949'), 0, 0.53, 0, Math.PI / 2),
+    ...[0, 1, 2, 3].map((k) => { const a = (k / 4) * TAU; return tf(paint(new CylinderGeometry(0.03, 0.03, 2.6, 4), '#E9B949'), Math.cos(a) * 0.68, 1.75, Math.sin(a) * 0.68, Math.sin(a) * 0.48, 0, -Math.cos(a) * 0.48); }),
+    tf(paint(new TorusGeometry(0.16, 0.05, 6, 12), '#E9B949'), 0, 3.0, 0),
+  ]), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, fog: false })));
+  basket.children[0].position.y = 0.55;
+  const beam = new Mesh(new CylinderGeometry(0.9, 1.5, 1, 12, 1, true), new MeshBasicMaterial({ color: '#FFC43D', transparent: true, opacity: 0.3, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false }));
+  beam.visible = false; scene.add(beam);
+  const spark = new Mesh(new SphereGeometry(1.4, 12, 10), new MeshBasicMaterial({ color: '#FFF3B0', transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false, fog: false })); spark.visible = false; scene.add(spark);
+  function updateFlare(t, pos) {
+    const F = sim.S.flare, show = F && F.x != null && F.st !== 'ready' && F.st !== 'done';
+    beam.visible = spark.visible = !!show && (F.st === 'coming' || F.st === 'lower' || F.st === 'wait');
+    if (beam.visible) { const hgt = 900; beam.scale.set(1 + Math.sin(t * 6) * 0.08, hgt, 1 + Math.sin(t * 6) * 0.08); beam.position.set(F.x, F.gy + hgt / 2, F.z); beam.material.opacity = 0.22 + Math.sin(t * 4) * 0.07; spark.position.set(F.x, F.gy + 3.2 + Math.sin(t * 3) * 0.4, F.z); spark.scale.setScalar(0.32 + Math.sin(t * 9) * 0.08); }
+    const hang = !!show && (F.st === 'lower' || F.st === 'wait' || F.st === 'lift' || F.st === 'retract');
+    rope.visible = basket.visible = hang;
+    if (hang) {
+      const tx = pos.x, ty = pos.y - SKY.BOTTOM, tz = pos.z, bx = F.x, by = F.by + 3.1, bz = F.z, L = Math.hypot(tx - bx, ty - by, tz - bz);
+      rope.position.set((tx + bx) / 2, (ty + by) / 2, (tz + bz) / 2); rope.scale.set(1, Math.max(0.1, L), 1); rope.lookAt(tx, ty, tz); rope.rotateX(Math.PI / 2);
+      basket.position.set(F.x, F.by, F.z); basket.rotation.y = t * 0.3; basket.rotation.z = F.st === 'lift' ? Math.sin(t * 1.7) * 0.04 : 0;
+    }
+  }
   // ---------------- التحديث
   let near = false;
   function update(t, dt, cam) {
-    const pos = SKY.pos(sim.S.t); root.position.set(pos.x, pos.y, pos.z);
+    const pos = SKY.now(sim.S.t); root.position.set(pos.x, pos.y, pos.z); updateFlare(t, pos);
     const dx = cam.x - pos.x, dy = cam.y - pos.y, dz = cam.z - pos.z, d = Math.hypot(dx, dy, dz); near = d < 450;
     for (const f of fans) f.rotation.y += dt * 9;
     flames.forEach((f, i) => { f.material.opacity = (i % 2 ? 0.55 : 0.5) + Math.sin(t * 20 + i) * 0.06 + Math.sin(t * 31 + i * 2) * 0.03; }); // يرفرف (الشفافية)

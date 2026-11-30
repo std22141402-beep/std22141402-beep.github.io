@@ -23,7 +23,7 @@ export const SPECIES = {
   // 🍒 كرز: جذع بني محمر ناعم، أغصان مفتوحة، تاج زهر وردي (ربيع) بيه ورق أخضر وعناقيد كرز حمرة
   cherry: {
     name: 'كرز', icon: '🍒', coll: 0.3, scale: 1, sway: [0.0035, 2.5],
-    zones: { village: 0.22, valley: 0.18, falls: 0.14, fajr: 0.12 }, wild: 0.01,
+    zones: { village: 0.22, valley: 0.18, falls: 0.14 }, wild: 0.01,
     near(seed) {
       const r = rng(seed), P = [paint(tf(new CylinderGeometry(0.17, 0.28, 3.0, 7), 0, 1.5, 0), '#6E3B2E')];
       const br = [[1, 0.2], [-0.7, 0.8], [-0.3, -1], [0.8, -0.6]];
@@ -40,7 +40,7 @@ export const SPECIES = {
   // 🍊 برتقال: جذع قصير، تاج مدوّر كثيف أخضر غامق لمّاع، وبرتقال منثور عالتاج
   orange: {
     name: 'برتقال', icon: '🍊', coll: 0.26, scale: 1, sway: [0.0025, 1.6],
-    zones: { groves: 0.24, village: 0.16, bay: 0.08, fajr: 0.1 }, wild: 0.006,
+    zones: { groves: 0.24, village: 0.16, bay: 0.08 }, wild: 0.006,
     near(seed) {
       const r = rng(seed), P = [paint(tf(new CylinderGeometry(0.13, 0.2, 1.6, 6), 0, 0.8, 0), '#5B4433')];
       for (const a of [0.4, 2.5, 4.4]) P.push(paint(tf(new CylinderGeometry(0.05, 0.09, 1.2, 5), Math.cos(a) * 0.3, 1.8, Math.sin(a) * 0.3, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5), '#5B4433'));

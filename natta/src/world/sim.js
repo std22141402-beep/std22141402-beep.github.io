@@ -158,7 +158,7 @@ export function createSim(G, opts = {}) {
   }
   // ================================================================ 🏝️☁️ ساحة السماء والقفز بالمظلة
   const SKY = G.SKY;
-  function skyPlace(h) { const p = SKY.pos(S.t); h.x = p.x + h.lx; h.z = p.z + h.lz; h.y = p.y + (h.hy || 0); }
+  function skyPlace(h) { const p = SKY.now(S.t); h.x = p.x + h.lx; h.z = p.z + h.lz; h.y = p.y + (h.hy || 0); }
   function enterSky() {
     const h = S.hero; S.summit = null; S.carry = null;
     const sp = SKY.spawn; Object.assign(h, { mode: 'sky', lx: sp.x, lz: sp.z, hy: 0, vx: 0, vy: 0, vz: 0, air: false, face: sp.face, speed: 0, chute: 0, rot: 0, skyGlide: false, swim: false });
@@ -177,7 +177,7 @@ export function createSim(G, opts = {}) {
     for (const pa of SKY.PADS) { const u = nx * Math.cos(pa) + nz * Math.sin(pa), v = -nx * Math.sin(pa) + nz * Math.cos(pa); if (u > SKY.R - 6 && Math.abs(v) < SKY.PAD_W) { onPad = { pa, u, v }; break; } }
     if (onPad) {
       const lim = SKY.PAD_W - 0.35; if (onPad.u > SKY.R - 1 && Math.abs(onPad.v) > lim) { const v = Math.sign(onPad.v) * lim; nx = Math.cos(onPad.pa) * onPad.u - Math.sin(onPad.pa) * v; nz = Math.sin(onPad.pa) * onPad.u + Math.cos(onPad.pa) * v; }
-      if (onPad.u > SKY.R + SKY.PAD_L) { h.lx = nx; h.lz = nz; skyPlace(h); const p = SKY.pos(S.t); h.mode = 'skyfall'; h.air = true; h.vx += p.vx; h.vz += p.vz; h.vy = Math.max(h.vy || 0, 0.5); S.sky.jumped = true; emit('skyJump'); return; }
+      if (onPad.u > SKY.R + SKY.PAD_L) { h.lx = nx; h.lz = nz; skyPlace(h); const p = SKY.now(S.t); h.mode = 'skyfall'; h.air = true; h.vx += p.vx; h.vz += p.vz; h.vy = Math.max(h.vy || 0, 0.5); S.sky.jumped = true; emit('skyJump'); return; }
     } else if (r > SKY.R - 0.7) { nx *= (SKY.R - 0.7) / r; nz *= (SKY.R - 0.7) / r; }
     // درجات الجناح: تصعدها وتنزلها مشي (بنعومة)، وما تدخل بيها
     const fl = SKY.floorAt(nx, nz);
@@ -222,6 +222,7 @@ export function createSim(G, opts = {}) {
     if (h.y <= floor) { h.y = floor; h.vy = 0; h.vx *= 0.2; h.vz *= 0.2; h.rot = 0; h.chute = 0; h.landT = 0.35; h.mode = 'walk'; h.air = false; h.surf = s.kind; h.skyGlide = false; S.sky && (S.sky.landed = { x: h.x, z: h.z }); S.drop = { x: h.x + Math.cos(h.face) * 1.2, z: h.z + Math.sin(h.face) * 1.2, t: 0, face: h.face }; emit(['land', 1]); emit('skyLand'); }
   }
   function stepHero(h, c, dt) {
+    if (h.mode === 'basket') { h.speed = 0; return; } // 🧺 بالسلّة: stepFlare يشيلك
     if (h.mode === 'sky') return stepSky(h, c, dt);
     if (h.mode === 'skyfall') return stepSkyFall(h, c, dt);
     if (h.mode === 'glide' && h.skyGlide) return stepSkyGlide(h, c, dt);
@@ -645,7 +646,7 @@ export function createSim(G, opts = {}) {
     if (!vq.called && dm < 24 && Math.abs(h.y - merchant.y) < 8) { vq.called = true; emit('call'); }
     if (!vq.met && dm < 4.2) { vq.met = true; S.boardRead = true; /* أبو جاسم يگلّك طلباته بنفسه (لو ما قريت لوحة السماء) */ S.focus = { t: 3.4, dist: 6.2, x: (h.x + vq.merW.x) / 2, z: (h.z + vq.merW.z) / 2, yaw: talkYaw, talk: true }; emit('meet'); }
     if (dm < 3.6 && Math.abs(h.y - merchant.y) < 3 && cDone()) { // 📦 عقد اليوم: كله دفعة وحدة
-      const C = S.contract; C.delivered = true; if (S.track && S.track.startsWith('c:')) S.track = null;
+      const C = S.contract; C.delivered = true; S.flare = null; if (S.track && S.track.startsWith('c:')) S.track = null;
       S.focus = { t: 3.6, dist: 6.4, x: (h.x + vq.merW.x) / 2, z: (h.z + vq.merW.z) / 2, yaw: talkYaw, talk: true };
       emit(['contract', C.pay.total, C.pay.base, C.pay.bonus]);
     }
@@ -719,7 +720,7 @@ export function createSim(G, opts = {}) {
     (sn.items || '').split('').forEach((c, i) => { if (S.items[i]) S.items[i].taken = c === '1'; });
     if (S.tasks.every((t) => t.done)) { for (const t of S.tasks) { t.got = 0; t.done = false; } for (const it of S.items) it.taken = false; } // كمّلت كلشي: طلبات جديدة
     S.fish = sn.fish || 0; S.track = sn.track || null; S.boardRead = !!sn.board;
-    { const C = S.contract, ct = sn.ct; if (C && ct && ct.day === C.day) { (ct.taken || '').split('').forEach((c, i) => { if (C.items[i]) C.items[i].taken = c === '1'; }); for (const k in C.got) C.got[k] = (ct.got && ct.got[k]) || 0; C.delivered = !!ct.done; } else if (S.track && S.track.startsWith('c:')) S.track = null; } // عقد اليوم (إذا نفس اليوم)
+    { const C = S.contract, ct = sn.ct; if (C && ct && ct.day === C.day) { (ct.taken || '').split('').forEach((c, i) => { if (C.items[i]) C.items[i].taken = c === '1'; }); for (const k in C.got) C.got[k] = (ct.got && ct.got[k]) || 0; C.delivered = !!ct.done; if (cDone()) S.flare = { st: 'ready' }; } else if (S.track && S.track.startsWith('c:')) S.track = null; } // عقد اليوم (إذا نفس اليوم)
     Object.assign(vq, { met: !!sn.vq.met, called: !!sn.vq.called, delivered: !!sn.vq.delivered });
     if (sn.climbDone) S.climb.done = true;
     (sn.coins || '').split('').forEach((c, i) => { if (S.coins[i]) S.coins[i].taken = c === '1'; }); S.coinsGot = sn.coinsGot || 0;
@@ -738,6 +739,8 @@ export function createSim(G, opts = {}) {
     if (kind === 'chute') { openChute(S.hero); return true; }
     if (kind === 'cpick') { const it = S.contract && S.contract.items[+n]; if (!it || it.taken || S.hero.mode !== 'walk') return false; S.chan = { i: +n, t: 0, dur: TIERS[it.tier].chan }; emit(['chanStart', it.order]); return true; }
     if (kind === 'chan') return true; // دا يشتغل
+    if (kind === 'flare') return fireFlare();
+    if (kind === 'basket') return boardBasket();
     if (kind === 'zip') { const z = G.zips[+n]; if (z && S.hero.mode === 'walk') startZip(z); return true; }
     if (kind === 'rope') { const a = G.anchors[+n]; if (!a) return false; if (!S.tools.rope) { emit(['needTool', 'rope']); return false; } if (S.hero.mode === 'walk') startClimb(a); return true; }
     if (kind === 'fish') { const w = fishWater(S.hero); if (!S.tools.rod) { emit(['needTool', 'rod']); return false; } if (w) startFish(w); return true; }
@@ -759,6 +762,8 @@ export function createSim(G, opts = {}) {
     if (canEnter(h)) return { id: 'car', label: '🚙 اركب البكي', r: 1.9 };
     let best = null, bd = 1e9;
     if (S.contract && !S.contract.delivered) S.contract.items.forEach((it, i) => { if (it.taken || S.contract.got[it.order] >= S.contract.c.orders.find((q) => q.id === it.order).need) return; const d = Math.hypot(h.x - it.x, h.z - it.z); if (d < 2.6 && d < bd && Math.abs(h.y - it.y) < 2.2) { bd = d; const o = ORD[it.order]; best = { id: 'cpick:' + i, label: `${HOW[o.how].label} ${o.icon}`, r: 2.6 }; } });
+    if (S.flare && S.flare.st === 'wait') { const d = Math.hypot(h.x - S.flare.x, h.z - S.flare.z); if (d < 3.2 && Math.abs(h.y - S.flare.gy) < 2.5 && d < bd) { bd = d; best = { id: 'basket', label: '🧺 اركب السلّة وارجع للسما', r: 3.2 }; } }
+    if (!best && S.flare && S.flare.st === 'ready') best = { id: 'flare', label: '🎆 أطلق الشعلة الذهبية', r: 0 };
     if (S.summit && S.summit.phase === 'wait') {
       for (const it of M.plaza.inter) { const d = Math.hypot(h.x - it.x, h.z - it.z); if (d < it.r && d < bd) { bd = d; best = it; } }
       for (const z of G.zips) { const d = Math.hypot(h.x - z.stand.x, h.z - z.stand.z); if (d < 2.4 && d < bd) { bd = d; best = { id: 'zip:' + z.i, label: `🚡 ${z.name} ${z.icon}`, r: 2.4 }; } }
@@ -774,7 +779,12 @@ export function createSim(G, opts = {}) {
     const h = S.hero, vq = S.vq;
     if (h.mode === 'faint') return '😵 …';
     { const C = S.contract, q = C && !C.delivered && S.track && S.track.startsWith('c:') && C.c.orders.find((o) => o.id === S.track.slice(2));
-      if (cDone() && h.mode === 'walk' && !(vq.caught && !vq.delivered)) return '📦 عقد اليوم كامل! سلّمه لأبو جاسم بالقمة 🏔️ (دفعة وحدة)';
+      const F = S.flare;
+      if (h.mode === 'basket') return '⬆️ السلّة تصعد… راجع للسما ☁️';
+      if (F && F.st === 'coming') { const p = SKY.now(S.t), d = Math.hypot(p.x - F.x, p.z - F.z); return `☁️ الجزيرة العايمة جايتك (${Math.round(d)} م) — اثبت يم شعلتك 🎆`; }
+      if (F && F.st === 'lower') return '🧺 السلّة نازلة بالحبل الذهبي…';
+      if (F && F.st === 'wait') return `🧺 السلّة نزلت! اركبها وارجع للسما (${Math.max(0, Math.ceil(FL.WAIT - F.t))} ث)`;
+      if (cDone() && h.mode === 'walk' && !(vq.caught && !vq.delivered)) return '🎆 العقد كامل! أطلق الشعلة الذهبية وارجع للسما (×1.5) — أو سلّمه بالقمة 🏔️';
       if (q) { const o = ORD[q.id], zn = (G.I.zones.find((z) => z.id === o.zones[0]) || {}).name || '';
         if (h.mode === 'sky') return `🪂 نط من منصة وانزل يم ${zn} — تدوّر على ${o.icon} ${o.name}`;
         if (h.mode === 'walk') return C.got[q.id] >= q.need ? '📦 كمّلته — شوف باقي العقد بلوحة الطلبات 📜' : `🔎 ${o.icon} ${o.name} ${C.got[q.id]}/${q.need} — ${o.hint}`; } }
@@ -795,7 +805,7 @@ export function createSim(G, opts = {}) {
   function loadContract(day = dayKey(), live = {}) {
     const c = makeContract(day, G.I.zones, live); if (!c) return null;
     S.contract = { day, c, items: spawnContract(G, c, day), got: Object.fromEntries(c.orders.map((q) => [q.id, 0])), delivered: false, pay: contractPay(c) };
-    S.chan = null; return S.contract;
+    S.chan = null; S.flare = null; SKY.live.on = false; return S.contract;
   }
   const cDone = () => { const C = S.contract; return !!C && !C.delivered && C.c.orders.every((q) => C.got[q.id] >= q.need); };
   /** التقاط غرض عقد: يحتاج ثواني (حسب الندرة)، وإذا تحرّكت بعيد ينقطع */
@@ -806,7 +816,53 @@ export function createSim(G, opts = {}) {
     ch.t += dt; if (ch.t < ch.dur) return;
     S.chan = null; it.taken = true; const C = S.contract, q = C.c.orders.find((o) => o.id === it.order);
     C.got[it.order] = Math.min(q.need, C.got[it.order] + 1);
-    emit(['cpick', it.order, C.got[it.order], q.need, cDone()]);
+    const full = cDone(); if (full && !S.flare) S.flare = { st: 'ready' }; // 🎆 أخذت الشعلة الذهبية
+    emit(['cpick', it.order, C.got[it.order], q.need, full]);
+  }
+  // ================================================================ 🎆 «الرجعة للسما»: شعلة ذهبية ← الجزيرة العايمة تجيك ← سلّة بحبل ذهبي ← ترجع فوك وتسلّم لأبو جاسم
+  const FL = { SPEED_MIN: 8, SPEED_MAX: 40, ETA: 60, WAIT: 45, LOWER: 9, LIFT: 15, DESC: 2200 };
+  function hoverYAt(x, z) { let m = G.SEA; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) m = Math.max(m, G.H(x + i * 42, z + j * 42)); return m + SKY.BOTTOM + 230; }
+  function fireFlare() {
+    const h = S.hero, F = S.flare; if (!F || F.st !== 'ready' || h.mode !== 'walk' || h.air) return false;
+    const gy = G.H(h.x, h.z);
+    Object.assign(F, { st: 'coming', x: h.x, z: h.z, gy, hoverY: hoverYAt(h.x, h.z), t: 0, by: 0 });
+    const p = SKY.now(S.t); { const d0 = Math.hypot(p.x - F.x, p.z - F.z); F.v = clamp(d0 / FL.ETA, FL.SPEED_MIN, FL.SPEED_MAX) + 3; F.eta = Math.round(d0 / F.v + 12); } // سرعة ثابتة: توصل بحدود دقيقة
+    emit(['flareFire', F.eta]); return true;
+  }
+  /** الجزيرة: إذا اكو شعلة تروح يمّها وتنزل؛ بعد ما تخلص ترجع لمسارها الهادي وترتفع */
+  function stepSkyIsland(dt) {
+    const L = SKY.live, F = S.flare, busy = F && (F.st === 'coming' || F.st === 'lower' || F.st === 'wait' || F.st === 'lift');
+    if (!busy && !L.on) return;
+    if (!L.on) { const p = SKY.pos(S.t); Object.assign(L, { on: true, x: p.x, z: p.z, y: p.y, vx: p.vx, vz: p.vz, vy: 0 }); }
+    const home = busy ? null : SKY.pos(S.t), tx = busy ? F.x : home.x, tz = busy ? F.z : home.z;
+    const dx = tx - L.x, dz = tz - L.z, d = Math.hypot(dx, dz) || 1e-6;
+    const vmax = busy ? F.v || 20 : 14, v = Math.min(vmax, d * 0.5);
+    const k = 1 - Math.exp(-dt * 1.2); L.vx += ((dx / d) * v - L.vx) * k; L.vz += ((dz / d) * v - L.vz) * k;
+    L.x += L.vx * dt; L.z += L.vz * dt;
+    const wy = busy ? (d < FL.DESC ? F.hoverY : SKY.Y) : SKY.Y, dy = wy - L.y;
+    L.vy += (clamp(dy * 0.45, -50, 26) - L.vy) * (1 - Math.exp(-dt * 1.2)); L.y += L.vy * dt;
+    if (!busy && d < 6 && Math.abs(dy) < 3) { L.on = false; } // رجعت لمسارها
+  }
+  function stepFlare(dt) {
+    const F = S.flare, h = S.hero; if (!F) return; F.t += dt;
+    const L = SKY.live, top = () => L.y - SKY.BOTTOM;
+    if (F.st === 'coming') { if (L.on && Math.hypot(L.x - F.x, L.z - F.z) < 14 && Math.abs(L.y - F.hoverY) < 6) { F.st = 'lower'; F.t = 0; F.by = top(); emit('basketDown'); } return; }
+    if (F.st === 'lower') { F.by = lerp(top(), F.gy, smooth(0, FL.LOWER, F.t)); if (F.t >= FL.LOWER) { F.st = 'wait'; F.t = 0; F.by = F.gy; emit('basketLand'); } return; }
+    if (F.st === 'wait') { F.by = F.gy; if (F.t > FL.WAIT) { F.st = 'retract'; F.t = 0; emit('basketGone'); } return; }
+    if (F.st === 'retract') { F.by = lerp(F.gy, top(), smooth(0, FL.LOWER, F.t)); if (F.t >= FL.LOWER) { F.st = cDone() ? 'ready' : null; if (!F.st) S.flare = null; } return; }
+    if (F.st === 'lift') {
+      F.by = Math.min(top(), F.by + dt * FL.LIFT); Object.assign(h, { x: F.x, z: F.z, y: F.by + 0.25, vx: 0, vy: 0, vz: 0 });
+      if (F.by >= top() - 0.5) { // ☁️ وصلت فوك: فتحة بنص الجزيرة، وأبو جاسم يستلم
+        F.st = 'done'; enterSky(); const C = S.contract; C.delivered = true; if (S.track && S.track.startsWith('c:')) S.track = null;
+        const tot = Math.round(C.pay.total * 1.5); emit(['contract', tot, C.pay.base, C.pay.bonus + (tot - C.pay.total), 'sky']); S.flare = null;
+      }
+    }
+  }
+  /** تركب السلّة: بس إذا عقدك كامل (وإلا الحبل يطردك) */
+  function boardBasket() {
+    const F = S.flare, h = S.hero; if (!F || F.st !== 'wait') return false;
+    if (!cDone()) { emit('ropeDeny'); return false; }
+    F.st = 'lift'; F.t = 0; h.mode = 'basket'; h.air = true; h.vx = h.vz = h.vy = 0; h.speed = 0; S.chan = null; emit('basketUp'); return true;
   }
   function contractTarget() {
     const C = S.contract, h = S.hero; if (!C || C.delivered) return null;
@@ -838,7 +894,7 @@ export function createSim(G, opts = {}) {
     const h = S.hero; if (!h) return [];
     stepHero(h, cmd || {}, dt);
     if (h.mode !== 'drive' && h.mode !== 'getin' && h.mode !== 'getout') for (const e of VEH.step(dt, {})) if (e[0] === 'carFlip') emit(e); // البكي واكف (أو يتدحرج وحده)
-    stepChan(dt);
+    stepChan(dt); stepFlare(dt); stepSkyIsland(dt);
     updateSummit(dt);
     if (!S.summit && !S.carry) S.wind = Math.max(0, S.wind - dt * 0.35);
     updateBeasts(dt);
@@ -850,5 +906,5 @@ export function createSim(G, opts = {}) {
   }
   S.tools = {}; S.fish = 0; S.tasks = []; S.items = [];
   const setTrack = (id) => { S.track = id; };
-  return { S, ents, beasts, gz, merchant, enterSky, loadContract, contractTarget, cDone, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
+  return { S, ents, beasts, gz, merchant, enterSky, loadContract, contractTarget, cDone, fireFlare, boardBasket, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
 }

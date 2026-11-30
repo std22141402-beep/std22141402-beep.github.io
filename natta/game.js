@@ -3414,7 +3414,7 @@
   /** 💾 يحفظ الرحلة بالجهاز (مكانك، الطلبات، الأغراض، الخريطة) */
   function saveWorld() {
     if (!WS || !WD || !WD.S.hero) return;
-    try { payCoins(); const hm = WD.S.hero.mode; if (hm === 'sky' || hm === 'skyfall' || (hm === 'glide' && WD.S.hero.skyGlide)) return; const sn = WD.snapshot(); if (!sn) return; sn.at = Date.now(); sn.trail = WS.trail.slice(-3000); save.ws = sn; WS.saveT = 0; persist(); } catch (e) { console.warn('save', e); }
+    try { payCoins(); const sn = WD.snapshot(); if (!sn) return; sn.at = Date.now(); sn.trail = WS.trail.slice(-3000); save.ws = sn; WS.saveT = 0; persist(); } catch (e) { console.warn('save', e); }
   }
   function payCoins() { const S3 = WD.S, due = Math.max(0, S3.coinsGot - WS.paid); if (due) { save.coins += due; WS.paid += due; persist(); } return due; }
   function leaveWorld() {
@@ -3524,16 +3524,23 @@
       case 'cpick': { // 📦 غرض من عقد اليوم
         const o = self.NattaWorld3D.orders.byId[a[0]], T = self.NattaWorld3D.orders.TIERS[o.tier]; Sfx.coin(); Sfx.mission();
         sparkleAt(h.x, h.y + 1.2, h.z, [T.color, '#FFF6C4', '#FFD23F'], 'star', 10 + o.tier * 6);
-        if (a[4]) banner('📦', 'عقد اليوم كامل!', 'سلّمه لأبو جاسم بالقمة 🏔️ دفعة وحدة', 'gold', 3600);
+        if (a[4]) banner('🎆', 'عقد اليوم كامل!', 'أخذت الشعلة الذهبية: أطلقها وارجع للسما ☁️ (أو سلّم بالقمة)', 'gold', 4200);
         else if (a[1] >= a[2]) banner(o.icon, `${T.dot} كمّلت: ${o.name}`, 'شوف باقي العقد بلوحة الطلبات 📜', 'gold', 2600);
         else toast(`${o.icon} ${o.name} ${a[1]}/${a[2]} 🎒`, 1800);
         saveWorld(); break;
       }
+      case 'flareFire': Sfx.whoosh(); Sfx.reward && Sfx.reward(); shake = 0.15; banner('🎆', 'أطلقت الشعلة الذهبية!', `الجزيرة العايمة جايتك (~${a[0]} ث) — اثبت واحمي نفسك`, 'gold', 3600); break;
+      case 'basketDown': Sfx.whoosh(); toast('🧺 السلّة دا تنزل بالحبل الذهبي…', 2200); break;
+      case 'basketLand': Sfx.thud(); banner('🧺', 'السلّة نزلت!', 'اركبها وارجع للسما ☁️', 'gold', 2600); break;
+      case 'basketGone': toast('🧺 السلّة رجعت فوك… أطلق الشعلة مرة ثانية', 2600); break;
+      case 'basketUp': Sfx.gust(); Music.celebrate && Music.celebrate(); banner('⬆️', 'راجع للسما!', 'تمسّك بالسلّة 🧺', 'gold', 2400); break;
+      case 'ropeDeny': toast('🪢 الحبل الذهبي بس للي عقده كامل', 2200); break;
       case 'contract': {
         save.coins += a[0]; save.contracts = (save.contracts || 0) + 1; persist(); Sfx.reward(); Music.celebrate();
-        banner('💰', 'سلّمت عقد اليوم!', `+${a[0].toLocaleString('en')} 🪙 (منها ${a[2].toLocaleString('en')} مكافأة التكميل)`, 'gold', 3800);
-        say('الله يبارك بيك! 📦 الست أغراض كلهن… هاي فلوسك دفعة وحدة، وباچر عندي عقد غيره 🌅');
-        const mw = S3.vq.merW; sparkleAt(mw.x, h.y + 1.7, mw.z, ['#FFD23F', '#FFB703'], 'coin', 30, 1.5);
+        if (a[3] === 'sky') { banner('☁️', 'رجعت للسما!', `+${a[0].toLocaleString('en')} 🪙 — مكافأة الرجعة ×1.5`, 'gold', 4200); say('هلا بالبطل الراجع! ☁️ نزلت من السما وجبت العقد كامل ورجعت… هاي فلوسك ونص 💰'); sparkleAt(h.x, h.y + 1.7, h.z, ['#FFD23F', '#FFB703'], 'coin', 36, 1.6); }
+        else { banner('💰', 'سلّمت عقد اليوم!', `+${a[0].toLocaleString('en')} 🪙 (منها ${a[2].toLocaleString('en')} مكافأة التكميل)`, 'gold', 3800);
+          say('الله يبارك بيك! 📦 الست أغراض كلهن… هاي فلوسك دفعة وحدة، وباچر عندي عقد غيره 🌅');
+          const mw = S3.vq.merW; sparkleAt(mw.x, h.y + 1.7, mw.z, ['#FFD23F', '#FFB703'], 'coin', 30, 1.5); }
         saveWorld(); break;
       }
       case 'pick': {

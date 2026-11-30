@@ -536,10 +536,10 @@ export function createView(cfg, G, sim) {
   function updateCamera(dt) {
     const h = S.hero; if (!h) return;
     if (S.scope) { const ex = M.x + RP + 4.75, ey = HS + 1.45, ez = M.z, yaw = cam.scopeYaw, pt = cam.scopePitch; cam.pos.set(ex, ey, ez); cam.tgt.set(ex + Math.cos(yaw) * 100 * Math.cos(pt), ey + Math.sin(pt) * 100, ez + Math.sin(yaw) * 100 * Math.cos(pt)); return; }
-    const f = S.focus, story = h.mode === 'lift' || h.mode === 'carry' || h.mode === 'zip', glide = h.mode === 'glide' || h.mode === 'skyfall', skyG = h.mode === 'glide' && h.skyGlide, onSky = h.mode === 'sky';
+    const f = S.focus, story = h.mode === 'lift' || h.mode === 'carry' || h.mode === 'zip' || h.mode === 'basket', glide = h.mode === 'glide' || h.mode === 'skyfall', skyG = h.mode === 'glide' && h.skyGlide, onSky = h.mode === 'sky';
     _ct.set(f && f.x != null ? f.x : h.x, h.y + (skyG ? 2.3 : story || glide ? 0.9 : h.mode === 'zip' ? 1.6 : 1.42), f && f.z != null ? f.z : h.z); // نباوع على صدر/كتوف إنسان 1.72 م
     // ☁️ فوك الجزيرة العايمة: الكاميرا تمشي ويّاها بالضبط (بلا تأخير ولا رجفة)، والتنعيم بس لحركتك إنت عليها
-    const SKYP = onSky ? G.SKY.pos(S.t) : null;
+    const SKYP = onSky ? { ...G.SKY.now(S.t) } : null; // نسخة (مو مرجع) حتى نحسب الفرق بين فريمين
     if (SKYP && cam.skyP && cam.init) { const ddx = SKYP.x - cam.skyP.x, ddy = SKYP.y - cam.skyP.y, ddz = SKYP.z - cam.skyP.z; cam.tgt.x += ddx; cam.tgt.y += ddy; cam.tgt.z += ddz;  }
     cam.skyP = SKYP;
     const floorAt = (x, z) => { if (SKYP) { const lx = x - SKYP.x, lz = z - SKYP.z; if (lx * lx + lz * lz < (G.SKY.R + G.SKY.PAD_L + 2) ** 2) return SKYP.y + G.SKY.floorAt(lx, lz); return -1e9; } return G.H(x, z); };
@@ -602,7 +602,7 @@ export function createView(cfg, G, sim) {
     let look = null;
     const lookAt = (x, z, r) => { const d = Math.hypot(x - e.x, z - e.z); if (d < r && d > 0.8) { look = Math.PI / 2 - Math.atan2(z - e.z, x - e.x); return true; } return false; };
     if (e.mode === 'walk' && !e.swim) { if (!(S.vq.merW && Math.abs(e.y - M.HS) < 4 && lookAt(S.vq.merW.x, S.vq.merW.z, 9)) && !S.vq.caught) lookAt(sim.gz.x, sim.gz.z, 14); }
-    else if (e.mode === 'sky' && e.speed < 1.2) { const p = G.SKY.pos(S.t), b = G.SKY.board; lookAt(p.x + b.x, p.z + b.z, 9); } // يباوع للوحة الطلبات
+    else if (e.mode === 'sky' && e.speed < 1.2) { const p = G.SKY.now(S.t), b = G.SKY.board; lookAt(p.x + b.x, p.z + b.z, 9); } // يباوع للوحة الطلبات
     const P = anim.update(h, e, S, t, dt, look);
     if (e.mode === 'drive' || ((e.mode === 'getin' || e.mode === 'getout') && (e.drive || 0) > 0.98)) { // كاعد بالمقعد: يتحرك ويميل ويّا السيارة
       const q = seatPose(_sw); h.root.position.copy(_sw); h.root.quaternion.copy(q); h.turn = heroYaw(e.face);
@@ -786,12 +786,12 @@ export function createView(cfg, G, sim) {
     }
     IV.update(t, dt, camera.position, e, opts.budget != null ? opts.budget : 6); RV.update(camera.position, dt); SV.update(t, dt, camera.position); OV.update(t, dt, camera.position);
     // الظل ثابت (ما يرجف): مركزه ينقص على بكسلات خريطة الظل باتجاه الشمس، وبساحة السماء نسبةً للجزيرة العايمة نفسها
-    { const an = e.mode === 'sky' ? G.SKY.pos(S.t) : null, ax = an ? an.x : 0, ay = an ? an.y : 0, az = an ? an.z : 0, tx = 48 / 2048;
+    { const an = e.mode === 'sky' ? G.SKY.now(S.t) : null, ax = an ? an.x : 0, ay = an ? an.y : 0, az = an ? an.z : 0, tx = 48 / 2048;
       _sp.set(e.x - ax, e.y - ay, e.z - az); const a = Math.round(_sp.dot(_sR) / tx) * tx, b = Math.round(_sp.dot(_sU) / tx) * tx, c = _sp.dot(SUN);
       _sp.copy(_sR).multiplyScalar(a).addScaledVector(_sU, b).addScaledVector(SUN, c); _sp.x += ax; _sp.y += ay; _sp.z += az;
       sun.target.position.copy(_sp); sun.position.copy(_sp).addScaledVector(SUN, 90); }
     // دقّة العمق: لمن الكاميرا بعيدة عن الأشياء القريبة (بالعالي) نبعّد الـ near حتى الأرض البعيدة ما ترجف
-    { const alt = Math.max(0, camera.position.y - Math.max(G.H(camera.position.x, camera.position.z), G.SEA)), clear = e.mode === 'sky' ? camera.position.y - G.SKY.pos(S.t).y : 1e9, nr = S.scope ? 0.25 : clamp(Math.min(0.25 + (alt - 60) * 0.0012, clear * 0.75), 0.25, 0.9);
+    { const alt = Math.max(0, camera.position.y - Math.max(G.H(camera.position.x, camera.position.z), G.SEA)), clear = e.mode === 'sky' ? camera.position.y - G.SKY.now(S.t).y : 1e9, nr = S.scope ? 0.25 : clamp(Math.min(0.25 + (alt - 60) * 0.0012, clear * 0.75), 0.25, 0.9);
       const fr = lerp(7500, 16000, smooth(250, 900, alt)); if (Math.abs(camera.near - nr) > 0.01 || Math.abs(camera.far - fr) > 50) { camera.near = nr; camera.far = fr; camera.updateProjectionMatrix(); } }
     updateSee(e);
     renderer.render(scene, camera);

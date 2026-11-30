@@ -416,6 +416,34 @@ ok(water.landed && water.mode === 'drive', `🏖️ لف ورجع طلع للش�
   ok(ct.delivered && ct.pay === ct.total && ct.total > 1000, `💰 سلّم العقد لأبو جاسم دفعة وحدة: +${ct.pay} 🪙`);
 }
 
+{ // 🎆 الرجعة للسما: العقد كامل ← شعلة ← الجزيرة تجي ← سلّة ← ترجع فوك وتقبض ×1.5
+  const rs = await G(() => {
+    const W = window.__natta.WD, S = W.S, h = S.hero, SKY = W.G.SKY, wz = W.G.I.zones.find((z) => z.id === 'wheat');
+    W.sim.loadContract(20261231, {}); const C = S.contract;
+    const put = () => Object.assign(h, { mode: 'walk', x: wz.x, z: wz.z, y: W.G.H(wz.x, wz.z) + 0.05, air: false, vx: 0, vz: 0, vy: 0 });
+    put(); W.sim.step(1 / 60, {}); const before = (W.nearInteract() || {}).id;
+    for (const q of C.c.orders) C.got[q.id] = q.need; S.flare = { st: 'ready' }; W.sim.step(1 / 60, {});
+    const btn = (W.nearInteract() || {}).label; W.interact('flare'); const eta = S.flare.eta; let t = 0;
+    while (S.flare.st === 'coming' && t < 400) { W.sim.step(1 / 30, {}); t += 1 / 30; }
+    const arrive = t, hover = SKY.live.y - S.flare.gy;
+    while (S.flare.st === 'lower') W.sim.step(1 / 30, {});
+    // واحد عقده ناقص: الحبل يطرده
+    const keep = C.got[C.c.orders[0].id]; C.got[C.c.orders[0].id] = 0; h.x = S.flare.x + 1; h.z = S.flare.z; h.y = S.flare.gy + 0.05;
+    let ev = []; W.sim.step(1 / 60, {}); W.interact('basket'); ev = ev.concat(W.sim.step(1 / 60, {})); const deny = ev.includes('ropeDeny') && h.mode === 'walk'; C.got[C.c.orders[0].id] = keep;
+    const bl = (W.nearInteract() || {}).label; W.interact('basket'); let up = 0; ev = [];
+    while (h.mode === 'basket' && up < 60) { ev = ev.concat(W.sim.step(1 / 30, {})); up += 1 / 30; }
+    const pay = ev.find((e) => Array.isArray(e) && e[0] === 'contract');
+    const res = { before, btn, eta, arrive: Math.round(arrive), hover: Math.round(hover), deny, bl, up: Math.round(up), mode: h.mode, del: C.delivered, pay: pay && pay[1], total: C.pay.total, sky: pay && pay[4] };
+    for (let n = 0; n < 30 * 400 && SKY.live.on; n++) W.sim.step(1 / 30, {}); res.home = !SKY.live.on;
+    put(); h.mode = 'walk'; return res;
+  });
+  ok(rs.before !== 'flare' && rs.btn && rs.btn.includes('الشعلة'), `🎆 بس اللي عقده كامل ياخذ الشعلة: «${rs.btn}»`);
+  ok(rs.arrive < 100 && Math.abs(rs.arrive - rs.eta) < 20 && rs.hover > 250 && rs.hover < 600, `☁️ الجزيرة العايمة تركت مسارها وجت فوك الشعلة بـ ${rs.arrive} ث (توقّع ${rs.eta})، ونزلت لـ ${rs.hover} م فوك الأرض`);
+  ok(rs.deny && rs.bl && rs.bl.includes('السلّة'), '🪢 الحبل الذهبي يطرد اللي عقده ناقص، ويشيل اللي عقده كامل');
+  ok(rs.mode === 'sky' && rs.del && rs.sky === 'sky' && rs.pay === Math.round(rs.total * 1.5), `🧺 السلّة صعدت بـ ${rs.up} ث ورجع للسما: سلّم لأبو جاسم +${rs.pay} 🪙 (×1.5)`);
+  ok(rs.home, '🛫 بعدها الجزيرة رجعت لمسارها الهادي وارتفعت');
+}
+
 { // ☁️ ساحة السماء: تبدي فوك (1750 م)، تمشي لمنصة وتنط، سقوط حر، مظلة، وتنزل لأبعد مكان بالجزيرة — وما في رجعة لفوك
   const sk = await G(() => {
     const W = window.__natta.WD, S = W.sim.S, h = S.hero, SKY = W.G.SKY, SEA = W.G.SEA, f = W.G.I.light || W.G.zoneAt;
