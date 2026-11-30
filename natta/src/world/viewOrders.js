@@ -41,7 +41,7 @@ export function createOrdersView({ scene, sim }) {
     const off = built.delivered;
     for (const o of objs) {
       const it = o.it, d = Math.hypot(it.x - cam.x, it.z - cam.z), need = built.got[it.order] < built.c.orders.find((q) => q.id === it.order).need;
-      const glowR = [0, 45, 70, 120][it.tier];
+      const glowR = [0, 45, 70, 120][it.tier] * (S.match && S.match.X && S.match.X.night ? (it.tier === 3 ? 2 : 1.4) : 1); // بالليل الأسطوري يلمع أوضح
       o.g.visible = !off && !it.taken && need && d < Math.max(260, glowR);
       if (!o.g.visible) continue;
       o.ic.visible = d < 35; o.ic.position.y = (it.how === 'hive' ? 2.3 : it.how === 'fish' ? 2.2 : 1.6) + Math.sin(t * 2 + o.i) * 0.08;

@@ -44,7 +44,7 @@ export function createHeroAnimator() {
     const faceRate = st.lastFace == null ? 0 : angDiff(st.lastFace, e.face) / Math.max(dt, 1e-3); st.lastFace = e.face;
     st.turn = damp(st.turn, clamp(faceRate, -4, 4), 6, dt);
     let rk = 0;
-    if (e.mode === 'faint') {
+    if (e.mode === 'faint' || e.mode === 'down') {
       const k = Math.min(1, e.faintT * 2.6);
       T.bx = -1.47 * k; T.by = -0.86 * k; T.sx = 0.05; T.nx = 0.15 * k;
       setLeg('L', 0.05, 0.15, 0.1, 0.16); setLeg('R', 0.0, 0.25, 0.1, 0.12);

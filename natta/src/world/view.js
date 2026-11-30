@@ -15,6 +15,7 @@ import { createIslandView } from './viewIsland.js';
 import { createRoadsView } from './viewRoads.js';
 import { createSkyView } from './viewSky.js';
 import { createOrdersView } from './viewOrders.js';
+import { createMatchView } from './viewMatch.js';
 import { createHeroAnimator } from './heroAnim.js';
 import { makeBuggy } from './buggyModel.js';
 import { HARD, BUGGY } from './vehicle.js';
@@ -39,6 +40,8 @@ export function createView(cfg, G, sim) {
   scene.add(sun, sun.target);
   const sky = makeSky('#3A7FD6', '#9CCBF2', '#EFE7D6', new Vector3(0.6, 0.35, -0.7)); scene.add(sky);
   const glowTex = glowTexture(), waterN = waterNormalTexture();
+  const ENV = { n: 0, r: 0, f: 0, dirty: true, dayFog: FOG.clone(), rainFog: new Color('#8E98A2'), fogFog: new Color('#D3D8DC'), nightFog: new Color('#0B1328'), sunDay: new Color('#FFE9C4'), moon: new Color('#9DB4FF'),
+    sT: sky.material.uniforms.top.value.clone(), sM: sky.material.uniforms.mid.value.clone(), sH: sky.material.uniforms.hor.value.clone(), rT: new Color('#5C6670'), rM: new Color('#8A939C'), rH: new Color('#A9B0B6'), nT: new Color('#02050F'), nM: new Color('#0A1430'), nH: new Color('#1B2747') };
   const matVC = new MeshLambertMaterial({ vertexColors: true }), matFlat = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const lodMat = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const chunks = []; // قطع (نباتات وأرض) تنطفي إذا بعيدة
@@ -196,6 +199,7 @@ export function createView(cfg, G, sim) {
   const RV = createRoadsView({ scene, G }); IV.mapExtra = RV.drawMap; // 🛣️ الطرق المعبّدة والسفاري
   const SV = createSkyView({ scene, G, sim, mapShot: (n) => IV.mapShot(n), makeBoard: () => IV.makeBoard() }); // ☁️ ساحة السماء العايمة
   const OV = createOrdersView({ scene, sim }); // 📦 أغراض عقد اليوم
+  const MV = createMatchView({ scene, G, sim }); // ⚔️ سباق أبو جاسم
   // ================================================================ الجسور، الحجار، الدرج، اللافتات، الاستراحات، صخور الجرف، الجذوع
   const signTex = (text, w = 256, h = 64, size = 34) => canvasTex(w, h, (g) => { g.fillStyle = '#8B5A2B'; g.fillRect(0, 0, w, h); g.strokeStyle = '#E8C170'; g.lineWidth = Math.max(4, h / 16); g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#FFF3D6'; g.font = `900 ${size}px -apple-system, "Geeza Pro", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; try { g.direction = 'rtl'; } catch (e) { /* */ } g.fillText(text, w / 2, h / 2 + 2); });
   const flags = new Map();
@@ -537,7 +541,7 @@ export function createView(cfg, G, sim) {
     const h = S.hero; if (!h) return;
     if (S.scope) { const ex = M.x + RP + 4.75, ey = HS + 1.45, ez = M.z, yaw = cam.scopeYaw, pt = cam.scopePitch; cam.pos.set(ex, ey, ez); cam.tgt.set(ex + Math.cos(yaw) * 100 * Math.cos(pt), ey + Math.sin(pt) * 100, ez + Math.sin(yaw) * 100 * Math.cos(pt)); return; }
     const f = S.focus, story = h.mode === 'lift' || h.mode === 'carry' || h.mode === 'zip' || h.mode === 'basket', glide = h.mode === 'glide' || h.mode === 'skyfall', skyG = h.mode === 'glide' && h.skyGlide, onSky = h.mode === 'sky';
-    _ct.set(f && f.x != null ? f.x : h.x, h.y + (skyG ? 2.3 : story || glide ? 0.9 : h.mode === 'zip' ? 1.6 : 1.42), f && f.z != null ? f.z : h.z); // نباوع على صدر/كتوف إنسان 1.72 م
+    _ct.set(f && f.x != null ? f.x : h.x, (f && f.y != null ? f.y : h.y) + (skyG ? 2.3 : story || glide ? 0.9 : h.mode === 'zip' ? 1.6 : 1.42), f && f.z != null ? f.z : h.z); // نباوع على صدر/كتوف إنسان 1.72 م
     // ☁️ فوك الجزيرة العايمة: الكاميرا تمشي ويّاها بالضبط (بلا تأخير ولا رجفة)، والتنعيم بس لحركتك إنت عليها
     const SKYP = onSky ? { ...G.SKY.now(S.t) } : null; // نسخة (مو مرجع) حتى نحسب الفرق بين فريمين
     if (SKYP && cam.skyP && cam.init) { const ddx = SKYP.x - cam.skyP.x, ddy = SKYP.y - cam.skyP.y, ddz = SKYP.z - cam.skyP.z; cam.tgt.x += ddx; cam.tgt.y += ddy; cam.tgt.z += ddz;  }
@@ -774,7 +778,17 @@ export function createView(cfg, G, sim) {
     const altSea = Math.max(0, camera.position.y - G.SEA), hiK = smooth(20, 420, altSea);
     const skyK = smooth(700, 1500, altSea); // ☁️ بالعالي (ساحة السماء والسقوط الحر): الجزيرة كلها تبين تحتك
     const fNear = S.scope ? 900 : lerp(lerp(lerp(320, 90, inForest), 900, hiK), 2600, skyK), fFar = S.scope ? 6500 : lerp(lerp(lerp(3600, 1200, inForest), 6200, hiK), 13000, skyK);
-    scene.fog.near = damp(scene.fog.near, fNear, 2, dt); scene.fog.far = damp(scene.fog.far, fFar, 2, dt);
+    // 🌙🌧️🌫️ السباق: ليل (قمر وفوانيس)، مطر (غيم رمادي)، ضباب (يكثف عالجبل ويخبّي الكمائن)
+    const MXe = S.match && S.match.X, envN = MXe && MXe.night ? 1 : 0, envR = MXe && MXe.weather === 'rain' ? 1 : 0, envF = MXe && MXe.weather === 'fog' ? 1 : 0;
+    ENV.n = damp(ENV.n, envN, 0.8, dt); ENV.r = damp(ENV.r, envR, 0.8, dt); ENV.f = damp(ENV.f, envF, 0.8, dt);
+    const mtnK = smooth(1500, 600, M.rad(camera.position.x, camera.position.z));
+    const fogMul = lerp(1, lerp(0.45, 0.12, mtnK), ENV.f) * lerp(1, 0.55, ENV.r) * lerp(1, 0.6, ENV.n);
+    scene.fog.near = damp(scene.fog.near, fNear * fogMul, 2, dt); scene.fog.far = damp(scene.fog.far, Math.max(240, fFar * fogMul), 2, dt);
+    if (ENV.n + ENV.r + ENV.f > 0.002 || ENV.dirty) { ENV.dirty = ENV.n + ENV.r + ENV.f > 0.002;
+      FOG.copy(ENV.dayFog).lerp(ENV.rainFog, ENV.r).lerp(ENV.fogFog, ENV.f * 0.8).lerp(ENV.nightFog, ENV.n); scene.fog.color.copy(FOG);
+      sun.intensity = 2.9 * lerp(1, 0.13, ENV.n) * lerp(1, 0.5, ENV.r) * lerp(1, 0.6, ENV.f); sun.color.copy(ENV.sunDay).lerp(ENV.moon, ENV.n);
+      hemi.intensity = lerp(1, 0.38, ENV.n) * lerp(1, 0.8, ENV.r);
+      const su = sky.material.uniforms; su.top.value.copy(ENV.sT).lerp(ENV.rT, ENV.r).lerp(ENV.nT, ENV.n); su.mid.value.copy(ENV.sM).lerp(ENV.rM, Math.max(ENV.r, ENV.f * 0.7)).lerp(ENV.nM, ENV.n); su.hor.value.copy(ENV.sH).lerp(ENV.rH, Math.max(ENV.r, ENV.f)).lerp(ENV.nH, ENV.n); }
     fx.scope.visible = !S.scope; const vCar = e.mode === 'drive' ? Math.abs(S.car.vf) : 0; camFov = damp(camFov, S.scope ? 13 : 62 + clamp(vCar - 8, 0, 22) * 0.35, 3, dt); if (S.scope) camFov = 13; camera.fov = camFov; camera.updateProjectionMatrix(); // السرعة توسّع النظر
     camera.position.copy(cam.pos); camera.lookAt(S.scope ? cam.tgt : cam.look);
     if (opts.shake > 0) { const m = opts.shake * 0.25; camera.position.x += (Math.random() - 0.5) * m; camera.position.y += (Math.random() - 0.5) * m; }
@@ -784,7 +798,7 @@ export function createView(cfg, G, sim) {
       const d2 = (c.x - cx) ** 2 + (c.z - cz) ** 2, far = c.small ? c.far : c.far + bonus, vis = d2 < far * far;
       if (c.lo) { const near = d2 < c.lodAt * c.lodAt && !S.scope; c.m.visible = vis && near; c.lo.visible = vis && !near; } else c.m.visible = vis;
     }
-    IV.update(t, dt, camera.position, e, opts.budget != null ? opts.budget : 6); RV.update(camera.position, dt); SV.update(t, dt, camera.position); OV.update(t, dt, camera.position);
+    IV.update(t, dt, camera.position, e, opts.budget != null ? opts.budget : 6); RV.update(camera.position, dt); SV.update(t, dt, camera.position); OV.update(t, dt, camera.position); MV.update(t, dt, camera.position);
     // الظل ثابت (ما يرجف): مركزه ينقص على بكسلات خريطة الظل باتجاه الشمس، وبساحة السماء نسبةً للجزيرة العايمة نفسها
     { const an = e.mode === 'sky' ? G.SKY.now(S.t) : null, ax = an ? an.x : 0, ay = an ? an.y : 0, az = an ? an.z : 0, tx = 48 / 2048;
       _sp.set(e.x - ax, e.y - ay, e.z - az); const a = Math.round(_sp.dot(_sR) / tx) * tx, b = Math.round(_sp.dot(_sU) / tx) * tx, c = _sp.dot(SUN);

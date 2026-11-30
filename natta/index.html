@@ -144,6 +144,34 @@ body{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 30%,#2237
 #mshop .tool .nm small{display:block;font-weight:600;color:#5b6380;font-size:12px}
 #mshop .tool button{min-width:84px}
 #glLost{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:30;background:rgba(20,28,56,.88);color:#fff;font-weight:900;font-size:16px;padding:14px 18px;border-radius:16px;box-shadow:0 0 0 2px #FFD23F inset;white-space:nowrap}
+
+/* ⚔️ سباق أبو جاسم */
+#mpick,#mres{position:absolute;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(10,14,30,.7)}
+#mpick .mbox,#mres .mbox{width:min(440px,100%);max-height:100%;overflow:auto;background:linear-gradient(#24305e,#1a2246);border:3px solid #D4AF37;border-radius:18px;padding:14px;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+#mpick h2,#mres h2{margin:0 0 6px;text-align:center;font-size:22px}
+#mpick .msub{text-align:center;font-size:12.5px;opacity:.9;line-height:1.6;margin-bottom:10px}
+#mpick .mrow{margin:9px 0}#mpick .mrow b{display:block;font-size:13px;margin-bottom:5px;color:#FFE7A8}
+#mpick .opts{display:flex;gap:6px;flex-wrap:wrap}#mpick .opts button{flex:1;min-width:70px;border:0;border-radius:10px;padding:9px 4px;font:800 13px inherit;font-family:inherit;background:#33407a;color:#fff}
+#mpick .opts button.on{background:#F4D35E;color:#24305e}
+#mhud{position:absolute;z-index:6;top:calc(env(safe-area-inset-top) + 62px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;width:min(96vw,420px)}
+#mhud .mtop{display:flex;gap:6px;align-items:center;background:rgba(20,26,54,.72);color:#fff;border-radius:999px;padding:4px 12px;font-weight:900;font-size:13px}
+#mhud .mtop .tm{font-variant-numeric:tabular-nums;color:#FFE7A8}#mhud .mtop .st{color:#ff9e9e}
+#mhud .mteam{display:flex;gap:4px}#mhud .mm{background:rgba(20,26,54,.68);border-radius:8px;padding:2px 6px;color:#fff;font-size:11px;font-weight:800;min-width:54px;text-align:center}
+#mhud .mm i{display:block;height:4px;border-radius:3px;background:#2A9D8F;margin-top:2px}#mhud .mm.me{outline:2px solid #F4D35E}
+#mhud .mbag{background:rgba(20,26,54,.6);border-radius:10px;padding:2px 8px;color:#fff;font-size:15px;min-height:22px}
+#mbtns{position:absolute;z-index:5;right:calc(env(safe-area-inset-right) + 108px);bottom:calc(env(safe-area-inset-bottom) + 118px);display:flex;flex-direction:column;gap:10px;align-items:center}
+#mbtns button{width:62px;height:62px;border-radius:50%;border:3px solid rgba(255,255,255,.8);background:rgba(160,40,40,.45);color:#fff;font-size:24px;font-weight:900;line-height:1}
+#mbtns #toolBtn{background:rgba(36,48,94,.45);font-size:22px;position:relative}#mbtns #toolBtn small{position:absolute;bottom:-14px;left:0;right:0;font-size:10px}
+#mbtns #toolNext{width:34px;height:34px;font-size:14px;background:rgba(36,48,94,.5)}
+#pingBar{position:absolute;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:6px}
+#pingBar button{border:0;border-radius:999px;padding:7px 10px;font:800 12px inherit;font-family:inherit;background:rgba(20,26,54,.7);color:#fff}
+#pingBar #rideBtn{background:rgba(212,175,55,.85);color:#24305e}
+#mres table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}#mres td,#mres th{padding:4px 3px;border-bottom:1px solid rgba(255,255,255,.12);text-align:center}
+#mres .big{text-align:center;font-size:38px;margin:4px 0}#mres .rk{text-align:center;font-weight:900;font-size:18px;color:#FFE7A8}
+#mstorm{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at center,rgba(200,140,70,.15),rgba(170,110,50,.55));opacity:0;transition:opacity .6s}
+#mnight{position:absolute;inset:0;z-index:2;pointer-events:none;background:rgba(8,14,40,.0)}
+#mrain{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;background:repeating-linear-gradient(100deg,rgba(255,255,255,.0) 0 9px,rgba(200,220,255,.28) 9px 10px);background-size:40px 60px;animation:rain .35s linear infinite}
+@keyframes rain{to{background-position:-12px 60px}}
 #mboard{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(10,14,30,.62)}
 #mboard .bwrap{width:min(430px,100%);max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(#A9794A,#8A5C33);border:6px solid #5A3720;border-radius:18px;box-shadow:0 0 0 3px #D4AF37 inset,0 14px 40px rgba(0,0,0,.45);padding:12px}
 #mboard .bhead{background:#5A3720;color:#FFE7A8;border-radius:12px;padding:10px;text-align:center;margin-bottom:12px;box-shadow:0 0 0 2px #D4AF37 inset}
@@ -249,6 +277,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     <div class="stats"><span class="chip">🏆 <b id="hBest">0</b></span><span class="chip">🪙 <b id="hCoins">0</b></span><span class="chip hero-chip" id="hHero" hidden>🦸 بطل</span><span class="chip" id="hSum">🏔️</span><button class="chip" id="hMis" style="border:0;font:inherit;font-weight:800">📋 المهام</button></div>
     <button class="btn primary big" id="play">العب ▶</button>
     <button class="btn" id="newTrip" hidden>🔄 رحلة جديدة</button>
+    <button class="btn primary" id="playMatch">⚔️ سباق أبو جاسم (100 لاعب)</button>
     <button class="btn" id="playJump">🦘 وضع القفز</button>
     <div class="row">
       <button class="btn" id="openShop">🎨 الشخصيات</button>
@@ -331,6 +360,20 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     </div>
   </section>
   <!-- 📜 لوحة طلبات أبو جاسم (بساحة السماء، ونسختها بدكانه بالقمة) -->
+  <div id="mstorm"></div><div id="mrain"></div>
+  <section id="mpick" hidden><div class="mbox">
+    <h2>⚔️ سباق أبو جاسم</h2>
+    <div class="msub">100 لاعب على الجزيرة. اجمع عقد أبو جاسم، أطلق الشعلة الذهبية، وارجع للسما ☁️<br>بس <b>3 فرق</b> ترجع وتقبض — والأغراض تنسرق!</div>
+    <div class="mrow"><b>👥 الوضع</b><div class="opts" data-k="mode"><button data-v="solo">فردي</button><button data-v="duo">ثنائي</button><button data-v="squad" class="on">رباعي</button></div></div>
+    <div class="mrow"><b>🧺 منو يصعد بالسلّة؟</b><div class="opts" data-k="ride"><button data-v="carrier" class="on">بس الحامل (والباقين يحمونه)</button><button data-v="all">كلنا نصعد</button></div></div>
+    <div class="mrow"><b>🌙 الوقت</b><div class="opts" data-k="time"><button data-v="rnd" class="on">عشوائي</button><button data-v="day">نهار</button><button data-v="night">ليل</button></div></div>
+    <div class="mrow"><b>🌦️ الطقس</b><div class="opts" data-k="weather"><button data-v="rnd" class="on">عشوائي</button><button data-v="clear">صافي</button><button data-v="rain">مطر</button><button data-v="fog">ضباب</button></div></div>
+    <button class="btn primary big" id="mGo">يلّا نبدي ▶</button><button class="btn" id="mPickX">رجوع ↩</button>
+  </div></section>
+  <div id="mhud" hidden><div class="mtop"><span class="tm" id="mTime">20:00</span><span id="mPhase">☁️</span><span id="mWins">🏆 0/3</span><span class="st" id="mStorm"></span></div><div class="mteam" id="mTeam"></div><div class="mbag" id="mBag"></div></div>
+  <div id="mbtns" hidden><button id="atkBtn" aria-label="ضربة">👊</button><button id="toolBtn" aria-label="أداة">➖<small></small></button><button id="toolNext" aria-label="بدّل الأداة">🔄</button></div>
+  <div id="pingBar" hidden><button data-ping="item">🎒 غرض</button><button data-ping="enemy">⚠️ عدو</button><button data-ping="come">📣 تعالوا</button><button data-ping="guard">🛡️ احموني</button><button id="rideBtn">🧺 بس الحامل</button><button id="specBtn" hidden>👁️ تفرّج</button><button id="clipBtn" hidden>🎬 اللقطة</button></div>
+  <section id="mres" hidden><div class="mbox"><h2>🏁 نهاية السباق</h2><div class="big" id="mResIcon">🏆</div><div class="rk" id="mResRank"></div><div class="msub" id="mResSub"></div><table id="mResTbl"></table><button class="btn primary big" id="mResAgain">⚔️ جولة ثانية</button><button class="btn" id="mResHome">🏠 الرئيسية</button></div></section>
   <section id="mboard" hidden>
     <div class="bwrap">
       <div class="bhead"><div class="bt">📜 لوحة طلبات أبو جاسم</div><div class="bs">جيب الأغراض من مناطقها وسلّمها إله بقمة السحاب ⛰️<br>اختار طلب و🧭 البوصلة تدلّك عليه</div></div>

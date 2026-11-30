@@ -317,7 +317,7 @@ export function makeHero(sk, glowTex) {
 // ---------------------------------------------------------------- 🧍 البطل: إنسان طبيعي بطول 1.72 م بهيكل مفاصل حقيقي
 // المقاسات (متر): الورك 0.92، الفخذ 0.42، الساق 0.42، الكاحل 0.08، الكتف 1.43، العين 1.62، الراس 1.72
 export const BODY = { hip: 0.92, thigh: 0.42, shin: 0.42, ankle: 0.08, waist: 0.1, neck: 0.45, upper: 0.31, fore: 0.265, shW: 0.195, hipW: 0.092, height: 1.72 };
-const OUTFITS = {
+export const OUTFITS = {
   green: { shirt: '#4CB963', trim: '#D9F7D2', pants: '#34507A', shoes: '#4A3324', hair: '#2B1D14' },
   orange: { shirt: '#FF9A3A', trim: '#FFE2BC', pants: '#5B4636', shoes: '#33261D', hair: '#3A2416' },
   ghost: { shirt: '#F4F6FF', trim: '#AAB4E0', pants: '#8E9AC8', shoes: '#5E6893', hair: '#E7E9F2' },

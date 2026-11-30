@@ -3,6 +3,7 @@
 import { buildGeo, NATTA_MAP } from './geo.js';
 import { createSim } from './sim.js';
 import { createView } from './view.js';
+import { createMatch } from './match.js';
 import { clamp } from '../lib3d.js';
 
 export function createWorld(canvas, cfg = {}) {
@@ -10,6 +11,7 @@ export function createWorld(canvas, cfg = {}) {
   const G = buildGeo(cfg.map || NATTA_MAP);
   const tGeo = performance.now() - t0;
   const sim = createSim(G);
+  const match = createMatch(G, sim); // ⚔️ سباق أبو جاسم
   const view = createView({ renderer: cfg.renderer, sign: cfg.sign }, G, sim);
   const S = sim.S, cam = view.cam;
   const buildMs = Math.round(performance.now() - t0);
@@ -26,6 +28,7 @@ export function createWorld(canvas, cfg = {}) {
     const jx = inp.jx || 0, jy = inp.jy || 0, cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
     const cmd = { mx: cy * jy - sy * jx, mz: sy * jy + cy * jx, mag: inp.mag || 0, jump: !!inp.jump, sneak: !!inp.sneak, jx, jy, kx: inp.kx, ky: inp.ky, hand: !!inp.hand }; // jx/jy الخام للسواقة
     const ev = sim.step(dt, cmd);
+    if (S.match) for (const e of match.step(dt)) ev.push(e);
     for (const e of ev) if (Array.isArray(e) && e[0] === 'respawn') { cam.yaw = S.hero.face; cam.init = false; view.IV.warm(S.hero.x, S.hero.z, S.hero.y + 3); }
     return ev;
   }
@@ -38,7 +41,7 @@ export function createWorld(canvas, cfg = {}) {
   }
   const threats = () => sim.beasts.filter((b) => b.state === 'chase' || b.state === 'charge' || b.state === 'notice').map((b) => ({ kind: b.kind, x: b.x, y: b.y, z: b.z, state: b.state }));
   return {
-    G, sim, view, S, cam, enter, step, interact, threats,
+    G, sim, view, S, cam, enter, step, interact, threats, match,
     render: view.render, setSize: view.setSize, project: view.project, heading: view.heading,
     nearInteract: sim.nearInteract, skipWait: sim.skipWait, objective: sim.objective, trackTarget: sim.trackTarget, setTrack: sim.setTrack, have: sim.have, snapshot: sim.snapshot, restore: (sn) => { const ok = sim.restore(sn); if (ok) { const h = sim.S.hero; view.IV.warm(h.x, h.z, h.y + 3); view.cam.init = false; view.cam.yaw = h.face; } return ok; }, respawn: sim.respawn, setTools: sim.setTools,
     mapShot: view.mapShot, portrait: view.portrait, ground: G.H,

@@ -119,7 +119,8 @@ export function makeContract(seed, zones, live = {}) {
       if (!c.length) break; const o = c[Math.floor(R() * c.length)]; pick.push(o); used.add(o.zones[0]);
     }
     if (pick.length !== 6) continue;
-    if (new Set(pick.map(sector)).size < 3) continue; // التوزيع على الجهات
+    if (new Set(pick.map(sector)).size < (live.compact ? 2 : 3)) continue; // التوزيع على الجهات
+    if (live.compact) { const zs = pick.map((o) => zc(o.zones[0])); let far = 0; for (const a of zs) for (const b of zs) far = Math.max(far, Math.hypot(a.x - b.x, a.z - b.z)); if (far > live.compact) continue; } // الجولة: مسافات تنگطع بـ 20 دقيقة
     pick.sort((a, b) => a.tier - b.tier);
     return { seed, featured: feat ? feat.id : null, message: live.message || '', orders: pick.map((o) => ({ id: o.id, need: o.qty, bonus: (live.bonus && live.bonus[o.id]) || 1 })) };
   }
@@ -135,24 +136,24 @@ export function contractPay(c) {
  * يولّد الأغراض بأماكنها الحقيقية (حسب الطريقة: عش بالعالي، صدف بالساحل، صيد يم الماي…)
  * copies: كم نسخة من كل غرض (بالوضع الفردي: ضعف الحاجة؛ بالتنافس: حسب الندرة — الأسطوري 3 قطع بس)
  */
-export function spawnContract(G, c, seed, copies = (o, need) => (o.tier === 3 ? 1 : o.tier === 2 ? 2 : need * 2)) {
+export function spawnContract(G, c, seed, copies = (o, need) => (o.tier === 3 ? 1 : o.tier === 2 ? 2 : need * 2), spread = 0.85, centers = null, gap = 22, primary = false) {
   const R = rng(seed * 40503 + 17), I = G.I, SEA = G.SEA, out = [];
   const near = (x, z, r) => out.some((p) => Math.hypot(p.x - x, p.z - z) < r);
   for (const q of c.orders) {
     const o = byId[q.id], n = copies(o, q.need);
     for (let k = 0; k < n; k++) {
-      const zone = I.zones.find((z) => z.id === o.zones[k % o.zones.length]) || I.zones.find((z) => z.id === o.zones[0]);
+      const zone = centers ? centers[k % centers.length] : I.zones.find((z) => z.id === o.zones[primary ? 0 : k % o.zones.length]) || I.zones.find((z) => z.id === o.zones[0]);
       let best = null, bs = -1e9;
-      for (let t = 0; t < 160; t++) {
-        const a = R() * Math.PI * 2, r = Math.sqrt(R()) * Math.min(zone.r * 0.85, 700), x = zone.x + Math.cos(a) * r, z = zone.z + Math.sin(a) * r;
+      for (let t = 0; t < 480 && !(best && t >= 160); t++) { // إذا المنطقة ضيّقة نوسّع شوية شوية (ما يضيع غرض)
+        const grow = 1 + Math.floor(t / 160), a = R() * Math.PI * 2, r = Math.sqrt(R()) * Math.max(Math.min(zone.r * spread, 700), 90) * grow, x = zone.x + Math.cos(a) * r, z = zone.z + Math.sin(a) * r;
         if (Math.abs(x) > G.HALF - 60 || Math.abs(z) > G.HALF - 60) continue;
         const y = G.H(x, z), al = y - SEA; if (al < 0.25) continue;
-        if (I.reserved(x, z) || near(x, z, 22)) continue;
+        if (I.reserved(x, z) || near(x, z, gap)) continue;
         const rq = I.nearRoad(x, z); if (rq && rq.d < rq.hw + 2.5) continue;
         if (G.water(x, z, y + 0.05)) continue;
         const sl = G.slope(x, z), wet = !!G.water(x + 3, z, y - 0.6) || !!G.water(x - 3, z, y - 0.6) || !!G.water(x, z + 3, y - 0.6) || !!G.water(x, z - 3, y - 0.6);
         let s;
-        if (o.how === 'nest') s = al * 0.08 + Math.min(sl, 1.2) * 4; // عالي وصخري
+        if (o.how === 'nest') s = al * 0.08 + Math.min(sl, 0.8) * 4 - (sl > 0.95 ? 60 : 0); // عالي وصخري… بس يوصله الماشي
         else if (o.how === 'shore') s = al < 3.5 && I.coastS(x, z) < 40 ? 10 - al : -50; // رمل الساحل
         else if (o.how === 'fish') s = wet ? 10 : al < 3 && I.coastS(x, z) < 25 ? 6 : -40; // حافة ماي
         else s = sl < 0.55 ? 5 - sl * 4 + R() * 3 : -20; // أرض مستوية (مخفية شوية)

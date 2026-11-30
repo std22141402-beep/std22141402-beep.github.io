@@ -3384,6 +3384,8 @@
     WS.info = WD.enter(skinById(save.skin), { at: opts.at, seed, live: LIVE, day: window.__day });
     WS.resumed = !!(sn && WD.restore(sn));
     if (save.safariBest && !WD.S.lap.best) WD.S.lap.best = save.safariBest; // 🏆 أحسن لفّة سفاري
+    WS.match = opts.match || null; WS.resShown = false; WS.resPending = false; WS.spec = null; showMatchHud(!!opts.match); $('clipBtn').hidden = true;
+    if (opts.match) { WD.match.start({ ...opts.match, live: LIVE }); WD.match.setRide(opts.match.ride); WD.cam.yaw = WD.S.hero.face; WD.cam.init = false; }
     if (WS.resumed) { WS.paid = WD.S.coinsGot; WS.trail = (sn.trail || []).slice(); } else if (save.ws) { save.ws = null; persist(); }
     state = 'world'; resumeTo = 'world';
     clearTimeout(toastT); $('toast').classList.remove('show'); // رسالة «نجهّز العالم» تختفي أول ما يبين
@@ -3414,12 +3416,14 @@
   /** 💾 يحفظ الرحلة بالجهاز (مكانك، الطلبات، الأغراض، الخريطة) */
   function saveWorld() {
     if (!WS || !WD || !WD.S.hero) return;
+    if (WD.S.match) return; // ⚔️ السباق ما ينحفظ (جولة وحدة)
     try { payCoins(); const sn = WD.snapshot(); if (!sn) return; sn.at = Date.now(); sn.trail = WS.trail.slice(-3000); save.ws = sn; WS.saveT = 0; persist(); } catch (e) { console.warn('save', e); }
   }
   function payCoins() { const S3 = WD.S, due = Math.max(0, S3.coinsGot - WS.paid); if (due) { save.coins += due; WS.paid += due; persist(); } return due; }
   function leaveWorld() {
     if (!WS) return;
     saveWorld(); payCoins(); Sfx.engine(null); Sfx.horn(false);
+    if (WD.S.match) { WD.match.stop(); showMatchHud(false); $('mres').hidden = true; }
     if (WS.mapOpen) closeMap();
     WS.boardOpen = false; WS.shopOpen = false; $('mboard').hidden = true; $('mshop').hidden = true;
     WD.S.scope = false;
@@ -3454,6 +3458,7 @@
   }
   function onWorldEvent(type, a) {
     const S3 = WD.S, m = WS, h = S3.hero;
+    if (type.length > 1 && type[0] === 'm' && type[1] >= 'A' && type[1] <= 'Z') { onMatchEvent(type, a); return; }
     switch (type) {
       case 'jump': if (h.mode === 'walk') Sfx.jump(save.skin); break;
       case 'land': Sfx.step(1); break;
@@ -3656,6 +3661,7 @@
     const sk = state === 'world' && S3.windStory && S3.summit && S3.summit.phase === 'wait' && S3.summit.t > 3;
     if ($('skip').hidden === !!sk) $('skip').hidden = !sk;
     const obj = WD.objective(); if (m.obj !== obj) { m.obj = obj; $('vobj').textContent = obj; }
+    if (WD.S.match) updateMatchHud(dt);
     m.threat = WD.threats().length;
     revealFog();
     updateDialog(dt, m);
@@ -3667,6 +3673,118 @@
     }
     shake = Math.max(0, shake - dt);
   }
+
+  // ================================================================ ⚔️ سباق أبو جاسم — الواجهة
+  const MP = { mode: 'squad', ride: 'carrier', time: 'rnd', weather: 'rnd' };
+  document.querySelectorAll('#mpick .opts').forEach((g) => g.querySelectorAll('button').forEach((b) => { b.onclick = () => { g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); MP[g.dataset.k] = b.dataset.v; Sfx.click(); }; }));
+  $('playMatch').onclick = () => { Sfx.click(); $('mpick').hidden = false; };
+  $('mPickX').onclick = () => { Sfx.click(); $('mpick').hidden = true; };
+  $('mGo').onclick = () => { $('mpick').hidden = true; startMatch(); };
+  function startMatch() {
+    const night = MP.time === 'night' || (MP.time === 'rnd' && Math.random() < 0.3), weather = MP.weather === 'rnd' ? ['clear', 'clear', 'rain', 'fog'][Math.floor(Math.random() * 4)] : MP.weather;
+    startWorld({ fresh: true, noSky: true, match: { mode: MP.mode, ride: MP.ride, night, weather, seed: window.__mseed } });
+  }
+  function showMatchHud(on) { for (const id of ['mhud', 'mbtns', 'pingBar']) $(id).hidden = !on; if (!on) { $('mstorm').style.opacity = 0; $('mrain').style.opacity = 0; } }
+  const matchApi = () => WD && WD.S.match ? WD.match : null;
+  $('atkBtn').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA) MA.attack(); };
+  $('toolBtn').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA && !MA.useTool()) { const p = MA.X.P[0]; if (!p.tools.length) toast('🧰 ماعندك أدوات — دوّر على الصناديق الحمرة', 1800); } };
+  $('toolNext').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA) { MA.nextTool(); Sfx.click(); } };
+  document.querySelectorAll('#pingBar [data-ping]').forEach((b) => { b.onclick = () => { const MA = matchApi(); if (MA) { MA.ping(b.dataset.ping); Sfx.click(); } }; });
+  $('rideBtn').onclick = () => { const MA = matchApi(); if (!MA) return; const T = MA.X.teams[0]; MA.setRide(T.ride === 'all' ? 'carrier' : 'all'); Sfx.click(); toast(T.ride === 'all' ? '🧺 كلنا نصعد ويّا الحامل' : '🧺 بس الحامل يصعد، والباقين يحمونه', 2200); };
+  $('specBtn').onclick = () => { if (!WS) return; WS.spec = (WS.spec == null ? -1 : WS.spec) + 1; Sfx.click(); };
+  /** 🎬 إعادة اللقطة: نسجّل الشاشة وقت اللحظات الكبيرة (السلّة، عراك الحبل، الفوز) وتگدر تشاركها */
+  const CLIP = { rec: null, chunks: [], url: null, blob: null, stopT: 0 };
+  function clipStart(sec) {
+    try {
+      if (CLIP.rec) { CLIP.stopT = Math.max(CLIP.stopT, performance.now() + sec * 1000); return; }
+      const cv = $('g3d'); if (!cv.captureStream || !window.MediaRecorder) return;
+      const type = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t));
+      const rec = new MediaRecorder(cv.captureStream(30), type ? { mimeType: type, videoBitsPerSecond: 4e6 } : undefined);
+      CLIP.chunks = []; rec.ondataavailable = (e) => { if (e.data && e.data.size) CLIP.chunks.push(e.data); };
+      rec.onstop = () => { CLIP.blob = new Blob(CLIP.chunks, { type: rec.mimeType || 'video/webm' }); if (CLIP.url) URL.revokeObjectURL(CLIP.url); CLIP.url = URL.createObjectURL(CLIP.blob); CLIP.rec = null; $('clipBtn').hidden = false; toast('🎬 اللقطة جاهزة! اضغط «اللقطة» وشاركها', 2600); };
+      rec.start(500); CLIP.rec = rec; CLIP.stopT = performance.now() + sec * 1000;
+    } catch (e) { CLIP.rec = null; }
+  }
+  function clipTick() { if (CLIP.rec && performance.now() > CLIP.stopT) { try { CLIP.rec.stop(); } catch (e) { CLIP.rec = null; } } }
+  $('clipBtn').onclick = async () => {
+    if (!CLIP.blob) return; const ext = CLIP.blob.type.includes('mp4') ? 'mp4' : 'webm', file = new File([CLIP.blob], `natta-clip.${ext}`, { type: CLIP.blob.type });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'نطّة — لقطتي بسباق أبو جاسم' }); return; } } catch (e) { /* ألغى */ }
+    const a = document.createElement('a'); a.href = CLIP.url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  };
+  function celebrate(rank) {
+    const MA = matchApi(); if (MA) MA.X.cheerUntil = MA.X.t + 14;
+    banner('🏆', `${['المركز الأول', 'المركز الثاني', 'المركز الثالث'][rank - 1]}!`, 'رجعتوا للسما وسلّمتوا عقد أبو جاسم 💰', 'gold', 5200);
+    Sfx.reward(); Music.celebrate && Music.celebrate(); setTimeout(() => Sfx.reward(), 600); setTimeout(() => Sfx.coin(), 1100);
+    say(['هلا بالأبطال! ☁️ نزلتوا من السما ورجعتوا بالعقد كامل… أنتو الأوائل!', 'عفيه عليكم! 🏆 ثاني فريق يرجع — تعبكم ما راح', 'لحگتوا! 🥉 ثالث فريق، والأماكن خلصت — مبروك'][rank - 1], 6, 'أبو جاسم');
+    WS.fireworks = 7; clipStart(10);
+  }
+  function onMatchEvent(type, a) {
+    const S3 = WD.S, h = S3.hero, MA = WD.match, X = MA.X, P = X && X.P, me = 0;
+    switch (type) {
+      case 'mAnn': { const [ic, tx, kind] = a; if (kind === 'gold' || kind === 'red') { Sfx.mission(); banner(ic, tx.length > 46 ? tx.slice(0, 44) + '…' : tx, tx.length > 46 ? tx.slice(44) : '', kind === 'red' ? '' : 'gold', 3400); } else toast(`${ic} ${tx}`, 3000); break; }
+      case 'mHit': if (a[1] === me) { shake = 0.22; WS.hurtT = 0.4; Sfx.thud(); } else if (a[0] === me) { Sfx.thud(); const q = P[a[1]]; sparkleAt(q.x, q.y + 1.3, q.z, ['#FFFFFF', '#FFD23F'], 'star', 6, 1.2); } break;
+      case 'mSwing': if (a[0] === me) Sfx.whoosh(); break;
+      case 'mDown': if (a[0] === me) banner('😵', 'وگعت!', a[2] ? 'طاحت أغراض منك 🎒 — زميلك يگدر يگومك' : 'زميلك يگدر يگومك', '', 2600); else if (a[1] === me) { toast(`💥 وگّعت ${P[a[0]].name}! ${a[2] ? 'طاح منه كيس 🎒' : ''}`, 2200); Sfx.mission(); } break;
+      case 'mWin': if (a[0] === 0) celebrate(a[1]); else { Sfx.mission(); } break;
+      case 'mEnd': setTimeout(showMatchResults, 2600); break;
+      case 'mFlare': Sfx.whoosh(); if (a[0] === 0) banner('🎆', 'أطلقتوا الشعلة الذهبية!', 'الجزيرة جاية — احموا الحامل', 'gold', 3200); break;
+      case 'mComing': if (a[0] === 0) toast('☁️ الجزيرة العايمة جاية لشعلتكم!', 2400); break;
+      case 'mBasketLand': if (a[0] === 0 || a[0] === -1) { banner('🧺', 'السلّة نزلت!', X.teams[0].ride === 'all' ? 'كلكم اركبوا' : 'الحامل يركب وانتو احموه', 'gold', 2600); clipStart(28); } break;
+      case 'mLift': if (a[0].includes(0)) { Sfx.gust(); clipStart(20); } break;
+      case 'mGrab': if (a[0] === me) { banner('🪢', 'تعلّگت بالحبل!', 'عارك! أول 8 ثواني', 'gold', 2200); clipStart(16); } break;
+      case 'mBoard': toast('🧺 ركبت السلّة', 1600); break;
+      case 'mKicked': if (a[0] === me) banner('🪢', 'الحبل طردك!', 'عقدكم ناقص… انزل بالمظلة 🪂', '', 2600); break;
+      case 'mRopeFall': if (a[0] === me) banner('🪂', 'وگعت من الحبل!', 'طاحت أغراضك تحت', '', 2400); break;
+      case 'mGuarded': if (a[0] === me) toast('🛡️ حرس أبو جاسم: ممنوع الضرب يم السلّة', 1800); break;
+      case 'mTool': { const T = self.NattaWorld3D.TOOLS[a[0]]; toast(`🧰 أخذت ${T.icon} ${T.name}`, 1800); Sfx.coin(); break; }
+      case 'mLocked': toast(`🎆 الشعلات تنفتح بالدقيقة 8 (باقي ${a[0]} ث)`, 2000); break;
+      case 'mDockHint': toast('⛰️ الجزيرة راسية بالقمة — اطلع واركب السلّة', 2200); break;
+      case 'mForceJump': toast('🪂 خلص وقت القفز — انطردت!', 2000); break;
+      case 'mRejump': banner('☁️', 'تگدر تنط من جديد', 'امشِ لمنصة 🪂', 'gold', 2600); break;
+      case 'mGive': if (a[0] === me || a[1] === me) { Sfx.coin(); toast(a[0] === me ? `🎒 أعطيت ${a[2]} أغراض لـ ${P[a[1]].name}` : `🎒 ${P[a[0]].name} أعطاك ${a[2]} أغراض`, 2000); } break;
+      case 'mChat': toast(`💬 ${P[a[0]].name}: ${a[1]}`, 2400); break;
+      case 'mSpecGot': Sfx.coin(); toast('🎯 خذيته! وصّله لأقرب بسطة لأبو جاسم 🟧', 2400); break;
+      case 'mEye': Sfx.mission(); break;
+      case 'mPts': break;
+      default: break;
+    }
+  }
+  const pad2 = (n) => String(Math.floor(n)).padStart(2, '0');
+  function updateMatchHud(dt) {
+    const MA = matchApi(); if (!MA) return; const X = MA.X; if (!X) return;
+    const p = X.P[0], T = X.teams[0], left = Math.max(0, 1200 - X.t);
+    $('mTime').textContent = `${Math.floor(left / 60)}:${pad2(left % 60)}`; $('mPhase').textContent = MA.PHASE_NAME[X.phase]; $('mWins').textContent = `🏆 ${X.winners.length}/3`;
+    const out = Math.hypot(p.x - X.storm.x, p.z - X.storm.z) > X.storm.r;
+    $('mStorm').textContent = X.storm.r < 6000 ? (out ? '🌪️ بالعجاجة!' : `🌪️ ${Math.round(X.storm.r)}م`) : X.eye ? '👁️ عين أبو جاسم' : '';
+    $('mstorm').style.opacity = out && (p.mode === 'walk' || p.mode === 'drive') ? 1 : 0;
+    $('mrain').style.opacity = X.weather === 'rain' && p.mode !== 'sky' && p.mode !== 'won' ? 0.85 : 0;
+    const tk = T.members.map((i) => { const q = X.P[i], n = Object.values(q.bag).reduce((a, b) => a + b, 0); return `<div class="mm${i === 0 ? ' me' : ''}">${i === 0 ? 'إنت' : q.name}${q.mode === 'down' ? ' 😵' : q.mode === 'out' ? ' ☁️' : q.mode === 'won' ? ' 🏆' : ''}${n ? ' 🎒' + n : ''}<i style="width:${Math.round(q.bal)}%;background:${q.bal < 35 ? '#E63946' : '#2A9D8F'}"></i></div>`; }).join('');
+    if (WS.mTeam !== tk) { WS.mTeam = tk; $('mTeam').innerHTML = tk; }
+    const O = self.NattaWorld3D.orders.byId, TL = self.NattaWorld3D.TOOLS;
+    const bag = Object.entries(p.bag).map(([k, n]) => O[k].icon + (n > 1 ? n : '')).join(' ') || '🎒 فاضي';
+    if (WS.mBag !== bag) { WS.mBag = bag; $('mBag').textContent = bag; }
+    const tid = p.tools[p.tool], tb = tid ? TL[tid].icon : '➖'; if (WS.mTool !== tb + p.tools.length) { WS.mTool = tb + p.tools.length; $('toolBtn').innerHTML = `${tb}<small>${p.tools.length ? (p.tool + 1) + '/' + p.tools.length : ''}</small>`; }
+    $('atkBtn').textContent = p.tools.includes('stick') ? '🪵' : '👊';
+    const canFight = p.mode === 'walk' || p.mode === 'rope'; $('mbtns').hidden = !canFight;
+    $('rideBtn').textContent = T.ride === 'all' ? '🧺 كلنا نصعد' : '🧺 بس الحامل';
+    const spec = T.won || p.mode === 'out' || X.over; $('specBtn').hidden = !spec;
+    if (spec && WS.spec != null && WS.spec >= 0) { const list = X.P.filter((q) => q.bot && (q.mode === 'walk' || q.mode === 'rope' || q.mode === 'glide' || q.mode === 'drive')); const q = list.sort((a, b) => (a.team === 0 ? -1 : 0) - (b.team === 0 ? -1 : 0))[WS.spec % Math.max(1, list.length)]; if (q) { WD.S.focus = { t: 0.5, x: q.x, z: q.z, y: q.y, dist: 10 / 0.85, yaw: (WD.S.focus && WD.S.focus.yaw) || q.face + Math.PI }; if (WS.specName !== q.name) { WS.specName = q.name; toast(`👁️ تتفرّج على ${q.name}${q.team === 0 ? ' (زميلك)' : ''}`, 1600); } } }
+    if (WS.fireworks > 0) { WS.fireworks -= dt; WS.fwT = (WS.fwT || 0) - dt; if (WS.fwT <= 0) { WS.fwT = 0.35; const hh = WD.S.hero, a = Math.random() * 6.28, r = 6 + Math.random() * 14; sparkleAt(hh.x + Math.cos(a) * r, hh.y + 8 + Math.random() * 10, hh.z + Math.sin(a) * r, [['#FFD23F', '#FF5A5F'], ['#4CC9F0', '#F72585'], ['#B5E48C', '#FFFFFF']][Math.floor(Math.random() * 3)], 'star', 22, 2.2); Sfx.coin(); } }
+    clipTick();
+    if (X.over && !WS.resShown && !WS.resPending) { WS.resPending = true; setTimeout(showMatchResults, 2600); }
+  }
+  function showMatchResults() {
+    const MA = matchApi(); if (!WS || !MA || WS.resShown) return; const X = MA.X, R = X.result; if (!R) return; WS.resShown = true;
+    const mine = R.mine, me = mine.shares.find((s) => s.i === 0), rankTxt = mine.won ? ['🥇 المركز الأول', '🥈 المركز الثاني', '🥉 المركز الثالث'][mine.won - 1] : `المركز ${mine.rank} من ${R.teams.length}`;
+    $('mResIcon').textContent = mine.won ? ['🥇', '🥈', '🥉'][mine.won - 1] : mine.rank <= 6 ? '💪' : '☁️';
+    $('mResRank').textContent = rankTxt;
+    $('mResSub').innerHTML = `${mine.won ? `جائزة الفريق ${mine.pot.toLocaleString('en')} 🪙 — تنقسم حسب المساهمة (أرضية 10% لكل نشيط)` : 'ما رجعتوا للسما هالمرة… مكافأة مشاركة حسب جهدك'}${mine.bonus ? `<br>🎯 مكافأة الطلب الخاص +${mine.bonus}` : ''}<br>💰 حصتك: <b>${me.coins.toLocaleString('en')} 🪙</b>`;
+    $('mResTbl').innerHTML = '<tr><th>اللاعب</th><th>لگى</th><th>سرق</th><th>وگّع</th><th>نقاط</th><th>🪙</th></tr>' + mine.shares.map((s) => `<tr${s.i === 0 ? ' style="color:#FFE7A8;font-weight:900"' : ''}><td>${s.i === 0 ? 'إنت' : s.name}${s.afk ? ' 💤' : ''}</td><td>${s.stats.picks}</td><td>${s.stats.steals}</td><td>${s.stats.knocks}</td><td>${Math.round(s.pts)}</td><td>${s.coins}</td></tr>`).join('') + `<tr><td colspan="6" style="opacity:.8">🏆 الفايزين: ${R.winners.length ? R.winners.map((t, k) => ['🥇', '🥈', '🥉'][k] + (t === 0 ? ' فريقك' : ' فريق ' + (t + 1))).join(' · ') : 'محد رجع للسما'}</td></tr>`;
+    save.coins += me.coins; save.matches = (save.matches || 0) + 1; if (mine.won) save.matchWins = (save.matchWins || 0) + 1; persist();
+    $('mres').hidden = false; Sfx.reward();
+  }
+  $('mResAgain').onclick = () => { $('mres').hidden = true; startMatch(); };
+  $('mResHome').onclick = () => { $('mres').hidden = true; leaveWorld(); goHome(); };
 
   // ---------------------------------------------------------------- 🛒 دكان أبو جاسم: أدوات تفتح طرق، وبيع السمچ
   function openShop3d() {
@@ -3712,7 +3830,7 @@
     if (!C) { el.innerHTML = '<div class="chead">ماكو عقد اليوم</div>'; return; }
     const pins = ['#E63946', '#2A9D8F', '#457B9D', '#F4A261', '#8E44AD', '#E9C46A'], all = C.c.orders.every((q) => C.got[q.id] >= q.need);
     const d = String(C.day), date = `${d.slice(6)}/${d.slice(4, 6)}`;
-    let h = `<div class="chead">📅 عقد يوم ${date} — جيب الست أغراض <u>كلهن</u> وسلّمهن لأبو جاسم <u>دفعة وحدة</u><br>💰 <b>${C.pay.total.toLocaleString('en')}</b> 🪙 <span style="opacity:.8">(${C.pay.base.toLocaleString('en')} + مكافأة التكميل ${C.pay.bonus.toLocaleString('en')})</span>${C.c.message ? `<div class="msg">🗣️ ${C.c.message}</div>` : ''}</div>`;
+    let h = C.match ? `<div class="chead">⚔️ عقد السباق — كل الفرق تدوّر على نفس الأغراض! الأسطوري 3 قطع بس 🟡<br>كمّلوا العقد ← 🎆 الشعلة (من الدقيقة 8) ← 🧺 السلّة ← ☁️ ارجعوا للسما${C.c.message ? `<div class="msg">🗣️ ${C.c.message}</div>` : ''}</div>` : `<div class="chead">📅 عقد يوم ${date} — جيب الست أغراض <u>كلهن</u> وسلّمهن لأبو جاسم <u>دفعة وحدة</u><br>💰 <b>${C.pay.total.toLocaleString('en')}</b> 🪙 <span style="opacity:.8">(${C.pay.base.toLocaleString('en')} + مكافأة التكميل ${C.pay.bonus.toLocaleString('en')})</span>${C.c.message ? `<div class="msg">🗣️ ${C.c.message}</div>` : ''}</div>`;
     if (C.delivered) h += '<div class="cdone">✔ سلّمت عقد اليوم! باچر أبو جاسم يطلب غيره 🌅</div>';
     h += '<div class="bgrid">' + C.c.orders.map((q, i) => {
       const o = O.byId[q.id], T = O.TIERS[o.tier], n = C.got[q.id], done = n >= q.need, on = !done && S3.track === 'c:' + q.id, zn = (WD.G.I.zones.find((z) => z.id === o.zones[0]) || {}).name || '';
@@ -4125,5 +4243,5 @@
 
   // للفحص فقط
   try { if (sessionStorage.getItem('natta.resume')) { sessionStorage.removeItem('natta.resume'); setTimeout(() => { if (state === 'home' && save.ws) startWorld(); }, 400); } } catch (e) { /* خاص */ }
-  window.__natta = { get world() { return world; }, get state() { return state; }, save, startRun, goHome, openShop, Core, Sfx, renderSounds, SKINS, explode, lavaSplash, VOLC, strike, get bolts() { return bolts; }, spawnSquad, squads, Music, renderMusic, offerRevive, checkMissions, bendPlatform, get slowT() { return slowT; }, startSummit, startValley, skipSummit, get V() { return V; }, get SUM() { return SUM; }, openCode, unlockWarp: () => { save.warp = true; persist(); }, warpTo, want3D, get r3State() { return r3State; }, openMap, closeMap, get J() { return J; }, startWorld, saveWorld, startMountain: startWorld, get WD() { return WD; }, get WS() { return WS; }, mtJump, mtAction, drawMap: () => drawFullMap() };
+  window.__natta = { get world() { return world; }, get state() { return state; }, save, startRun, goHome, openShop, Core, Sfx, renderSounds, SKINS, explode, lavaSplash, VOLC, strike, get bolts() { return bolts; }, spawnSquad, squads, Music, renderMusic, offerRevive, checkMissions, bendPlatform, get slowT() { return slowT; }, startSummit, startValley, skipSummit, get V() { return V; }, get SUM() { return SUM; }, openCode, unlockWarp: () => { save.warp = true; persist(); }, warpTo, want3D, get r3State() { return r3State; }, openMap, closeMap, get J() { return J; }, startWorld, leaveWorld, worldEvent: (t, a) => onWorldEvent(t, a || []), saveWorld, startMountain: startWorld, get WD() { return WD; }, get WS() { return WS; }, mtJump, mtAction, drawMap: () => drawFullMap() };
 })();

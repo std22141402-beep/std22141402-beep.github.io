@@ -497,6 +497,7 @@ export function buildGeo(map = NATTA_ISLAND) {
     return { y, kind, plat, b };
   }
   /** نوع الأرض (للصوت والسرعة) */
+  const WET = { wet: false }; // 🌧️ المطر (السباق): التراب والحشيش يصيرن طين يعلّگ السيارات
   function groundKind(x, z, y) {
     const r = M.rad(x, z);
     if (r < M.RP + 0.5 && Math.abs(y - M.HS) < 0.6) return 'plaza';
@@ -658,7 +659,7 @@ export function buildGeo(map = NATTA_ISLAND) {
   })();
   return {
     SKY, gate, CAR_F,
-    map, HALF, M, V, H, slope, plains, surfaceAt, groundKind, water, collide, colliders, addColl, removeColl: (c) => { cgrid.remove(c); const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }, tallNear, cgrid,
+    map, HALF, M, V, H, slope, plains, surfaceAt, groundKind: (x, z, y) => { const k = groundKind(x, z, y); return WET.wet && (k === 'grass' || k === 'trail' || k === 'track' || k === 'forest' || k === 'dune' || k === 'sand') ? 'mud' : k; }, wetState: WET, water, collide, colliders, addColl, removeColl: (c) => { cgrid.remove(c); const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }, tallNear, cgrid,
     veg, forestAt, restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors,
   };
 }
