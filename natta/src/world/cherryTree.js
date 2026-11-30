@@ -41,7 +41,7 @@ export function cherryTree(seed = 11, q = 1) {
   function branch(st, d, dep, r) {
     const len = LEN[dep] * R(0.85, 1.12), n = SEG[dep], p = st.clone(), dd = d.clone(), pts = [st.clone()];
     for (let i = 0; i < n; i++) { dd.x += R(-0.18, 0.18); dd.z += R(-0.18, 0.18); dd.y += dep > 1 ? R(-0.18, 0.04) : dep ? R(-0.08, 0.06) : R(-0.01, 0.05); dd.normalize(); p.addScaledVector(dd, len / n); pts.push(p.clone()); }
-    const c = q < 1 && dep === 3 ? new CatmullRomCurve3(pts) : tube(pts, r, r * 0.55, n * (dep > 1 ? (q >= 1 ? 2 : 1) : 3), RAD[dep], R(0, 3), dep ? 0 : 0.03, dep > 1);
+    const tw = R(0, 3), c = q < 1 && dep === 3 ? new CatmullRomCurve3(pts) : tube(pts, r, r * 0.55, n * (dep > 1 ? (q >= 1 ? 2 : 1) : 3), RAD[dep], tw, dep ? 0 : 0.03, dep > 1);
     if (dep >= 1) for (let i = 0, ph = R2(0, 6); i < LNr[dep]; i++) { const t = R2(0.08, 1), q2 = c.getPointAt(t), tg = c.getTangentAt(t); leaf(q2, tg, ph, LSZ); ph += 2.4; }
     if (dep >= 2) { const e = pts[n], tg = c.getTangentAt(1); for (let i = 0; i < (q >= 1 ? 3 : 1); i++) leaf(e, tg, i * 2.1, LSZ * 0.9, 1); spots.push({ p: e.clone(), d: tg.clone() }); for (let i = 0; i < 2; i++) { const t = R(0.3, 0.95); spots.push({ p: c.getPointAt(t), d: c.getTangentAt(t) }); } }
     for (let k = 0; k < kids[dep]; k++) { const t = dep ? R(0.3, 0.95) : R(0.7, 1), q2 = c.getPointAt(t), tg = c.getTangentAt(t), a = (k / 6) * 6.28 + R(-0.3, 0.3);

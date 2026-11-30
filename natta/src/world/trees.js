@@ -12,6 +12,7 @@ import { CylinderGeometry, IcosahedronGeometry, SphereGeometry, ConeGeometry } f
 import { TAU, rng, paint, tf, merge, mix } from '../lib3d.js';
 import { cherryTree } from './cherryTree.js';
 import { orangeTree } from './orangeTree.js';
+import { pomegranateTree } from './pomegranateTree.js';
 
 export const DENSITY = 1;
 
@@ -40,20 +41,12 @@ export const SPECIES = {
     far: [2.8, 2.4, 3.0, '#2A5E25'],
   },
   // 🌺 رمان: شجيرة متعددة السيقان، ورق أخضر فاتح صغير، رمان أحمر بتاجه، وزهر أحمر برتقالي
-  pomegranate: {
-    name: 'رمان', icon: '🌺', coll: 0.32, scale: 1, sway: [0.004, 1.2],
+  pomegranate: { // 🌺 (نموذجك) شجيرة متعددة السيقان ~4.5 م ارتفاع و~4 م عرض، قشرة مخددة، أشواك، ورق رمحي متقابل، رمان 8–11 سم، زهر ~4 سم
+    name: 'رمان', icon: '🌺', coll: 0.3, scale: 1, sway: [0.003, 1.2],
     zones: { village: 0.2, groves: 0.14, thyme: 0.08, mudhif: 0.1 }, wild: 0.008,
-    near(seed) {
-      const r = rng(seed), P = [];
-      for (let k = 0; k < 4; k++) { const a = (k / 4) * TAU + r() * 0.6, lean = 0.22 + r() * 0.12; P.push(paint(tf(new CylinderGeometry(0.05, 0.1, 2.4, 5), Math.cos(a) * 0.35, 1.15, Math.sin(a) * 0.35, Math.sin(a) * lean, 0, -Math.cos(a) * lean), '#7A5A44')); }
-      const cl = []; for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU + r(); cl.push([Math.cos(a) * (0.9 + r() * 0.5), 2.2 + r() * 0.9, Math.sin(a) * (0.9 + r() * 0.5), 0.85 + r() * 0.3]); } cl.push([0, 3.0, 0, 1.0]);
-      for (const [x, y, z, rr] of cl) P.push(tf(paint(new IcosahedronGeometry(rr, 1), leafy('#3D7A32', '#7DB653', 0.45)), x, y, z, 0, r() * 3, 0, 1, 0.85, 1));
-      for (const [x, y, z] of cl.flatMap(([x, y, z, rr]) => onCrown(r, x, y, z, rr, 2, 0.85))) { P.push(tf(paint(new SphereGeometry(0.17, 8, 6), (c, px, py) => mix(c, '#9B111E', '#E5383B', 0.5 + py * 2)), x, y - 0.12, z)); P.push(tf(paint(new ConeGeometry(0.06, 0.09, 5), '#7A0E16'), x, y + 0.05, z)); }
-      for (const [x, y, z] of cl.flatMap(([x, y, z, rr]) => onCrown(r, x, y, z, rr, 1, 0.85))) P.push(tf(paint(new ConeGeometry(0.08, 0.16, 5), '#FF5A36'), x, y, z, Math.PI));
-      return merge(P);
-    },
-    mid: () => merge([paint(tf(new CylinderGeometry(0.1, 0.16, 1.8, 4), 0, 0.9, 0), '#7A5A44'), paint(tf(new IcosahedronGeometry(1.9, 0), 0, 2.6, 0, 0, 0, 0, 1.1, 0.8, 1.1), (c, x, y, z) => (Math.sin(x * 6 + z * 4) > 0.8 ? c.set('#C1121F') : mix(c, '#3D7A32', '#7DB653', y / 1.9 + 0.5)))]),
-    far: [2.4, 2.4, 2.1, '#4E8A3A'],
+    near: (seed) => pomegranateTree(seed === 202 ? 23 : 11, 0), hi: (seed) => pomegranateTree(seed === 202 ? 23 : 11, 1),
+    mid: () => merge([paint(tf(new CylinderGeometry(0.08, 0.14, 1.8, 4), 0, 0.9, 0), '#5E5045'), paint(tf(new IcosahedronGeometry(2.0, 1), 0, 2.8, 0, 0, 0, 0, 1.05, 0.8, 1.05), (c, x, y, z) => (Math.sin(x * 6 + z * 4 + y * 3) > 0.88 ? c.set('#A3161E') : mix(c, '#2E6A24', '#5E9A3C', 0.45 + y * 0.15)))]),
+    far: [2.2, 2.0, 2.6, '#3E7A30'],
   },
 };
 export const SPECIES_IDS = Object.keys(SPECIES);

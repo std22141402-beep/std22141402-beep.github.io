@@ -40,7 +40,7 @@ export function orangeTree(seed = 11, q = 1) {
   function branch(st, d, dep, r) {
     const len = LEN[dep] * R(0.85, 1.15), n = SEG[dep], p = st.clone(), dd = d.clone(), pts = [st.clone()];
     for (let i = 0; i < n; i++) { dd.x += R(-0.2, 0.2); dd.z += R(-0.2, 0.2); dd.y += dep > 1 ? R(-0.2, 0) : dep ? R(-0.1, 0) : R(-0.01, 0.04); dd.normalize(); p.addScaledVector(dd, len / n); pts.push(p.clone()); }
-    const c = q < 1 && dep === 3 ? new CatmullRomCurve3(pts) : tube(pts, r, r * 0.55, n * (dep > 1 ? (q >= 1 ? 2 : 1) : 3), RAD[dep], R(0, 3), dep ? 0 : 0.04, dep > 1);
+    const tw = R(0, 3), c = q < 1 && dep === 3 ? new CatmullRomCurve3(pts) : tube(pts, r, r * 0.55, n * (dep > 1 ? (q >= 1 ? 2 : 1) : 3), RAD[dep], tw, dep ? 0 : 0.04, dep > 1);
     if (dep >= 1) for (let i = 0, ph = R2(0, 6); i < LNr[dep]; i++) { const t = R2(0.08, 1), q2 = c.getPointAt(t), tg = c.getTangentAt(t); leaf(q2, tg, ph, LSZ); ph += 2.4; }
     if (dep >= 2) { const e = pts[n], tg = c.getTangentAt(1); for (let i = 0; i < (q >= 2 ? 3 : 1); i++) leaf(e, tg, i * 2.1, LSZ * 0.92, 1); spots.push({ p: e.clone(), d: tg.clone() }); }
     if (dep === 1 || dep === 2) for (let i = 0; i < 2; i++) { const t = R2(0.2, 0.95), q2 = c.getPointAt(t), tg = c.getTangentAt(t), o = tg.clone().multiplyScalar(0.4).add(V(R2(-1, 1), R2(-0.3, 0.6), R2(-1, 1))).normalize(), k = R2(0.9, 1.4); Qa.setFromUnitVectors(Y, o); TH.push(new Matrix4().compose(q2.clone().addScaledVector(o, 0.04 * k), Qa.clone(), V(k, k, k))); }
