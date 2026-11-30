@@ -149,11 +149,11 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   for (const [id, sp] of Object.entries(SPECIES)) {
     NEAR[id] = [sp.near(101), sp.near(202)]; SCALE[id] = 1; TINT[id] = 0.1; midGeo[id] = sp.mid(); FARS[id] = sp.far;
     nearMat[id] = swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), sp.sway[0], sp.sway[1], U);
-    if (sp.hi) { LODS[id] = { lo: NEAR[id], md: midGeo[id], hi: [sp.hi(101), sp.hi(202)], mat: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), sp.sway[0], sp.sway[1], U), sc: sp.scale || 1 }; }
+    if (sp.hi) { LODS[id] = { lo: NEAR[id], md: midGeo[id], hi: [sp.hi(101), sp.hi(202)], mat: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), sp.sway[0], sp.sway[1], U), sc: sp.scale || 1, cap: sp.hiCap || 10 }; }
   }
   // 🔍 الأشجار المفصّلة (الكرز والبرتقال): قريب (<38 م) = تفصيل كامل، وأبعد = نفس الشجرة بورق أقل — تتبدّل وياك وإنت تمشي
   for (const [id, L] of Object.entries(LODS)) {
-    L.imHi = L.hi.map((g) => { const im = new InstancedMesh(g, L.mat, 10); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im; });
+    L.imHi = L.hi.map((g) => { const im = new InstancedMesh(g, L.mat, L.cap); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im; });
     L.imLo = L.lo.map((g) => { const im = new InstancedMesh(g, L.mat, 500); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im; });
     L.imMd = new InstancedMesh(L.md, new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1500); L.imMd.count = 0; L.imMd.frustumCulled = false; L.imMd.receiveShadow = true; scene.add(L.imMd); // أبعد من 75 م: الشكل البسيط
   }
@@ -165,7 +165,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
       for (let a = 0; a < cellsPer; a++) for (let b = 0; b < cellsPer; b++) for (const it of G.vegCell(ci * cellsPer + a, cj * cellsPer + b).items) {
         const L = LODS[it.t]; if (!L) continue; const vi = Math.floor(hash2(it.x * 0.37, it.z * 0.71) * 2) % 2, d = Math.hypot(it.x - cx, it.z - cz);
         if (d > 75) { if (nM[it.t] < 1500) { o3.position.set(it.x, it.y, it.z); o3.rotation.set(0, it.ry || 0, 0); o3.scale.setScalar((it.s || 1) * L.sc); o3.updateMatrix(); L.imMd.setMatrixAt(nM[it.t]++, o3.matrix); } continue; }
-        const hiOK = d < 38 && nH[it.t][vi] < 10, im = hiOK ? L.imHi[vi] : L.imLo[vi], n = hiOK ? nH[it.t] : nL[it.t]; if (n[vi] >= im.instanceMatrix.count) continue;
+        const hiOK = d < 38 && nH[it.t][vi] < L.cap, im = hiOK ? L.imHi[vi] : L.imLo[vi], n = hiOK ? nH[it.t] : nL[it.t]; if (n[vi] >= im.instanceMatrix.count) continue;
         o3.position.set(it.x, it.y, it.z); o3.rotation.set(0, it.ry || 0, 0); o3.scale.setScalar((it.s || 1) * L.sc); o3.updateMatrix(); im.setMatrixAt(n[vi]++, o3.matrix);
       } }
     for (const id in LODS) { const L = LODS[id]; L.imHi.forEach((im, i) => { im.count = nH[id][i]; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }); L.imLo.forEach((im, i) => { im.count = nL[id][i]; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }); L.imMd.count = nM[id]; L.imMd.instanceMatrix.needsUpdate = true; }

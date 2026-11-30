@@ -41,12 +41,12 @@ export const SPECIES = {
     far: [2.8, 2.4, 3.0, '#2A5E25'],
   },
   // 🌺 رمان: شجيرة متعددة السيقان، ورق أخضر فاتح صغير، رمان أحمر بتاجه، وزهر أحمر برتقالي
-  pomegranate: { // 🌺 (نموذجك) شجيرة متعددة السيقان ~4.5 م ارتفاع و~4 م عرض، قشرة مخددة، أشواك، ورق رمحي متقابل، رمان 8–11 سم، زهر ~4 سم
-    name: 'رمان', icon: '🌺', coll: 0.3, scale: 1, sway: [0.003, 1.2],
+  pomegranate: { // 🌺 (على شكل صورتك) جذع واحد فاتح ~30 سم يتفرع لـ3 أفرع (مزهرية) ~4 م ارتفاع و~4 م عرض، ورق صغير كثيف، رمان 8–11 سم
+    name: 'رمان', icon: '🌺', coll: 0.3, scale: 1, sway: [0.003, 1.2], hiCap: 5, // ورقه كثيف: أقرب 5+5 بس بالتفصيل الكامل
     zones: { village: 0.2, groves: 0.14, thyme: 0.08, mudhif: 0.1 }, wild: 0.008,
     near: (seed) => pomegranateTree(seed === 202 ? 23 : 11, 0), hi: (seed) => pomegranateTree(seed === 202 ? 23 : 11, 1),
-    mid: () => merge([paint(tf(new CylinderGeometry(0.08, 0.14, 1.8, 4), 0, 0.9, 0), '#5E5045'), paint(tf(new IcosahedronGeometry(2.0, 1), 0, 2.8, 0, 0, 0, 0, 1.05, 0.8, 1.05), (c, x, y, z) => (Math.sin(x * 6 + z * 4 + y * 3) > 0.88 ? c.set('#A3161E') : mix(c, '#2E6A24', '#5E9A3C', 0.45 + y * 0.15)))]),
-    far: [2.2, 2.0, 2.6, '#3E7A30'],
+    mid: () => merge([paint(tf(new CylinderGeometry(0.11, 0.16, 1.5, 5), 0, 0.75, 0), '#A89880'), paint(tf(new IcosahedronGeometry(2.0, 1), 0, 2.75, 0, 0, 0, 0, 1.05, 0.72, 1.0), (c, x, y, z) => (Math.sin(x * 6 + z * 4 + y * 3) > 0.93 ? c.set('#C9762A') : mix(c, '#2F6A22', '#86AC3A', 0.35 + y * 0.18)))]),
+    far: [2.2, 2.1, 2.4, '#3F7428'],
   },
 };
 export const SPECIES_IDS = Object.keys(SPECIES);
