@@ -36,7 +36,7 @@ export function cherryTree(seed = 11, q = 1) {
     }
   }
   // الأغصان: نفس شجرة نموذجك (6 → 4 → 3)، والورق أقل عدد وأكبر شوية حتى تبقى خفيفة
-  const spots = [], kids = [6, 4, 3, 0], LNr = q >= 2 ? [0, 8, 18, 30] : q >= 1 ? [0, 5, 9, 12] : [0, 2, 4, 5], LEN = [1.9, 1.9, 1.15, 0.65].map((l) => l * 1.08), LSZ = q >= 2 ? 0.2 : q >= 1 ? 0.3 : 0.38;
+  const spots = [], kids = [6, 4, 3, 0], LNr = q >= 2 ? [0, 10, 22, 34] : q >= 1 ? [0, 8, 16, 24] : [0, 4, 7, 9], LEN = [1.9, 1.9, 1.15, 0.65].map((l) => l * 1.08), LSZ = q >= 1 ? 0.15 : 0.2; // الورقة بالعنق ~13–17 سم (حقيقية)
   const SEG = [6, 4, 4, 3], RAD = q >= 2 ? [12, 7, 5, 4] : q >= 1 ? [9, 6, 4, 3] : [7, 5, 3, 3];
   function branch(st, d, dep, r) {
     const len = LEN[dep] * R(0.85, 1.12), n = SEG[dep], p = st.clone(), dd = d.clone(), pts = [st.clone()];
@@ -48,7 +48,7 @@ export function cherryTree(seed = 11, q = 1) {
       const nd = dep ? tg.clone().multiplyScalar(0.6).add(V(R(-1, 1), R(-0.4, 0.9) + 0.2, R(-1, 1)).multiplyScalar(0.85)) : k ? V(Math.cos(a) * 0.55, R(0.9, 1.3), Math.sin(a) * 0.55) : V(R(-0.15, 0.15), 1, R(-0.15, 0.15));
       nd.y = Math.max(nd.y, -0.1); branch(q2, nd.normalize(), dep + 1, r * (1 - 0.5 * t) * (dep ? 0.62 : 0.8)); }
   }
-  branch(V(0, 0, 0), V(0.03, 1, 0.02).normalize(), 0, 0.2);
+  branch(V(0, 0, 0), V(0.03, 1, 0.02).normalize(), 0, 0.16); // قطر الجذع ~32 سم
   // الجذور طالعة من الأرض
   for (let i = 0; i < 6; i++) { const a = i * 1.05 + R(-0.2, 0.2), pt = [V(Math.cos(a) * 0.1, 0.18, Math.sin(a) * 0.1), V(Math.cos(a) * 0.3, 0.07, Math.sin(a) * 0.3), V(Math.cos(a) * 0.6, 0, Math.sin(a) * 0.6), V(Math.cos(a) * 0.85, -0.05, Math.sin(a) * 0.85)]; tube(pt, 0.11, 0.025, 5, 5, R(0, 3), 0, false); }
   { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(LP, 3)); g.setAttribute('color', new Float32BufferAttribute(LC, 3)); g.computeVertexNormals();
@@ -57,14 +57,14 @@ export function cherryTree(seed = 11, q = 1) {
     parts.push(g); }
   // 🍒 الكرز: حبات حمرة غامقة/فاتحة/نص مستوية، كل عنقود 2–3 حبات على أعناق خضر 10 سم (أكبر شوية من الحقيقي حتى تبين)
   const pick = (n, md, test) => { const o = [], a = spots.filter(test).sort(() => rnd() - 0.5); for (const q2 of a) { if (o.length >= n) break; if (o.every((z) => z.p.distanceTo(q2.p) > md)) o.push(q2); } return o; };
-  const COLS = ['#47020A', '#8C0812', '#BF4710'], CK = 1.6, qq = new Quaternion(), mm = new Matrix4();
+  const COLS = ['#47020A', '#8C0812', '#BF4710'], CK = 0.42, qq = new Quaternion(), mm = new Matrix4(); // 🍒 حبة الكرز ~2.4 سم قطر وعنقها ~4 سم (حقيقية)
   const berry = () => { const sg = new SphereGeometry(1, q >= 2 ? 10 : q >= 1 ? 6 : 5, q >= 2 ? 7 : q >= 1 ? 4 : 3), p = sg.attributes.position; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 1 + 0.08 * y; x *= k * 0.95; z *= k; y -= 0.2 * Math.exp(-(x * x + z * z) * 12) * (y > 0 ? 1 : 0); y *= 0.95; p.setXYZ(i, x, y, z); } sg.computeVertexNormals(); return sg; };
-  for (const sp of pick(q >= 2 ? 70 : q >= 1 ? 45 : 28, 0.42, (z) => z.p.y > 1.8 && Math.hypot(z.p.x, z.p.z) > 0.7)) {
+  for (const sp of pick(q >= 2 ? 90 : q >= 1 ? 70 : 20, 0.42, (z) => z.p.y > 1.8 && Math.hypot(z.p.x, z.p.z) > 0.7)) {
     const v = rnd() < 0.6 ? 0 : rnd() < 0.75 ? 1 : 2;
-    for (let i = 0, n = rnd() < 0.5 ? 3 : 2; i < n; i++) {
+    for (let i = 0, n = q < 1 ? 2 : rnd() < 0.5 ? 4 : 3; i < n; i++) {
       qq.setFromEuler(new Euler(R(0.3, 1), R(0, 6.28), 0, 'YXZ')); const k = R(0.9, 1.15) * CK; mm.compose(sp.p, qq, V(k, k, k));
       const b = berry(); b.applyMatrix4(new Matrix4().compose(V(0, -0.13, 0), new Quaternion(), V(0.03, 0.03, 0.03))); b.applyMatrix4(mm); parts.push(paint(b, (c, x, y, z) => c.set(COLS[v]).offsetHSL(0, 0, (y - sp.p.y) * 2)));
-      const st = new CylinderGeometry(0.0018 * 1.6, 0.0026 * 1.6, 0.1, 3, 1, true); st.translate(0, -0.05, 0); st.applyMatrix4(mm); parts.push(paint(st, '#2E4A0D'));
+      const st = new CylinderGeometry(0.0045, 0.0062, 0.1, 3, 1, true); st.translate(0, -0.05, 0); st.applyMatrix4(mm); parts.push(paint(st, '#2E4A0D'));
     }
   }
   for (const g of parts) if (!g.attributes.color) paint(g, '#5A2F22');
