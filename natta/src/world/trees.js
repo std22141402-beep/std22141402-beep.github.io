@@ -11,6 +11,7 @@
 import { CylinderGeometry, IcosahedronGeometry, SphereGeometry, ConeGeometry } from 'three';
 import { TAU, rng, paint, tf, merge, mix } from '../lib3d.js';
 import { cherryTree } from './cherryTree.js';
+import { orangeTree } from './orangeTree.js';
 
 export const DENSITY = 1;
 
@@ -26,24 +27,17 @@ export const SPECIES = {
   cherry: {
     name: 'كرز', icon: '🍒', coll: 0.26, scale: 1, sway: [0.003, 2.5],
     zones: { village: 0.22, valley: 0.18, falls: 0.14 }, wild: 0.01,
-    near: (seed) => cherryTree(seed === 202 ? 23 : 11, 1),
+    near: (seed) => cherryTree(seed === 202 ? 23 : 11, 0), hi: (seed) => cherryTree(seed === 202 ? 23 : 11, 1), // 🔍 من قريب: تفصيل أكثر (نفس الأغصان)
     mid: () => merge([paint(tf(new CylinderGeometry(0.11, 0.2, 2.2, 5), 0, 1.1, 0), '#5A2F22'), paint(tf(new IcosahedronGeometry(2.1, 1), 0, 3.5, 0, 0, 0, 0, 1.1, 0.75, 1.1), (c, x, y, z) => (Math.sin(x * 6 + z * 5 + y * 3) > 0.86 ? c.set('#8C0812') : mix(c, '#2F6A22', '#5A9A3A', 0.45 + y * 0.18)))]),
     far: [2.6, 2.3, 3.6, '#3F7A2E'],
   },
   // 🍊 برتقال: جذع قصير، تاج مدوّر كثيف أخضر غامق لمّاع، وبرتقال منثور عالتاج
-  orange: {
-    name: 'برتقال', icon: '🍊', coll: 0.26, scale: 1, sway: [0.0025, 1.6],
+  orange: { // 🍊 (نموذجك) دائمة الخضرة، ~5 م ارتفاع و~5.5 م عرض، أشواك، ورق لامع، برتقال حقيقي 11–14 سم، زهر أبيض وبراعم
+    name: 'برتقال', icon: '🍊', coll: 0.24, scale: 1.06, sway: [0.0022, 1.6],
     zones: { groves: 0.24, village: 0.16, bay: 0.08 }, wild: 0.006,
-    near(seed) {
-      const r = rng(seed), P = [paint(tf(new CylinderGeometry(0.13, 0.2, 1.6, 6), 0, 0.8, 0), '#5B4433')];
-      for (const a of [0.4, 2.5, 4.4]) P.push(paint(tf(new CylinderGeometry(0.05, 0.09, 1.2, 5), Math.cos(a) * 0.3, 1.8, Math.sin(a) * 0.3, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5), '#5B4433'));
-      P.push(tf(paint(new IcosahedronGeometry(2.0, 1), leafy('#1E5E2A', '#3F8F3B', 0.4)), 0, 3.1, 0, 0, r() * 3, 0, 1, 0.9, 1));
-      for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + r(); P.push(tf(paint(new IcosahedronGeometry(1.15, 1), leafy('#1E5E2A', '#3F8F3B', 0.45)), Math.cos(a) * 1.3, 2.6 + r() * 0.8, Math.sin(a) * 1.3)); }
-      for (const [x, y, z] of onCrown(r, 0, 3.0, 0, 2.15, 26, 0.92)) P.push(tf(paint(new SphereGeometry(0.15, 7, 6), (c, px, py) => mix(c, '#F77F00', '#FFB347', 0.4 + py * 2)), x, y, z));
-      return merge(P);
-    },
-    mid: () => merge([paint(tf(new CylinderGeometry(0.15, 0.2, 1.8, 4), 0, 0.9, 0), '#5B4433'), paint(tf(new IcosahedronGeometry(2.3, 0), 0, 3.0, 0, 0, 0, 0, 1, 0.9, 1), (c, x, y, z) => (Math.sin(x * 5 + z * 3 + y * 4) > 0.75 ? c.set('#F77F00') : mix(c, '#1E5E2A', '#3F8F3B', y / 2.3 + 0.5)))]),
-    far: [2.6, 2.6, 2.5, '#2F7234'],
+    near: (seed) => orangeTree(seed === 202 ? 23 : 11, 0), hi: (seed) => orangeTree(seed === 202 ? 23 : 11, 1),
+    mid: () => merge([paint(tf(new CylinderGeometry(0.12, 0.2, 1.8, 5), 0, 0.9, 0), '#4F4136'), paint(tf(new IcosahedronGeometry(2.6, 1), 0, 3.0, 0, 0, 0, 0, 1.05, 0.85, 1.05), (c, x, y, z) => (Math.sin(x * 5 + z * 3 + y * 4) > 0.82 ? c.set('#F2840F') : mix(c, '#1E4F1A', '#3A7A2C', 0.45 + y * 0.15)))]),
+    far: [2.8, 2.4, 3.0, '#2A5E25'],
   },
   // 🌺 رمان: شجيرة متعددة السيقان، ورق أخضر فاتح صغير، رمان أحمر بتاجه، وزهر أحمر برتقالي
   pomegranate: {

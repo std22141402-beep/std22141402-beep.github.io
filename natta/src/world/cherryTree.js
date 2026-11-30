@@ -6,7 +6,8 @@ import { merge, paint } from '../lib3d.js';
 
 const Y = new Vector3(0, 1, 0);
 export function cherryTree(seed = 11, q = 1) {
-  let s = seed; const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }, R = (a, b) => a + (b - a) * rnd();
+  let s = seed, s2 = seed * 7 + 3; const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }, R = (a, b) => a + (b - a) * rnd();
+  const rnd2 = () => { s2 = (s2 * 48271) % 2147483647; return (s2 - 1) / 2147483646; }, R2 = (a, b) => a + (b - a) * rnd2(); // الورق والثمر (حتى القريب والبعيد نفس الأغصان)
   const V = (x, y, z) => new Vector3(x, y, z), parts = [], col = new Color();
   // القشرة: بني محمر وعليه عدسات أفقية فاتحة (حلقات لون)، والأغصان الصغيرة أحمر أفتح
   const barkCol = (c, y, a, twig) => { const len = Math.sin(y * 19 + a * 2) > 0.86, band = Math.sin(y * 7.3) > 0.93; c.set(twig ? '#7E3F2C' : '#5A2F22'); if (len) c.lerp(col.set('#C9A58A'), twig ? 0.25 : 0.45); else if (band) c.lerp(col.set('#9C7564'), 0.3); return c; };
@@ -20,13 +21,13 @@ export function cherryTree(seed = 11, q = 1) {
     parts.push(g.toNonIndexed()); return c;
   }
   // الورقة: عنق رفيع (بيه لون محمر) + نصل بيضوي ينطوي من الوسط وينحني للراس
-  const ROWS = q > 1 ? 5 : 3;
+  const ROWS = q >= 2 ? 5 : q >= 1 ? 3 : 1;
   const leafBase = (() => { const P = []; for (let r = 0; r <= ROWS; r++) { const t = r / ROWS, u = Math.max(0, (t - 0.22) / 0.78), w = t < 0.22 ? 0.014 : 0.19 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 1.1) + 0.01; P.push([[-w, t, w * 0.45 + t * t * 0.35], [0, t, t * t * 0.35], [w, t, w * 0.45 + t * t * 0.35]]); } return P; })();
   const Mx = new Matrix4(), Qa = new Quaternion(), Qb = new Quaternion(), vv = new Vector3(), LP = [], LC = [], LN = [];
   function leaf(p, d, phi, sz, nw) {
     const u = d.clone().cross(Y); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize(); const v = d.clone().cross(u), ld = d.clone().multiplyScalar(0.4).addScaledVector(u, Math.cos(phi) * 0.85).addScaledVector(v, Math.sin(phi) * 0.85); ld.y -= 0.3; ld.normalize();
-    Qa.setFromUnitVectors(Y, ld); Qb.setFromAxisAngle(Y, R(0, 6.28)); Qa.multiply(Qb); const k = sz * R(0.75, 1.25); Mx.compose(p, Qa, V(k, k, k));
-    const base = new Color().setHSL(nw ? R(0.19, 0.24) : R(0.24, 0.31), R(0.4, 0.65), nw ? R(0.5, 0.6) : R(0.3, 0.42)), mid = base.clone().offsetHSL(0, 0, 0.08), pet = new Color('#8E3A26');
+    Qa.setFromUnitVectors(Y, ld); Qb.setFromAxisAngle(Y, R2(0, 6.28)); Qa.multiply(Qb); const k = sz * R2(0.75, 1.25); Mx.compose(p, Qa, V(k, k, k));
+    const base = new Color().setHSL(nw ? R2(0.19, 0.24) : R2(0.24, 0.31), R2(0.4, 0.65), nw ? R2(0.5, 0.6) : R2(0.3, 0.42)), mid = base.clone().offsetHSL(0, 0, 0.08), pet = new Color('#8E3A26');
     const pts = leafBase.map((row) => row.map(([x, y, z]) => vv.set(x, y, z).applyMatrix4(Mx).toArray()));
     const pc = (r, j) => (r === 0 ? pet : j === 1 ? mid : base);
     for (let r = 0; r < ROWS; r++) for (let j = 0; j < 2; j++) {
@@ -35,14 +36,14 @@ export function cherryTree(seed = 11, q = 1) {
     }
   }
   // الأغصان: نفس شجرة نموذجك (6 → 4 → 3)، والورق أقل عدد وأكبر شوية حتى تبقى خفيفة
-  const spots = [], kids = [6, 4, 3, 0], LNr = q > 1 ? [0, 8, 18, 30] : [0, 5, 9, 12], LEN = [1.9, 1.9, 1.15, 0.65], LSZ = q > 1 ? 0.24 : 0.3;
-  const SEG = [6, 4, 4, 3], RAD = q > 1 ? [12, 7, 5, 4] : [9, 6, 4, 3];
+  const spots = [], kids = [6, 4, 3, 0], LNr = q >= 2 ? [0, 8, 18, 30] : q >= 1 ? [0, 5, 9, 12] : [0, 2, 4, 5], LEN = [1.9, 1.9, 1.15, 0.65].map((l) => l * 1.08), LSZ = q >= 2 ? 0.2 : q >= 1 ? 0.3 : 0.38;
+  const SEG = [6, 4, 4, 3], RAD = q >= 2 ? [12, 7, 5, 4] : q >= 1 ? [9, 6, 4, 3] : [7, 5, 3, 3];
   function branch(st, d, dep, r) {
     const len = LEN[dep] * R(0.85, 1.12), n = SEG[dep], p = st.clone(), dd = d.clone(), pts = [st.clone()];
     for (let i = 0; i < n; i++) { dd.x += R(-0.18, 0.18); dd.z += R(-0.18, 0.18); dd.y += dep > 1 ? R(-0.18, 0.04) : dep ? R(-0.08, 0.06) : R(-0.01, 0.05); dd.normalize(); p.addScaledVector(dd, len / n); pts.push(p.clone()); }
-    const c = tube(pts, r, r * 0.55, n * (dep > 1 ? 2 : 3), RAD[dep], R(0, 3), dep ? 0 : 0.03, dep > 1);
-    if (dep >= 1) for (let i = 0, ph = R(0, 6); i < LNr[dep]; i++) { const t = R(0.08, 1), q2 = c.getPointAt(t), tg = c.getTangentAt(t); leaf(q2, tg, ph, LSZ); ph += 2.4; }
-    if (dep >= 2) { const e = pts[n], tg = c.getTangentAt(1); for (let i = 0; i < 3; i++) leaf(e, tg, i * 2.1, LSZ * 0.9, 1); spots.push({ p: e.clone(), d: tg.clone() }); for (let i = 0; i < 2; i++) { const t = R(0.3, 0.95); spots.push({ p: c.getPointAt(t), d: c.getTangentAt(t) }); } }
+    const c = q < 1 && dep === 3 ? new CatmullRomCurve3(pts) : tube(pts, r, r * 0.55, n * (dep > 1 ? (q >= 1 ? 2 : 1) : 3), RAD[dep], R(0, 3), dep ? 0 : 0.03, dep > 1);
+    if (dep >= 1) for (let i = 0, ph = R2(0, 6); i < LNr[dep]; i++) { const t = R2(0.08, 1), q2 = c.getPointAt(t), tg = c.getTangentAt(t); leaf(q2, tg, ph, LSZ); ph += 2.4; }
+    if (dep >= 2) { const e = pts[n], tg = c.getTangentAt(1); for (let i = 0; i < (q >= 1 ? 3 : 1); i++) leaf(e, tg, i * 2.1, LSZ * 0.9, 1); spots.push({ p: e.clone(), d: tg.clone() }); for (let i = 0; i < 2; i++) { const t = R(0.3, 0.95); spots.push({ p: c.getPointAt(t), d: c.getTangentAt(t) }); } }
     for (let k = 0; k < kids[dep]; k++) { const t = dep ? R(0.3, 0.95) : R(0.7, 1), q2 = c.getPointAt(t), tg = c.getTangentAt(t), a = (k / 6) * 6.28 + R(-0.3, 0.3);
       const nd = dep ? tg.clone().multiplyScalar(0.6).add(V(R(-1, 1), R(-0.4, 0.9) + 0.2, R(-1, 1)).multiplyScalar(0.85)) : k ? V(Math.cos(a) * 0.55, R(0.9, 1.3), Math.sin(a) * 0.55) : V(R(-0.15, 0.15), 1, R(-0.15, 0.15));
       nd.y = Math.max(nd.y, -0.1); branch(q2, nd.normalize(), dep + 1, r * (1 - 0.5 * t) * (dep ? 0.62 : 0.8)); }
@@ -57,8 +58,8 @@ export function cherryTree(seed = 11, q = 1) {
   // 🍒 الكرز: حبات حمرة غامقة/فاتحة/نص مستوية، كل عنقود 2–3 حبات على أعناق خضر 10 سم (أكبر شوية من الحقيقي حتى تبين)
   const pick = (n, md, test) => { const o = [], a = spots.filter(test).sort(() => rnd() - 0.5); for (const q2 of a) { if (o.length >= n) break; if (o.every((z) => z.p.distanceTo(q2.p) > md)) o.push(q2); } return o; };
   const COLS = ['#47020A', '#8C0812', '#BF4710'], CK = 1.6, qq = new Quaternion(), mm = new Matrix4();
-  const berry = () => { const sg = new SphereGeometry(1, q > 1 ? 8 : 6, q > 1 ? 6 : 4), p = sg.attributes.position; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 1 + 0.08 * y; x *= k * 0.95; z *= k; y -= 0.2 * Math.exp(-(x * x + z * z) * 12) * (y > 0 ? 1 : 0); y *= 0.95; p.setXYZ(i, x, y, z); } sg.computeVertexNormals(); return sg; };
-  for (const sp of pick(q > 1 ? 70 : 45, 0.42, (z) => z.p.y > 1.8 && Math.hypot(z.p.x, z.p.z) > 0.7)) {
+  const berry = () => { const sg = new SphereGeometry(1, q >= 2 ? 10 : q >= 1 ? 6 : 5, q >= 2 ? 7 : q >= 1 ? 4 : 3), p = sg.attributes.position; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const k = 1 + 0.08 * y; x *= k * 0.95; z *= k; y -= 0.2 * Math.exp(-(x * x + z * z) * 12) * (y > 0 ? 1 : 0); y *= 0.95; p.setXYZ(i, x, y, z); } sg.computeVertexNormals(); return sg; };
+  for (const sp of pick(q >= 2 ? 70 : q >= 1 ? 45 : 28, 0.42, (z) => z.p.y > 1.8 && Math.hypot(z.p.x, z.p.z) > 0.7)) {
     const v = rnd() < 0.6 ? 0 : rnd() < 0.75 ? 1 : 2;
     for (let i = 0, n = rnd() < 0.5 ? 3 : 2; i < n; i++) {
       qq.setFromEuler(new Euler(R(0.3, 1), R(0, 6.28), 0, 'YXZ')); const k = R(0.9, 1.15) * CK; mm.compose(sp.p, qq, V(k, k, k));

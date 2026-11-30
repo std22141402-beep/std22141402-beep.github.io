@@ -130,6 +130,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   };
   const SCALE = { pine: 1, oak: 1, palm: 2.4, olive: 1, bush: 1.7, rock: 1.3, boulder: 1, reed: 2.4 };
   const TINT = { pine: 0.22, oak: 0.18, palm: 0.12, olive: 0.12, bush: 0.2 }; // كل شجرة لونها يختلف شوية
+  const LODS = {};
   const nearMat = {
     pine: swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.0012, 5, U), oak: swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.0016, 5, U),
     palm: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 0.003, 9, U), olive: swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.004, 2, U),
@@ -148,6 +149,26 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   for (const [id, sp] of Object.entries(SPECIES)) {
     NEAR[id] = [sp.near(101), sp.near(202)]; SCALE[id] = 1; TINT[id] = 0.1; midGeo[id] = sp.mid(); FARS[id] = sp.far;
     nearMat[id] = swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), sp.sway[0], sp.sway[1], U);
+    if (sp.hi) { LODS[id] = { lo: NEAR[id], md: midGeo[id], hi: [sp.hi(101), sp.hi(202)], mat: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), sp.sway[0], sp.sway[1], U), sc: sp.scale || 1 }; }
+  }
+  // 🔍 الأشجار المفصّلة (الكرز والبرتقال): قريب (<38 م) = تفصيل كامل، وأبعد = نفس الشجرة بورق أقل — تتبدّل وياك وإنت تمشي
+  for (const [id, L] of Object.entries(LODS)) {
+    L.imHi = L.hi.map((g) => { const im = new InstancedMesh(g, L.mat, 10); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im; });
+    L.imLo = L.lo.map((g) => { const im = new InstancedMesh(g, L.mat, 500); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im; });
+    L.imMd = new InstancedMesh(L.md, new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1500); L.imMd.count = 0; L.imMd.frustumCulled = false; L.imMd.receiveShadow = true; scene.add(L.imMd); // أبعد من 75 م: الشكل البسيط
+  }
+  let lodAt = null;
+  function updateLods(cx, cz, force) {
+    if (!force && lodAt && Math.hypot(cx - lodAt[0], cz - lodAt[1]) < 5) return; lodAt = [cx, cz];
+    const nH = {}, nL = {}, nM = {}; for (const id in LODS) { nH[id] = [0, 0]; nL[id] = [0, 0]; nM[id] = 0; }
+    for (const k of nearChunks.keys()) { const ci = Math.round(k / 100003), cj = k - ci * 100003;
+      for (let a = 0; a < cellsPer; a++) for (let b = 0; b < cellsPer; b++) for (const it of G.vegCell(ci * cellsPer + a, cj * cellsPer + b).items) {
+        const L = LODS[it.t]; if (!L) continue; const vi = Math.floor(hash2(it.x * 0.37, it.z * 0.71) * 2) % 2, d = Math.hypot(it.x - cx, it.z - cz);
+        if (d > 75) { if (nM[it.t] < 1500) { o3.position.set(it.x, it.y, it.z); o3.rotation.set(0, it.ry || 0, 0); o3.scale.setScalar((it.s || 1) * L.sc); o3.updateMatrix(); L.imMd.setMatrixAt(nM[it.t]++, o3.matrix); } continue; }
+        const hiOK = d < 38 && nH[it.t][vi] < 10, im = hiOK ? L.imHi[vi] : L.imLo[vi], n = hiOK ? nH[it.t] : nL[it.t]; if (n[vi] >= im.instanceMatrix.count) continue;
+        o3.position.set(it.x, it.y, it.z); o3.rotation.set(0, it.ry || 0, 0); o3.scale.setScalar((it.s || 1) * L.sc); o3.updateMatrix(); im.setMatrixAt(n[vi]++, o3.matrix);
+      } }
+    for (const id in LODS) { const L = LODS[id]; L.imHi.forEach((im, i) => { im.count = nH[id][i]; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }); L.imLo.forEach((im, i) => { im.count = nL[id][i]; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }); L.imMd.count = nM[id]; L.imMd.instanceMatrix.needsUpdate = true; }
   }
   const lodMat = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const CAP_MID = 26000, CAP_FAR = 90000;
@@ -175,7 +196,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     for (let a = 0; a < cellsPer; a++) for (let b = 0; b < cellsPer; b++) for (const it of G.vegCell(ci * cellsPer + a, cj * cellsPer + b).items) (by[it.t] = by[it.t] || []).push(it);
     const grp = new Group();
     for (const [t, list] of Object.entries(by)) {
-      const vars = NEAR[t]; if (!vars) continue;
+      const vars = NEAR[t]; if (!vars || LODS[t]) continue; // (الكرز والبرتقال: طبقة التفصيل)
       vars.forEach((geo, vi) => {
         const items = list.filter((_, n) => n % vars.length === vi); if (!items.length) return;
         const im = new InstancedMesh(geo, nearMat[t], items.length);
@@ -195,6 +216,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     for (const [k, c] of nearChunks) if (!need.has(k)) { scene.remove(c.group); c.group.children.forEach((m) => m.dispose && m.dispose()); nearChunks.delete(k); changed = true; }
     for (const k of need) if (!nearChunks.has(k) && performance.now() - t0 < budget) { const i = Math.round(k / 100003), j = k - i * 100003; nearChunks.set(k, { group: buildNear(i, j) }); changed = true; }
     // الوسط والبعيد: نعيد ملي القوائم إذا تحرّكت أو تولّدت خلايا جديدة
+    updateLods(cx, cz, changed);
     const moved = !refillAt || Math.hypot(cx - refillAt[0], cz - refillAt[1]) > (high ? 220 : 24);
     if ((moved || changed || newCells > 60) && performance.now() - lastRefill > 350) refill(cx, cz);
   }
