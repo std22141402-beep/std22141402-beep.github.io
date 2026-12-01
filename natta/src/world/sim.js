@@ -228,7 +228,7 @@ export function createSim(G, opts = {}) {
     if (push) { const da = angDiff(h.face, Math.atan2(wz, wx)); turn = clamp(da, -2.4 * dt * (0.5 + 0.5 * mag), 2.4 * dt * (0.5 + 0.5 * mag)); h.face += turn; }
     h.turnRate = turn / dt; // للرسم: المظلة تميل ويّا اللفّة
     const agl = aglOf(h), flare = agl < 9; h.agl = agl;
-    let sp = push ? lerp(10, 18, smooth(0.08, 0.9, mag)) * (1 - 0.25 * diveK) : 7, sink = push ? lerp(3.0, 4.2, mag) + diveK * 6 * mag : 2.9;
+    let sp = push ? lerp(10, 18, smooth(0.08, 0.9, mag)) * (1 - 0.5 * diveK) : 7, sink = push ? lerp(3.0, 4.2, mag) + diveK * 9.5 * mag : 2.9; // تباوع لتحت وتدفع = تميّل المظلة وتنزل حلزوني (لحد ~14 م/ث) حتى توصل فوك المكان وما تبقى تحوم
     if (flare) { sp *= 0.55; sink = 1.8; }
     h.vx = damp(h.vx, Math.cos(h.face) * sp, 1.6, dt); h.vz = damp(h.vz, Math.sin(h.face) * sp, 1.6, dt); h.vy = damp(h.vy, -sink, 1.4, dt);
     h.x += h.vx * dt; h.z += h.vz * dt; h.y += h.vy * dt; h.speed = Math.hypot(h.vx, h.vz);
