@@ -13,7 +13,7 @@ import { TAU, rng, paint, tf, merge, mix } from '../lib3d.js';
 import { cherryTree } from './cherryTree.js';
 import { orangeTree } from './orangeTree.js';
 import { pomegranateTree } from './pomegranateTree.js';
-import { blobCrown } from './realTrees.js';
+import { midTree } from './realTrees.js';
 
 export const DENSITY = 1;
 
@@ -30,7 +30,7 @@ export const SPECIES = {
     name: 'كرز', icon: '🍒', coll: 0.26, scale: 1, sway: [0.003, 2.5],
     zones: { village: 0.22, valley: 0.18, falls: 0.14 }, wild: 0.01,
     near: (seed) => cherryTree(seed === 202 ? 23 : 11, 0), hi: (seed) => cherryTree(seed === 202 ? 23 : 11, 1), // 🔍 من قريب: تفصيل أكثر (نفس الأغصان)
-    mid: () => merge([paint(tf(new CylinderGeometry(0.11, 0.2, 2.2, 5), 0, 1.1, 0), '#5A2F22'), blobCrown(2.1, 0, 3.5, 0, 1.1, 0.75, 1.1, '#24561C', '#5E9A3C', 3.1, '#8C0812')]),
+    mid: () => midTree({ trunk: 1.9, tr: [0.1, 0.2], bark: '#5A2F22', cy: 3.4, rx: 2.2, ry: 1.6, rz: 2.2, reg: 'clumpS', leaf: '#3A7A2A', fruit: '#8C0812' }, 31),
     far: [2.6, 2.3, 3.6, '#3F7A2E'],
   },
   // 🍊 برتقال: جذع قصير، تاج مدوّر كثيف أخضر غامق لمّاع، وبرتقال منثور عالتاج
@@ -38,7 +38,7 @@ export const SPECIES = {
     name: 'برتقال', icon: '🍊', coll: 0.24, scale: 1.06, sway: [0.0022, 1.6],
     zones: { groves: 0.24, village: 0.16, bay: 0.08 }, wild: 0.006,
     near: (seed) => orangeTree(seed === 202 ? 23 : 11, 0), hi: (seed) => orangeTree(seed === 202 ? 23 : 11, 1),
-    mid: () => merge([paint(tf(new CylinderGeometry(0.12, 0.2, 1.8, 5), 0, 0.9, 0), '#4F4136'), blobCrown(2.6, 0, 3.0, 0, 1.05, 0.85, 1.05, '#173F14', '#3E7A2E', 4.7, '#F2840F')]),
+    mid: () => midTree({ trunk: 1.5, tr: [0.11, 0.2], bark: '#4F4136', cy: 3.0, rx: 2.6, ry: 2.0, rz: 2.6, reg: 'clumpB', leaf: '#22541C', fruit: '#F2840F' }, 47),
     far: [2.8, 2.4, 3.0, '#2A5E25'],
   },
   // 🌺 رمان: شجيرة متعددة السيقان، ورق أخضر فاتح صغير، رمان أحمر بتاجه، وزهر أحمر برتقالي
@@ -46,7 +46,7 @@ export const SPECIES = {
     name: 'رمان', icon: '🌺', coll: 0.3, scale: 1, sway: [0.003, 1.2], hiCap: 3, // ورقه كثيف: أقرب 3+3 بس بالتفصيل الكامل
     zones: { village: 0.2, groves: 0.14, thyme: 0.08, mudhif: 0.1 }, wild: 0.008,
     near: (seed) => pomegranateTree(seed === 202 ? 23 : 11, 0), hi: (seed) => pomegranateTree(seed === 202 ? 23 : 11, 1),
-    mid: () => merge([paint(tf(new CylinderGeometry(0.11, 0.16, 1.5, 5), 0, 0.75, 0), '#A89880'), blobCrown(2.0, 0, 2.75, 0, 1.05, 0.72, 1.0, '#244E1A', '#6E9A34', 5.9, '#C9762A')]),
+    mid: () => midTree({ trunk: 1.3, tr: [0.1, 0.16], bark: '#A89880', cy: 2.7, rx: 2.0, ry: 1.5, rz: 2.0, reg: 'clumpS', leaf: '#2E6424', fruit: '#C9762A' }, 59),
     far: [2.2, 2.1, 2.4, '#3F7428'],
   },
 };

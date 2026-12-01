@@ -7,7 +7,7 @@ import {
 } from 'three';
 import { TAU, clamp, lerp, smooth, rng, hash2, vnoise, fbm, paint, tf, merge, mix, canvasTex, swayMat, seeThroughMat, palmGeo, bushGeo, rockGeo, reedGeo, tuftGeo, makeMan } from '../lib3d.js';
 import { SPECIES } from './trees.js';
-import { oakTree, oliveTree, pineTree, bushTree, blobCrown, leafAtlas } from './realTrees.js';
+import { oakTree, oliveTree, pineTree, bushTree, midTree, midPine, farCards, leafAtlas } from './realTrees.js';
 import { createMeadowView } from './viewMeadow.js';
 
 const K1 = new Color(), K2 = new Color(), K3 = new Color(), KO = new Color(); // KO = لون الناتج (منفصل عن المؤقتات)
@@ -107,6 +107,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   // ================================================================ 🌲 الشجر بمقاسات حقيقية
   const boulderGeo = () => paint(new DodecahedronGeometry(1, 0), (c, x, y, z) => mix(c, '#7A746A', '#B9B2A2', 0.4 + y * 0.5 + (hash2(x * 5, z * 5) - 0.5) * 0.35));
   const ATLAS = leafAtlas(), cardDepth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map: ATLAS, alphaTest: 0.4 }); // 🍃 أطلس الورق + ظل الورق نفسه (مو مربعات)
+  const cardMidMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.45 }); // الأشجار البعيدة: كتل ورق
   const NEAR = {
     palm: [palmGeo(rng(3), 1.1, 9)],
     bush: [bushTree(5), bushTree(9)], rock: [rockGeo()], boulder: [boulderGeo()], reed: [reedGeo()],
@@ -121,13 +122,13 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   };
   // درجة وسطى (لحد 600 م) وبعيدة (لحد 1400 م)
   const midGeo = { // (أبعد من 75 م) تيجان متكتلة ناعمة بدل الأشكال المضلعة
-    pine: merge([paint(tf(new CylinderGeometry(0.14, 0.3, 11, 5), 0, 5.5, 0), '#5A3E2C'), blobCrown(3.4, 0, 6.6, 0, 1, 0.5, 1, '#163A1E', '#3E6E36', 1.7, null, 0), blobCrown(2.6, 0, 9.6, 0, 1, 0.62, 1, '#183E20', '#467A3A', 2.3, null, 0), blobCrown(1.7, 0, 12.6, 0, 1, 0.85, 1, '#1B4222', '#4E823E', 3.9, null, 0), blobCrown(0.8, 0, 15.2, 0, 1, 1.3, 1, '#1E4626', '#56883F', 4.4, null, 0)]),
-    oak: merge([paint(tf(new CylinderGeometry(0.22, 0.34, 4.6, 5), 0, 2.3, 0), '#4E4034'), blobCrown(4.4, 0, 6.2, 0, 1.08, 0.62, 1.05, '#183A18', '#4A7A30', 1.3)]),
+    pine: midPine(5),
+    oak: midTree({ trunk: 3.6, tr: [0.22, 0.36], bark: '#4E4034', cy: 6.2, rx: 4.8, ry: 3.0, rz: 4.8, reg: 'clumpB', leaf: '#2A5820', n: 16, limbs: 4 }, 7),
     palm: merge([paint(tf(new CylinderGeometry(0.12, 0.17, 5.5, 4), 0, 2.75, 0), '#8B6A3E'), paint(tf(new IcosahedronGeometry(1.25, 0), 0, 5.6, 0, 0, 0, 0, 1, 0.42, 1), '#3F8A36')]),
-    olive: merge([paint(tf(new CylinderGeometry(0.16, 0.26, 1.8, 5), 0, 0.9, 0), '#6E6656'), blobCrown(3.0, 0, 3.4, 0, 1.15, 0.62, 1.0, '#46553A', '#98A688', 2.1)]),
+    olive: midTree({ trunk: 1.6, tr: [0.16, 0.27], bark: '#6E6656', cy: 3.5, rx: 3.3, ry: 1.9, rz: 3.1, reg: 'clumpO', leaf: '#6E7E5C' }, 9),
   };
 
-  const farGeo = paint(tf(new ConeGeometry(0.5, 1, 5, 1), 0, 0.5, 0), (c, x, y) => mix(c, '#BFBFBF', '#FFFFFF', y));
+  const farGeo = farCards(); // (أبعد من 480 م) كتل ورق مو مخاريط
   const FARS = { pine: [6.2, 15, 4, '#24502C'], oak: [9.5, 7, 4, '#2F5A28'], palm: [5, 3.5, 11, '#3C7B34'], olive: [4.6, 3.6, 1.8, '#6E8A5E'] };
   // 🍒🍊🌺 الأنواع الجديدة من المشتل (trees.js)
   for (const [id, sp] of Object.entries(SPECIES)) {
@@ -144,7 +145,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   for (const [id, L] of Object.entries(LODS)) {
     L.hi = []; L.imHi = null; // التفصيل الكامل ينبني شوية شوية بعد ما تبدي (حتى ما يطوّل التحميل)
     L.imLo = L.lo.map((g) => { const im = new InstancedMesh(g, L.mat, 500); if (L.depth) im.customDepthMaterial = L.depth; im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im; });
-    L.imMd = new InstancedMesh(L.md, new MeshLambertMaterial({ vertexColors: true }), 1500); L.imMd.count = 0; L.imMd.frustumCulled = false; L.imMd.receiveShadow = true; scene.add(L.imMd); // أبعد من 75 م: الشكل البسيط
+    L.imMd = new InstancedMesh(L.md, L.md.attributes.uv ? cardMidMat : new MeshLambertMaterial({ vertexColors: true }), 1500); L.imMd.count = 0; L.imMd.frustumCulled = false; L.imMd.receiveShadow = true; scene.add(L.imMd); // أبعد من 75 م: الشكل البسيط
   }
   let lodAt = null;
   function buildHiStep() { // فرد شكل مفصّل كل مرة
@@ -167,8 +168,8 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   }
   const lodMat = new MeshLambertMaterial({ vertexColors: true });
   const CAP_MID = 26000, CAP_FAR = 90000;
-  const mid = {}; for (const t of Object.keys(midGeo)) { const im = new InstancedMesh(midGeo[t], lodMat, CAP_MID); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; scene.add(im); mid[t] = im; }
-  const far = new InstancedMesh(farGeo, lodMat, CAP_FAR); far.count = 0; far.frustumCulled = false; scene.add(far);
+  const mid = {}; for (const t of Object.keys(midGeo)) { const im = new InstancedMesh(midGeo[t], midGeo[t].attributes.uv ? cardMidMat : lodMat, CAP_MID); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; scene.add(im); mid[t] = im; }
+  const far = new InstancedMesh(farGeo, cardMidMat, CAP_FAR); far.count = 0; far.frustumCulled = false; scene.add(far);
   const NEAR_R = 130, MID_R = 480, FAR_R = 1400, NC = 128; // قطعة القريب 128 م
   const nearChunks = new Map(); // key → { group, x, z }
   const cellsPer = NC / G.VC;

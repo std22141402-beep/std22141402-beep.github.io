@@ -1,7 +1,7 @@
 // 🌳 أشجار البرّية الواقعية (بلوط، زيتون، صنوبر) — بنفس طريقة الكرز والبرتقال والرمان:
 // أغصان حقيقية متفرعة بقشرة ملونة، وورق/إبر حقيقية الحجم كثيفة بعناقيد، ومقاسات طبيعية.
 // q=1: التفصيل الكامل (قريب < 38 م)، q=0: نفس الأغصان بورق أقل وأكبر (38–75 م).
-import { BufferGeometry, Float32BufferAttribute, CatmullRomCurve3, Vector3, Quaternion, Matrix4, Color, IcosahedronGeometry, LatheGeometry, Vector2 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, CatmullRomCurve3, Vector3, Quaternion, Matrix4, Color, IcosahedronGeometry, LatheGeometry, Vector2, CylinderGeometry } from 'three';
 import { paint, canvasTex } from '../lib3d.js';
 
 const Y = new Vector3(0, 1, 0);
@@ -11,10 +11,11 @@ const V = (x, y, z) => new Vector3(x, y, z);
 // 🍃 أطلس الورق: رسمة أغصان صغيرة حقيقية (ورق بلوط مسنن، ورق زيتون ضيق، إبر صنوبر) على «بطاقات» —
 // كل بطاقة تحمل 10–20 ورقة بحجمها الحقيقي، فالتاج يطلع كثيف جداً وخفيف على الجهاز (مثل ألعاب ببجي).
 // الرسمة رمادية واللون يجي من الشجرة نفسها. الزاوية البيضاء للقشرة.
-export const REG = { oak: [0, 0.5, 0.5, 0.5], olive: [0.5, 0.5, 0.5, 0.5], pine: [0, 0, 0.5, 0.5], oak2: [0.5, 0, 0.25, 0.5] };
-const WHITE_UV = [0.88, 0.12];
+export const REG = { oak: [0, 0.5, 0.25, 0.5], olive: [0.25, 0.5, 0.25, 0.5], pine: [0, 0, 0.25, 0.5], oak2: [0.25, 0, 0.125, 0.5],
+  clumpB: [0.5, 0.5, 0.25, 0.5], clumpO: [0.75, 0.5, 0.25, 0.5], clumpP: [0.5, 0, 0.25, 0.5], clumpS: [0.75, 0, 0.25, 0.5] }; // كتل ورق كاملة (للبعيد)
+const WHITE_UV = [0.44, 0.12];
 export function leafAtlas() {
-  return canvasTex(1024, 1024, (x) => {
+  return canvasTex(2048, 1024, (x) => {
     let s = 12345; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = (v) => `rgb(${v | 0},${v | 0},${v | 0})`;
     x.fillStyle = '#fff'; x.fillRect(768, 768, 256, 256);
     const leafPath = (len, wid, f) => { x.beginPath(); x.moveTo(0, 0); for (let i = 1; i <= 24; i++) { const t = i / 24; x.lineTo(f(t) * wid, -len * t); } for (let i = 23; i >= 1; i--) { const t = i / 24; x.lineTo(-f(t) * wid * (1 + 0.04 * Math.sin(i * 2.1)), -len * t); } x.closePath(); };
@@ -36,6 +37,24 @@ export function leafAtlas() {
     for (let i = 0; i < 520; i++) { const t = Math.pow(r(), 0.8), py = -470 * t, sd = r() < 0.5 ? -1 : 1, a = sd * (0.35 + r() * 0.9) * (1 - t * 0.4), L = (150 + r() * 70) * (1 - t * 0.3);
       x.strokeStyle = g(150 + r() * 105); x.lineWidth = 2 + r() * 1.2; x.beginPath(); x.moveTo(0, py); x.lineTo(Math.sin(a) * L, py - Math.cos(a) * L); x.stroke(); }
     x.restore();
+    // 🌳 كتل ورق كاملة للأشجار البعيدة: مئات الأوراق الصغيرة بكتلة غير منتظمة، والضوء مطبوخ (فوك فاتح، تحت غامق) — الوسط مليان حتى ما يخف من بعيد
+    const clump = (ox, oy, S, n, len, wid, f, silver, rx, ry) => {
+      const cx = ox + S / 2, cy = oy + S / 2, rr = (a) => (0.8 + 0.13 * Math.sin(a * 3 + 1) + 0.09 * Math.sin(a * 5 + 2) + 0.06 * Math.sin(a * 9 + ox) + 0.04 * Math.sin(a * 17));
+      x.save(); x.beginPath(); for (let i = 0; i <= 40; i++) { const a = (i / 40) * 6.2832, k = rr(a) * 0.78; x.lineTo(cx + Math.cos(a) * S * rx * k, cy + Math.sin(a) * S * ry * k); } x.fillStyle = g(92); x.fill();
+      for (let i = 0; i < n; i++) { const a = r() * 6.2832, d = Math.sqrt(r()) * rr(a) * (i > n * 0.85 ? 1.14 : 0.92), px = cx + Math.cos(a) * S * rx * d, py = cy + Math.sin(a) * S * ry * d,
+          sh = 165 + 90 * (0.45 - ((py - cy) / (S * ry)) * 0.55 - ((px - cx) / (S * rx)) * 0.2) * (0.6 + 0.4 * d) + (r() - 0.5) * 50;
+        x.save(); x.translate(px, py); x.rotate(a + Math.PI / 2 + (r() - 0.5) * 2.2); x.fillStyle = g(Math.max(70, Math.min(255, silver && r() < 0.35 ? sh + 50 : sh)));
+        const L = len * (0.7 + r() * 0.6); x.beginPath(); x.moveTo(0, 0); for (let j = 1; j <= 8; j++) { const t = j / 8; x.lineTo(f(t) * wid, -L * t); } for (let j = 7; j >= 1; j--) { const t = j / 8; x.lineTo(-f(t) * wid, -L * t); } x.closePath(); x.fill(); x.restore(); }
+      x.restore(); };
+    clump(1024, 0, 512, 2600, 34, 11, oakF, false, 0.47, 0.44);
+    clump(1536, 0, 512, 3200, 30, 5, oliveF, true, 0.47, 0.42);
+    clump(1536, 512, 512, 3600, 22, 7, oakF, false, 0.47, 0.44);
+    // كتلة إبر صنوبر (عريضة وواطية مثل طبقة فرع)
+    { const ox = 1024, oy = 512, S = 512, cx = ox + S / 2, cy = oy + S / 2; x.save(); x.beginPath(); x.ellipse(cx, cy + 10, S * 0.4, S * 0.2, 0, 0, 6.2832); x.fillStyle = g(85); x.fill();
+      for (let i = 0; i < 4200; i++) { const a = r() * 6.2832, d = Math.sqrt(r()), px = cx + Math.cos(a) * S * 0.46 * d, py = cy + Math.sin(a) * S * 0.26 * d * (1 - 0.15 * Math.abs(Math.cos(a))) + 10,
+          sh = 140 + 100 * (0.4 - ((py - cy) / (S * 0.26)) * 0.6) + (r() - 0.5) * 60, an = (r() - 0.5) * 1.6 + (px < cx ? -0.5 : 0.5), L = 14 + r() * 22;
+        x.strokeStyle = g(Math.max(60, Math.min(250, sh))); x.lineWidth = 2.2; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.sin(an) * L, py - Math.cos(an) * L * 0.8); x.stroke(); }
+      x.restore(); }
   });
 }
 // بطاقة ورق: مطوية شوية من النص (شكل V) حتى يبين لها حجم من كل زاوية
@@ -185,4 +204,41 @@ export function bushTree(seed = 5) {
     card(F, p, d, side, L, L * 0.95, REG[R2(0, 1) < 0.5 ? 'oak2' : 'oak'], c, 0.15); }
   parts.push(foliage(F, 0.35, 1.2));
   return mergeUV(parts);
+}
+
+
+// ================================================================ 🌲 الأشجار البعيدة (أكثر من 75 م): نفس الشجرة الحقيقية مبسطة —
+// جذع وفروع، وتاج من «كتل ورق» مرسومة (مو كرة ملساء) فتبين شجرة حقيقية من أي زاوية، وبحدود ~40–70 مثلث بس.
+function quad(F, c, ax, ay, W, H, reg, col, nrm) { // بطاقة مركزها c ومحاورها ax (عرض) و ay (طول)
+  const [u0, v0, du, dv] = reg, P = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+  for (const [a, b] of P) { const p = c.clone().addScaledVector(ax, a * W).addScaledVector(ay, b * H); F.P.push(p.x, p.y, p.z); F.UV.push(u0 + (a + 0.5) * du, v0 + (b + 0.5) * dv); F.C.push(col.r, col.g, col.b); const n = nrm(p); F.N.push(n.x, n.y, n.z); }
+}
+function prism(parts, a, b, r0, r1, col) { const d = b.clone().sub(a), L = d.length(), g = new CylinderGeometry(r1, r0, L, 5, 1, true); g.translate(0, L / 2, 0); g.applyMatrix4(new Matrix4().compose(a, new Quaternion().setFromUnitVectors(Y, d.normalize()), V(1, 1, 1))); parts.push(paint(g, col)); }
+function finishMid(F, parts) { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(F.P, 3)); g.setAttribute('normal', new Float32BufferAttribute(F.N, 3)); g.setAttribute('color', new Float32BufferAttribute(F.C, 3)); g.setAttribute('uv', new Float32BufferAttribute(F.UV, 2)); g.userData.leafUV = true; parts.push(g); return mergeUV(parts); }
+export function midTree(o, seed = 3) {
+  const [, R] = rngs(seed), parts = [], F = { P: [], C: [], UV: [], N: [] }, col = new Color(o.leaf).multiplyScalar(1.55), bark = o.bark;
+  const top = V(R(-0.15, 0.15), o.trunk, R(-0.15, 0.15)); prism(parts, V(0, 0, 0), top, o.tr[1], o.tr[0], bark);
+  for (let i = 0; i < (o.limbs ?? 3); i++) { const a = i * 2.1 + R(-0.4, 0.4); prism(parts, top, V(Math.cos(a) * o.rx * 0.5, o.cy + R(-0.2, 0.3) * o.ry, Math.sin(a) * o.rz * 0.5), o.tr[0] * 0.75, o.tr[0] * 0.25, bark); }
+  const C = V(0, o.cy, 0), nrm = (p) => { const n = p.clone().sub(C); n.y = n.y / o.ry * o.rx + o.rx * 0.25; return n.normalize(); }, reg = REG[o.reg];
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI + R(-0.2, 0.2); quad(F, C.clone(), V(Math.cos(a), 0, Math.sin(a)), Y, o.rx * 1.6, o.ry * 1.7, reg, col.clone().multiplyScalar(0.85), nrm); } // 3 كتل متصالبة بالنص = الشكل من كل جهة
+  { const ax = V(1, 0, 0), az = V(0, 0, 1); quad(F, C.clone().add(V(0, o.ry * 0.35, 0)), ax, az, o.rx * 1.5, o.rz * 1.5, reg, col.clone().multiplyScalar(1.1), nrm); } // فوك (من الطيارة)
+  for (let i = 0; i < (o.n ?? 12); i++) { const a = (i / (o.n ?? 12)) * 6.2832 * 2.618 + R(-0.4, 0.4), y = R(-0.45, 0.85), d = V(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)), c = C.clone().add(V(d.x * o.rx * 0.68, d.y * o.ry * 0.7, d.z * o.rz * 0.68)); // فصوص التاج بارزة = حافة غير منتظمة
+    const t = V(-Math.sin(a), 0, Math.cos(a)), up = d.clone().cross(t).normalize(), k = R(0.65, 0.95) * Math.min(o.rx, o.ry * 1.3); quad(F, c, t, up.y < 0 ? up.negate() : up, k * 1.25, k * 1.15, reg, col.clone().multiplyScalar(0.85 + 0.25 * (y + 0.55)), nrm); }
+  if (o.fruit) { const fc = new Color(o.fruit), w = Y; for (let i = 0; i < 9; i++) { const a = R(0, 6.2832), y = R(-0.3, 0.7), d = V(Math.cos(a), y, Math.sin(a)).normalize(), c = C.clone().add(V(d.x * o.rx * 0.95, d.y * o.ry * 0.9, d.z * o.rz * 0.95)); quad(F, c, V(-Math.sin(a), 0, Math.cos(a)), w, 0.22, 0.22, [WHITE_UV[0], WHITE_UV[1], 0, 0], fc, nrm); } }
+  return finishMid(F, parts);
+}
+export function midPine(seed = 3, H = 16) {
+  const [, R] = rngs(seed), parts = [], F = { P: [], C: [], UV: [], N: [] }; prism(parts, V(0, 0, 0), V(0, H, 0), 0.3, 0.05, '#5A3E2C');
+  const reg = REG.clumpP, cy = H * 0.6, nrm = (p) => V(p.x, (p.y - cy) * 0.5 + 1.2, p.z).normalize();
+  for (let y = 3.8, w = 0; y < H - 1; y += 1.35, w++) { const k = (y - 3.6) / (H - 4), rr = 2.9 * Math.pow(1 - k, 0.85) + 0.5, col = new Color().setHSL(0.33, 0.42, 0.3 + 0.08 * k);
+    for (let b = 0; b < 3; b++) { const a = (b / 3) * 6.2832 + w * 1.1 + R(-0.3, 0.3), d = V(Math.cos(a), 0, Math.sin(a)); quad(F, V(d.x * rr * 0.5, y - 0.1, d.z * rr * 0.5), d, V(0, 1, 0), rr * 1.35, rr * 0.8, reg, col, nrm); quad(F, V(d.x * rr * 0.5, y, d.z * rr * 0.5), d, V(-d.z, 0, d.x), rr * 1.35, rr * 0.75, reg, col.clone().multiplyScalar(1.1), nrm); } }
+  for (let i = 0; i < 2; i++) quad(F, V(0, H - 0.6, 0), V(Math.cos(i * 1.57), 0, Math.sin(i * 1.57)), Y, 1.2, 2.2, REG.clumpS, new Color().setHSL(0.33, 0.4, 0.36), nrm);
+  return finishMid(F, parts);
+}
+
+// شكل البعيد جداً (أكثر من 480 م): 3 كتل ورق متصالبة (اللون والحجم من كل نوع)
+export function farCards() {
+  const F = { P: [], C: [], UV: [], N: [] }, w = new Color('#ffffff'), nrm = (p) => V(p.x, 0.9, p.z).normalize();
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI; quad(F, V(0, 0.5, 0), V(Math.cos(a), 0, Math.sin(a)), Y, 1.15, 1.1, REG.clumpS, w, nrm); }
+  return finishMid(F, []);
 }
