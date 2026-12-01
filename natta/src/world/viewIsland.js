@@ -3,10 +3,11 @@
 import {
   Mesh, Group, InstancedMesh, Object3D, Vector3, Color, BufferGeometry, BufferAttribute, PlaneGeometry, CircleGeometry, CylinderGeometry, ConeGeometry,
   IcosahedronGeometry, DodecahedronGeometry, BoxGeometry, SphereGeometry, TubeGeometry, TorusGeometry, CatmullRomCurve3, MeshLambertMaterial, MeshPhongMaterial, MeshBasicMaterial, Sprite, SpriteMaterial,
-  AdditiveBlending, DoubleSide, RepeatWrapping,
+  AdditiveBlending, DoubleSide, RepeatWrapping, MeshDepthMaterial, RGBADepthPacking,
 } from 'three';
 import { TAU, clamp, lerp, smooth, rng, hash2, vnoise, fbm, paint, tf, merge, mix, canvasTex, swayMat, seeThroughMat, palmGeo, bushGeo, rockGeo, reedGeo, tuftGeo, makeMan } from '../lib3d.js';
 import { SPECIES } from './trees.js';
+import { oakTree, oliveTree, pineTree, bushTree, blobCrown, leafAtlas } from './realTrees.js';
 import { createMeadowView } from './viewMeadow.js';
 
 const K1 = new Color(), K2 = new Color(), K3 = new Color(), KO = new Color(); // KO = لون الناتج (منفصل عن المؤقتات)
@@ -104,29 +105,11 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   function buildSome(budget) { const t0 = performance.now(); let n = 0; while (want.length && (performance.now() - t0 < budget || n === 0)) { const t = want.shift(); if (!t.mesh) { t.mesh = buildTile(t.lv, t.i, t.j); n++; } } return want.length; }
 
   // ================================================================ 🌲 الشجر بمقاسات حقيقية
-  const pineReal = (seed, dark) => {
-    const r = rng(seed), Ht = 18, parts = [paint(tf(new CylinderGeometry(0.2, 0.36, Ht * 0.9, 7), 0, Ht * 0.45, 0), '#5B3F27')];
-    for (let i = 0; i < 5; i++) {
-      const k = i / 4, y = lerp(5.4, Ht - 2.6, k), w = lerp(3.3, 1.0, k) * (0.9 + r() * 0.2), hh = lerp(4.3, 3.0, k);
-      parts.push(tf(paint(new ConeGeometry(w, hh, 7, 1), (c, x, yy, zz) => mix(c, dark ? '#1B4226' : '#214F2C', dark ? '#3A7538' : '#4C8C44', 0.3 + (yy / hh + 0.5) * 0.5 + (hash2(x * 7, zz * 7) - 0.5) * 0.2)), (r() - 0.5) * 0.2, y + hh * 0.3, (r() - 0.5) * 0.2, 0, r() * 3, 0));
-    }
-    return merge(parts);
-  };
-  const oakReal = (seed) => {
-    const r = rng(seed), parts = [paint(tf(new CylinderGeometry(0.3, 0.5, 6, 7), 0, 3, 0), '#5E4630')];
-    for (const [bx, bz] of [[1, 0.3], [-0.8, 0.7], [0.2, -1]]) parts.push(paint(tf(new CylinderGeometry(0.1, 0.2, 3.4, 5), bx * 0.9, 6.2, bz * 0.9, bz * 0.5, 0, -bx * 0.5), '#5E4630'));
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + r(), rr = i ? 2.6 + r() * 0.8 : 3.2; parts.push(tf(paint(new IcosahedronGeometry(rr, 0), (c, x, y, z) => mix(c, '#2D5E2A', '#6FA349', 0.35 + y / rr * 0.4 + (hash2(x * 3, z * 3) - 0.5) * 0.3)), i ? Math.cos(a) * 2.8 : 0, i ? 8 + r() * 2.5 : 10.5, i ? Math.sin(a) * 2.8 : 0, 0, 0, 0, 1, 0.8, 1)); }
-    return merge(parts);
-  };
-  const oliveReal = (seed) => {
-    const r = rng(seed), parts = [paint(tf(new CylinderGeometry(0.16, 0.3, 2.2, 6), 0, 1.1, 0, 0.12, 0, 0.08), '#6B5640')];
-    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + r(); parts.push(tf(paint(new IcosahedronGeometry(1.4 + r() * 0.4, 0), (c, x, y) => mix(c, '#5F7A4F', '#A6B98A', 0.4 + y * 0.3)), Math.cos(a) * 1.2, 3.2 + r() * 0.9, Math.sin(a) * 1.2, 0, 0, 0, 1, 0.65, 1)); }
-    return merge(parts);
-  };
   const boulderGeo = () => paint(new DodecahedronGeometry(1, 0), (c, x, y, z) => mix(c, '#7A746A', '#B9B2A2', 0.4 + y * 0.5 + (hash2(x * 5, z * 5) - 0.5) * 0.35));
+  const ATLAS = leafAtlas(), cardDepth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map: ATLAS, alphaTest: 0.4 }); // 🍃 أطلس الورق + ظل الورق نفسه (مو مربعات)
   const NEAR = {
-    pine: [pineReal(5, false)], oak: [oakReal(7)], palm: [palmGeo(rng(3), 1.1, 9)], olive: [oliveReal(9)],
-    bush: [bushGeo()], rock: [rockGeo()], boulder: [boulderGeo()], reed: [reedGeo()],
+    palm: [palmGeo(rng(3), 1.1, 9)],
+    bush: [bushTree(5), bushTree(9)], rock: [rockGeo()], boulder: [boulderGeo()], reed: [reedGeo()],
   };
   const SCALE = { pine: 1, oak: 1, palm: 2.4, olive: 1, bush: 1.7, rock: 1.3, boulder: 1, reed: 2.4 };
   const TINT = { pine: 0.22, oak: 0.18, palm: 0.12, olive: 0.12, bush: 0.2 }; // كل شجرة لونها يختلف شوية
@@ -134,30 +117,42 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   const nearMat = {
     pine: swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.0012, 5, U), oak: swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.0016, 5, U),
     palm: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 0.003, 9, U), olive: swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.004, 2, U),
-    bush: matSeeFlat, rock: matFlat, boulder: matFlat, reed: swayMat(new MeshLambertMaterial({ vertexColors: true }), 0.09, 0.2, U),
+    bush: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.4 }), 0.01, 0.3, U), rock: matFlat, boulder: matFlat, reed: swayMat(new MeshLambertMaterial({ vertexColors: true }), 0.09, 0.2, U),
   };
   // درجة وسطى (لحد 600 م) وبعيدة (لحد 1400 م)
-  const midGeo = {
-    pine: merge([paint(tf(new CylinderGeometry(0.25, 0.35, 6, 4), 0, 3, 0), '#4B3520'), paint(tf(new ConeGeometry(3.4, 13.5, 5, 1), 0, 11.2, 0), (c, x, y) => mix(c, '#1F4A2A', '#3E7A3A', y / 13.5 + 0.5))]),
-    oak: merge([paint(tf(new CylinderGeometry(0.3, 0.45, 6, 4), 0, 3, 0), '#4B3520'), paint(tf(new IcosahedronGeometry(4.6, 0), 0, 9.6, 0, 0, 0, 0, 1, 0.72, 1), (c, x, y) => mix(c, '#2B5A28', '#5E9443', y / 4 + 0.5))]),
+  const midGeo = { // (أبعد من 75 م) تيجان متكتلة ناعمة بدل الأشكال المضلعة
+    pine: merge([paint(tf(new CylinderGeometry(0.14, 0.3, 11, 5), 0, 5.5, 0), '#5A3E2C'), blobCrown(3.4, 0, 6.6, 0, 1, 0.5, 1, '#163A1E', '#3E6E36', 1.7, null, 0), blobCrown(2.6, 0, 9.6, 0, 1, 0.62, 1, '#183E20', '#467A3A', 2.3, null, 0), blobCrown(1.7, 0, 12.6, 0, 1, 0.85, 1, '#1B4222', '#4E823E', 3.9, null, 0), blobCrown(0.8, 0, 15.2, 0, 1, 1.3, 1, '#1E4626', '#56883F', 4.4, null, 0)]),
+    oak: merge([paint(tf(new CylinderGeometry(0.22, 0.34, 4.6, 5), 0, 2.3, 0), '#4E4034'), blobCrown(4.4, 0, 6.2, 0, 1.08, 0.62, 1.05, '#183A18', '#4A7A30', 1.3)]),
     palm: merge([paint(tf(new CylinderGeometry(0.12, 0.17, 5.5, 4), 0, 2.75, 0), '#8B6A3E'), paint(tf(new IcosahedronGeometry(1.25, 0), 0, 5.6, 0, 0, 0, 0, 1, 0.42, 1), '#3F8A36')]),
-    olive: paint(tf(new IcosahedronGeometry(2.4, 0), 0, 3.5, 0, 0, 0, 0, 1, 0.7, 1), '#7C9467'),
+    olive: merge([paint(tf(new CylinderGeometry(0.16, 0.26, 1.8, 5), 0, 0.9, 0), '#6E6656'), blobCrown(3.0, 0, 3.4, 0, 1.15, 0.62, 1.0, '#46553A', '#98A688', 2.1)]),
   };
+
   const farGeo = paint(tf(new ConeGeometry(0.5, 1, 5, 1), 0, 0.5, 0), (c, x, y) => mix(c, '#BFBFBF', '#FFFFFF', y));
-  const FARS = { pine: [6.6, 15, 4, '#24502C'], oak: [9.5, 9, 4.5, '#355F2C'], palm: [5, 3.5, 11, '#3C7B34'], olive: [4.6, 3.6, 1.8, '#6E8A5E'] };
+  const FARS = { pine: [6.2, 15, 4, '#24502C'], oak: [9.5, 7, 4, '#2F5A28'], palm: [5, 3.5, 11, '#3C7B34'], olive: [4.6, 3.6, 1.8, '#6E8A5E'] };
   // 🍒🍊🌺 الأنواع الجديدة من المشتل (trees.js)
   for (const [id, sp] of Object.entries(SPECIES)) {
     NEAR[id] = [sp.near(101), sp.near(202)]; SCALE[id] = 1; TINT[id] = 0.1; midGeo[id] = sp.mid(); FARS[id] = sp.far;
     nearMat[id] = swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), sp.sway[0], sp.sway[1], U);
-    if (sp.hi) { LODS[id] = { lo: NEAR[id], md: midGeo[id], hi: [sp.hi(101), sp.hi(202)], mat: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), sp.sway[0], sp.sway[1], U), sc: sp.scale || 1, cap: sp.hiCap || 10 }; }
+    if (sp.hi) { LODS[id] = { lo: NEAR[id], md: midGeo[id], hiF: sp.hi, mat: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), sp.sway[0], sp.sway[1], U), sc: sp.scale || 1, cap: sp.hiCap || 10 }; }
+  }
+  // 🌳 البلوط والزيتون والصنوبر الواقعية (نفس طبقات التفصيل)
+  for (const [id, fn, cap, sw] of [['oak', oakTree, 3, [0.0016, 5]], ['olive', oliveTree, 5, [0.003, 2]], ['pine', pineTree, 5, [0.0012, 5]]]) {
+    NEAR[id] = [fn(101, 0), fn(202, 0)];
+    LODS[id] = { lo: NEAR[id], md: midGeo[id], hiF: (sd) => fn(sd, 1), mat: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.4 }), sw[0], sw[1], U), depth: cardDepth, sc: SCALE[id] || 1, cap };
   }
   // 🔍 الأشجار المفصّلة (الكرز والبرتقال): قريب (<38 م) = تفصيل كامل، وأبعد = نفس الشجرة بورق أقل — تتبدّل وياك وإنت تمشي
   for (const [id, L] of Object.entries(LODS)) {
-    L.imHi = L.hi.map((g) => { const im = new InstancedMesh(g, L.mat, L.cap); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im; });
-    L.imLo = L.lo.map((g) => { const im = new InstancedMesh(g, L.mat, 500); im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im; });
-    L.imMd = new InstancedMesh(L.md, new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1500); L.imMd.count = 0; L.imMd.frustumCulled = false; L.imMd.receiveShadow = true; scene.add(L.imMd); // أبعد من 75 م: الشكل البسيط
+    L.hi = []; L.imHi = null; // التفصيل الكامل ينبني شوية شوية بعد ما تبدي (حتى ما يطوّل التحميل)
+    L.imLo = L.lo.map((g) => { const im = new InstancedMesh(g, L.mat, 500); if (L.depth) im.customDepthMaterial = L.depth; im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im; });
+    L.imMd = new InstancedMesh(L.md, new MeshLambertMaterial({ vertexColors: true }), 1500); L.imMd.count = 0; L.imMd.frustumCulled = false; L.imMd.receiveShadow = true; scene.add(L.imMd); // أبعد من 75 م: الشكل البسيط
   }
   let lodAt = null;
+  function buildHiStep() { // فرد شكل مفصّل كل مرة
+    for (const L of Object.values(LODS)) { if (L.imHi) continue; L.hi.push(L.hiF(L.hi.length ? 202 : 101));
+      if (L.hi.length === 2) { L.imHi = L.hi.map((g) => { const im = new InstancedMesh(g, L.mat, L.cap); if (L.depth) im.customDepthMaterial = L.depth; im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im; }); lodAt = null; }
+      return true; }
+    return false;
+  }
   function updateLods(cx, cz, force) {
     if (!force && lodAt && Math.hypot(cx - lodAt[0], cz - lodAt[1]) < 5) return; lodAt = [cx, cz];
     const nH = {}, nL = {}, nM = {}; for (const id in LODS) { nH[id] = [0, 0]; nL[id] = [0, 0]; nM[id] = 0; }
@@ -165,12 +160,12 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
       for (let a = 0; a < cellsPer; a++) for (let b = 0; b < cellsPer; b++) for (const it of G.vegCell(ci * cellsPer + a, cj * cellsPer + b).items) {
         const L = LODS[it.t]; if (!L) continue; const vi = Math.floor(hash2(it.x * 0.37, it.z * 0.71) * 2) % 2, d = Math.hypot(it.x - cx, it.z - cz);
         if (d > 75) { if (nM[it.t] < 1500) { o3.position.set(it.x, it.y, it.z); o3.rotation.set(0, it.ry || 0, 0); o3.scale.setScalar((it.s || 1) * L.sc); o3.updateMatrix(); L.imMd.setMatrixAt(nM[it.t]++, o3.matrix); } continue; }
-        const hiOK = d < 38 && nH[it.t][vi] < L.cap, im = hiOK ? L.imHi[vi] : L.imLo[vi], n = hiOK ? nH[it.t] : nL[it.t]; if (n[vi] >= im.instanceMatrix.count) continue;
+        const hiOK = !!L.imHi && d < 38 && nH[it.t][vi] < L.cap, im = hiOK ? L.imHi[vi] : L.imLo[vi], n = hiOK ? nH[it.t] : nL[it.t]; if (n[vi] >= im.instanceMatrix.count) continue;
         o3.position.set(it.x, it.y, it.z); o3.rotation.set(0, it.ry || 0, 0); o3.scale.setScalar((it.s || 1) * L.sc); o3.updateMatrix(); im.setMatrixAt(n[vi]++, o3.matrix);
       } }
-    for (const id in LODS) { const L = LODS[id]; L.imHi.forEach((im, i) => { im.count = nH[id][i]; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }); L.imLo.forEach((im, i) => { im.count = nL[id][i]; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }); L.imMd.count = nM[id]; L.imMd.instanceMatrix.needsUpdate = true; }
+    for (const id in LODS) { const L = LODS[id]; L.imHi && L.imHi.forEach((im, i) => { im.count = nH[id][i]; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }); L.imLo.forEach((im, i) => { im.count = nL[id][i]; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }); L.imMd.count = nM[id]; L.imMd.instanceMatrix.needsUpdate = true; }
   }
-  const lodMat = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const lodMat = new MeshLambertMaterial({ vertexColors: true });
   const CAP_MID = 26000, CAP_FAR = 90000;
   const mid = {}; for (const t of Object.keys(midGeo)) { const im = new InstancedMesh(midGeo[t], lodMat, CAP_MID); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; scene.add(im); mid[t] = im; }
   const far = new InstancedMesh(farGeo, lodMat, CAP_FAR); far.count = 0; far.frustumCulled = false; scene.add(far);
@@ -201,7 +196,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
         const items = list.filter((_, n) => n % vars.length === vi); if (!items.length) return;
         const im = new InstancedMesh(geo, nearMat[t], items.length);
         items.forEach((it, n) => { o3.position.set(it.x, it.y, it.z); o3.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0); o3.scale.setScalar((it.s || 1) * SCALE[t]); o3.updateMatrix(); im.setMatrixAt(n, o3.matrix); if (TINT[t]) im.setColorAt(n, col.setScalar(1).offsetHSL(0, 0, (hash2(it.x, it.z) - 0.5) * TINT[t])); });
-        im.castShadow = t !== 'reed' && t !== 'rock'; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im);
+        im.castShadow = t !== 'reed' && t !== 'rock'; if (t === 'bush') im.customDepthMaterial = cardDepth; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im);
       });
     }
     scene.add(grp); return grp;
@@ -216,7 +211,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     for (const [k, c] of nearChunks) if (!need.has(k)) { scene.remove(c.group); c.group.children.forEach((m) => m.dispose && m.dispose()); nearChunks.delete(k); changed = true; }
     for (const k of need) if (!nearChunks.has(k) && performance.now() - t0 < budget) { const i = Math.round(k / 100003), j = k - i * 100003; nearChunks.set(k, { group: buildNear(i, j) }); changed = true; }
     // الوسط والبعيد: نعيد ملي القوائم إذا تحرّكت أو تولّدت خلايا جديدة
-    updateLods(cx, cz, changed);
+    buildHiStep(); updateLods(cx, cz, changed);
     const moved = !refillAt || Math.hypot(cx - refillAt[0], cz - refillAt[1]) > (high ? 220 : 24);
     if ((moved || changed || newCells > 60) && performance.now() - lastRefill > 350) refill(cx, cz);
   }
