@@ -86,6 +86,7 @@ export function createHeroAnimator() {
       return;
     }
     if (e.mode === 'skyfall') { const k = e.dive || 0, fl = Math.sin(t * 9) * 0.06; setArm('L', 1.7 - k * 0.9 + fl, 1.25 - k * 0.9, 0.3); setArm('R', 1.7 - k * 0.9 - fl, 1.25 - k * 0.9, 0.3); setLeg('L', 0.15 - k * 0.1, 0.5 - k * 0.3, 0.12); setLeg('R', 0.15 - k * 0.1, 0.5 - k * 0.3, 0.12); return; } // 🪂 سقوط حر: إيدين ورجلين مفتوحة (ويلم لمن يغطس)
+    if (e.mode === 'basket') { const f = Math.sin(t * 1.6) * 0.08; setArm('L', 0.75 + f, 0.55, 0.25); setArm('R', 0.75 - f, 0.55, 0.25); setLeg('L', 0.12 + f, 0.25, 0.06); setLeg('R', 0.06 - f, 0.18, 0.06); return; } // ✨ يرتفع بالشعاع: إيدين مفتوحة شوية ورجلين مرخية
     if (e.mode === 'glide') { setArm('L', 2.6, 0.45, 0.4); setArm('R', 2.6, 0.45, 0.4); setLeg('L', 0.25, 0.4, 0.15); setLeg('R', 0.15, 0.3, 0.15); return; }
     if (e.mode === 'lift' || e.mode === 'carry') { setArm('L', 2.2 + Math.sin(t * 12) * 0.5, 1.2, 0.6); setArm('R', 2.0 + Math.sin(t * 11 + 1) * 0.5, 1.2, 0.6); setLeg('L', 0.5 + Math.sin(t * 9) * 0.4, 0.8, 0.2); setLeg('R', 0.3 + Math.sin(t * 9 + 2) * 0.4, 0.9, 0.2); return; }
     if (e.swim) { // 🏊 سباحة حرة إذا تتحرك، وتطفو (تحرّك إيديك ورجليك) إذا واكف

@@ -1,4 +1,4 @@
-// ⚔️ فحص «سباق أبو جاسم»: 100 لاعب، الفرق، القفز، الجمع، الصراع، الشعلة والسلّة، الفوز والاحتفال، الفلوس، الطلب الخاص، العجاجة، الليل والطقس، العلامات، البكبات بطول وسرعة حقيقية، سباحة، حيوانات، لوحة طلبات التاجر، التاجر بالقمة، خريطة.
+// ⚔️ فحص «سباق أبو جاسم»: 100 لاعب، الفرق، القفز، الجمع، الصراع، الشعلة وشعاع السحب، الفوز والاحتفال، الفلوس، الطلب الخاص، العجاجة، الليل والطقس، العلامات، البكبات بطول وسرعة حقيقية، سباحة، حيوانات، لوحة طلبات التاجر، التاجر بالقمة، خريطة.
 // التشغيل: node natta/tests/match.mjs   (الصور بـ /tmp/natta-match)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -93,12 +93,12 @@ const rs = await G(() => {
   const B = X.basket; Object.assign(h, { x: B.x + 1, z: B.z, y: B.gy + 0.05, mode: 'walk' }); W.step(1 / 60, {});
   // حرس أبو جاسم يم السلّة
   const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); Object.assign(foe, { x: B.x - 1.5, z: B.z, y: B.gy }); foe.face = Math.atan2(me.z - foe.z, me.x - foe.x); const b0 = me.bal; foe.cd = 0; W.match.X && (foe.hitT = 0);
-  const n2 = W.nearInteract(); W.interact(n2.id); const rider = me.rider;
+  const n2 = W.nearInteract(); if (n2 && n2.id === 'mboard') W.interact(n2.id); const rider = me.rider, held = h.mode === 'basket'; // ✨ توگف بالشعاع = ينسحب بلا زر
   let win = null, t0 = X.t; for (let k = 0; k < 30 * 80 && !win; k++) { for (const e of W.step(1 / 30, {})) if (e[0] === 'mWin' && e[1] === 0) win = e; }
-  return { early: early && early.label, n1: n1 && n1.label, rider, win: !!win, rank: win && win[2], t: Math.round(X.t - t0), mode: h.mode, won: T.won, cheer: X.cheerUntil };
+  return { early: early && early.label, n1: n1 && n1.label, rider, held, win: !!win, rank: win && win[2], t: Math.round(X.t - t0), mode: h.mode, won: T.won, cheer: X.cheerUntil };
 });
 ok(rs.early && rs.early.includes('بعد'), `🔒 قبل الدقيقة 16: «${rs.early}»`);
-ok(rs.n1 && rs.n1.includes('الشعلة') && rs.rider, `🎆 «${rs.n1}» ← الجزيرة جت ← 🧺 ركبت السلّة (بس الحامل)`);
+ok(rs.n1 && rs.n1.includes('الشعلة') && rs.rider && rs.held, `🎆 «${rs.n1}» ← الجزيرة جت ← ✨ وگفت بالشعاع وسحبك بلا زر (بس الحامل)`);
 ok(rs.win && rs.rank >= 1 && rs.won && rs.mode === 'sky', `☁️ صعدت ورجعت للسما بـ ${rs.t} ث — فريقك بالمركز ${rs.rank} 🏆`);
 await G(() => window.__natta.worldEvent('mWin', [0, 1, [0]])); await wait(1500); await shot('03-win');
 ok(await G(() => document.getElementById('banner').textContent.includes('المركز') || !!window.__natta.WD.match.X.cheerUntil), '🎉 احتفال: بانر المركز، ألعاب نارية، والناس بالساحة تهلهل');

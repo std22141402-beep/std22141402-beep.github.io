@@ -12,6 +12,7 @@
  */
 import { makeContract, spawnContract, byId as ORD, TIERS, CATALOG } from './orders.js';
 
+const BEAM_R = 3.4; // نص قطر الشعاع على الأرض
 export const MT = {
   LOBBY: 60, JUMP_END: 150, FLARES: 960, DOCK: 2160, END: 2400, // ⏱️ جولة 40 دقيقة: ~13 دقيقة جمع قبل الشعلات (والأغراض متفرّقة)، ورسو القمة بالدقيقة 36
   BAL: 100, REGEN: 10, REGEN_DELAY: 3.5, DOWN: 6, REVIVE: 3, OUT: 40, KNOCKS: 3,
@@ -263,8 +264,9 @@ export function createMatch(G, sim) {
     if (B.st === 'coming') { if (d < 14 && Math.abs(L.y - B.hoverY) < 6) { B.st = 'lower'; B.t = 0; B.by = top; emit(['mBasketDown', B.team]); } return; }
     if (B.st === 'lower') { B.by = lerp(top, B.gy, smooth(0, MT.LOWER, B.t)); if (B.t >= MT.LOWER) { B.st = 'wait'; B.t = 0; B.by = B.gy; emit(['mBasketLand', B.team]); } return; }
     if (!B.dock && B.team >= 0 && (B.st === 'coming' || B.st === 'wait' || B.st === 'lower')) { // فريق الشعلة خسر أغراضه: تنلغي (والشعلة ترجعله لمن يكمّل)
-      if (!teamComplete(B.team)) { B.lost = (B.lost || 0) + dt; if (B.lost > 25) { const T = X.teams[B.team]; T.flare = null; for (const p of X.P) p.rider = false; emit(['mFlareLost', B.team]); if (B.st === 'coming') { X.basket = null; } else { B.st = 'retract'; B.t = 0; } return; } } else B.lost = 0;
+      if (!teamComplete(B.team)) { B.lost = (B.lost || 0) + dt; if (B.lost > 25) { const T = X.teams[B.team]; T.flare = null; for (const p of X.P) if (p.rider) release(p); emit(['mFlareLost', B.team]); if (B.st === 'coming') { X.basket = null; } else { B.st = 'retract'; B.t = 0; } return; } } else B.lost = 0;
     }
+    if ((B.st === 'wait' || (B.st === 'lift' && B.t < MT.GRAB)) && !B.kicked) for (const p of X.P) if (!p.rider && p.mode === 'walk' && D(p, B) < BEAM_R && Math.abs(p.y - B.gy) < 3) board(p); // ✨ الشعاع يسحب اللي يوكف بيه (بلا زر)
     if (B.st === 'wait') {
       B.by = B.gy;
       const riders = X.P.filter((p) => p.rider);
@@ -272,19 +274,20 @@ export function createMatch(G, sim) {
       const ready = riders.length && riders.some((p) => near60(p.team));
       const enRoute = !B.dock && B.team >= 0 && X.teams[B.team].members.some((i) => { const q = X.P[i]; return !q.rider && bagCount(q) && (q.mode === 'walk' || q.mode === 'drive' || q.mode === 'down') && D(q, B) < 1500 && D(q, B) > 60; });
       if ((ready && B.t > (B.readyT = B.readyT || B.t) + 3 && !(enRoute && !teamComplete(B.team, true) && B.t < 120)) || (!B.dock && B.t > (enRoute ? 120 : MT.WAIT))) {
-        for (const p of riders) if (D(p, B) > 5) p.rider = false;
+        for (const p of riders) if (D(p, B) > 5) release(p);
         // الجماعة اللي يحمون الحامل (60 م) يناولونه أغراضهم وقت الصعود — هو بس يصعد، أو يصعدون وياه حسب اختيارهم
         for (const rd of X.P.filter((q) => q.rider)) for (const i of X.teams[rd.team].members) { const m = X.P[i]; if (m !== rd && !m.rider && m.mode !== 'out' && D(m, B) < 60 && bagCount(m)) give(m, rd); }
-        if (!B.dock && !X.P.some((p) => p.rider && teamComplete(p.team, true))) for (const p of X.P) p.rider = false; // ماكو عقد كامل بالسلّة: ما تصعد على الفاضي
+        if (!B.dock && !X.P.some((p) => p.rider && teamComplete(p.team, true))) for (const p of X.P) if (p.rider) release(p); // ماكو عقد كامل بالسلّة: ما تصعد على الفاضي
         if (!X.P.some((p) => p.rider)) { B.st = 'retract'; B.t = 0; const t = X.teams[B.team]; if (t && !t.won) t.flare = null; emit(['mBasketGone', B.team]); return; }
         const rd = X.P.filter((p) => p.rider); B.st = 'lift'; B.t = 0; B.kicked = false; emit(['mLift', rd.map((p) => p.i)]);
         for (const p of rd) { setRope(p, true); }
       }
+      if (B.st === 'wait') holdRiders(B, B.gy, dt);
       return;
     }
     if (B.st === 'lift') {
-      B.by = Math.min(top, B.by + dt * ((top - B.gy) / MT.LIFT));
-      for (const p of X.P) if (p.rider) { const k = X.P.indexOf(p); const a = (k * 2.399) % 6.28, rr = p.bot ? 0.7 : 0; p.x = B.x + Math.cos(a) * rr; p.z = B.z + Math.sin(a) * rr; p.y = B.by + 0.25; if (!p.bot) Object.assign(S.hero, { x: B.x, z: B.z, y: B.by + 0.25, vx: 0, vy: 0, vz: 0 }); }
+      { const u = clamp(B.t / MT.LIFT, 0, 1); B.by = lerp(B.gy, top, u * u * (3 - 2 * u)); } // ✨ يرتفع بهدوء ويسرع بالنص ويهدّي قبل ما يدخل
+      holdRiders(B, B.by, dt);
       if (!B.kicked && B.by - B.gy > MT.KICK_H) { // 🪢 الحبل يطرد اللي فريقه ناقص
         B.kicked = true; const ok = new Set(); for (const t of X.teams) if (teamComplete(t.i, true)) ok.add(t.i);
         for (const p of X.P) if (p.rider && !ok.has(p.team)) { p.rider = false; setMode(p, 'glide'); emit(['mKicked', p.i]); }
@@ -295,6 +298,18 @@ export function createMatch(G, sim) {
     if (B.st === 'retract') { B.by = lerp(B.gy, top, smooth(0, MT.LOWER, B.t)); if (B.t >= MT.LOWER) X.basket = null; }
   }
   function setRope(p, on) { p.rider = on; if (on) { p.mode = 'rope'; if (!p.bot) { S.hero.mode = 'basket'; S.hero.air = true; } } }
+  /** الشعاع يفلت اللي ماسكه (ينزل على رجليه بهدوء) */
+  function release(p) { p.rider = false; p.beamT = 0; if (p.mode === 'rope') { p.mode = 'walk'; if (!p.bot) Object.assign(S.hero, { mode: 'walk', air: true, vy: 0, vx: 0, vz: 0 }); } }
+  /** ✨ اللي بالشعاع: ينسحبون للنص، يرتفعون شوية عن الأرض، ويدورون ببطء (base = مستوى الشعاع) */
+  function holdRiders(B, base, dt) {
+    const rd = X.P.filter((q) => q.rider), spin = X.t * 0.7;
+    rd.forEach((p, k) => {
+      p.beamT = (p.beamT || 0) + dt; const cap = smooth(0, 1.6, p.beamT); // أول ما يمسكك: ينسحب للنص خلال ثانية ونص
+      const a = spin + (k / Math.max(1, rd.length)) * 6.2832, rr = rd.length > 1 ? 1.2 : 0, tx = B.x + Math.cos(a) * rr, tz = B.z + Math.sin(a) * rr, kk = 1 - Math.exp(-dt * 3.5 * (0.3 + cap));
+      p.x += (tx - p.x) * kk; p.z += (tz - p.z) * kk; p.y = base + 0.25 + 1.0 * cap + Math.sin(X.t * 2.1 + k) * 0.15 * cap; p.face = spin * 0.8 + k;
+      if (!p.bot) Object.assign(S.hero, { x: p.x, z: p.z, y: p.y, vx: 0, vy: 0, vz: 0, face: p.face });
+    });
+  }
   /** ☁️ وصلوا فوك: كل فريق كامل بالسلّة يفوز بترتيبه، والباقي ينزل */
   function arriveTop(B) {
     const riders = X.P.filter((p) => p.rider), byTeam = {};
@@ -319,7 +334,7 @@ export function createMatch(G, sim) {
     const B = X.basket; if (!B || p.mode !== 'walk' || p.rootT > 0) return false;
     if (D(p, B) > 3.4 || Math.abs(p.y - B.by) > 3) return false;
     if ((B.st === 'wait' && (B.dock || p.team === B.team)) || (B.st === 'lift' && B.t < MT.GRAB && B.by - B.gy < 6)) { // بالانتظار: بس أصحاب الشعلة (وبالختام أي واحد)؛ وأول 8 ث من الصعود الحبل مفتوح للكل
-      if (B.st === 'lift') { setRope(p, true); emit(['mGrab', p.i]); } else { p.rider = true; if (!p.bot) emit(['mBoard']); }
+      if (B.st === 'lift') { setRope(p, true); emit(['mGrab', p.i]); } else { setRope(p, true); if (!p.bot) emit(['mBoard']); } p.beamT = 0;
       act(p); return true;
     }
     return false;
@@ -612,8 +627,8 @@ export function createMatch(G, sim) {
     if (p.mode === 'down') return { id: 'mwait', label: `😵 مدوّخ… ${Math.ceil(p.downT)} ث`, r: 0 };
     if (h.mode !== 'walk' || h.air) return null;
     const B = X.basket;
-    if (B && !p.rider && D(p, B) < 3.4 && Math.abs(p.y - B.by) < 3 && (B.st === 'wait' || (B.st === 'lift' && B.t < MT.GRAB))) return { id: 'mboard', label: B.st === 'lift' ? '🪢 اتعلّگ بالحبل!' : '🧺 اركب السلّة', r: 3.4 };
-    if (p.rider && B && B.st === 'wait') return { id: 'munboard', label: `🧺 بالسلّة… ${teamComplete(0, true) ? 'تصعد بعد ثواني' : 'عقدكم ناقص!'}`, r: 0 };
+    if (B && !p.rider && D(p, B) < 3.4 && Math.abs(p.y - B.by) < 3 && (B.st === 'wait' || (B.st === 'lift' && B.t < MT.GRAB))) return { id: 'mboard', label: B.st === 'lift' ? '✨ ادخل الشعاع قبل لا يسكّر!' : '✨ ادخل الشعاع', r: 3.4 };
+    if (p.rider && B && B.st === 'wait') return { id: 'munboard', label: `✨ بالشعاع… ${teamComplete(0, true) ? 'الجزيرة تسحبك بعد ثواني' : 'عقدكم ناقص!'}`, r: 0 };
     let best = null, bd = 1e9;
     for (const b of X.bags) { const d = D(p, b); if (d < 2.6 && d < bd) { bd = d; best = { id: 'mbag', label: `🎒 خذ الكيس (${Object.entries(b.items).map(([k, n]) => ORD[k].icon + (n > 1 ? n : '')).join(' ')})`, r: 2.6, b }; } }
     for (const q of X.P) { if (q === p || q.team !== 0) continue; const d = D(p, q); if (d > 2.6 || d > bd) continue;
@@ -652,10 +667,10 @@ export function createMatch(G, sim) {
     if (X.t < MT.LOBBY) return `📜 اقرا العقد بلوحة أبو جاسم — القفز بعد ${Math.ceil(MT.LOBBY - X.t)} ث`;
     if (h.mode === 'sky') return `🪂 نط من منصة! (الكل ينطرد بعد ${Math.max(0, Math.ceil(MT.JUMP_END - X.t))} ث)`;
     const B = X.basket;
-    if (p.rider) return '🧺 بالسلّة… تمسّك وعارك اللي يتعلّگ!';
+    if (p.rider) return '✨ الجزيرة دا تسحبك بالشعاع… اللي عقده ناقص يطيح!';
     if (teamComplete(0)) {
-      if (X.dock) return '⛰️ العقد كامل! الجزيرة راسية بالقمة — اطلع واركب السلّة';
-      if (T.flare) return B && B.team === 0 ? (B.st === 'wait' ? `🧺 السلّة نزلت! ${T.ride === 'all' ? 'كلكم اركبوا' : 'الحامل يركب وانتو احموه'}` : '☁️ الجزيرة جاية لشعلتكم — احموا الحامل!') : '🎆 شعلتكم بالطابور… الجزيرة تجاوب شعلة وحدة بالمرة';
+      if (X.dock) return '⛰️ العقد كامل! الجزيرة راسية فوك القمة — اطلع ووگف بالشعاع ✨';
+      if (T.flare) return B && B.team === 0 ? (B.st === 'wait' ? `✨ الشعاع نزل! ${T.ride === 'all' ? 'كلكم وگفوا بيه' : 'الحامل يوگف بيه وانتو احموه'}` : '☁️ الجزيرة جاية لشعلتكم — احموا الحامل!') : '🎆 شعلتكم بالطابور… الجزيرة تجاوب شعلة وحدة بالمرة';
       return X.t < MT.FLARES ? `📦 العقد كامل! الشعلات تنفتح بعد ${Math.ceil(MT.FLARES - X.t)} ث — اختبوا واحموا الأغراض` : '🎆 العقد كامل! أطلق الشعلة الذهبية';
     }
     if (outStorm(p)) return '🌪️ إنت بالعجاجة! ارجع للنص';

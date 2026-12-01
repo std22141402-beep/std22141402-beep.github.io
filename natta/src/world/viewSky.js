@@ -4,7 +4,7 @@
 import {
   Group, Mesh, InstancedMesh, Object3D, BoxGeometry, CylinderGeometry, ConeGeometry, SphereGeometry, TorusGeometry, CircleGeometry, PlaneGeometry,
   RingGeometry, LatheGeometry, IcosahedronGeometry, Vector2, MeshLambertMaterial, MeshBasicMaterial, MeshPhongMaterial, DoubleSide, AdditiveBlending, Color,
-  Points, PointsMaterial, BufferGeometry, BufferAttribute,
+  Points, PointsMaterial, BufferGeometry, BufferAttribute, ShaderMaterial,
 } from 'three';
 import { TAU, clamp, lerp, rng, paint, tf, merge, mix, canvasTex, makeMan, palmGeo, treeGeo, bushGeo } from '../lib3d.js';
 import { orangeTree } from './orangeTree.js';
@@ -141,32 +141,70 @@ export function createSkyView({ scene, G, sim, mapShot, makeBoard }) {
   // ---------------- الناس اللي ينتظرون
   const LOOKS = ['#D8CDB8', '#F4F1EA', '#CFE0E8', '#E9E2D0', '#B9C7B1', '#F2E8D5', '#D6C7E8', '#F7D9C4'], SH = ['#C8102E', '#F4F1EA', '#1E1E1E'];
   const people = SKY.people.map((p, i) => { const m = makeMan({ thobe: LOOKS[i % LOOKS.length], bisht: i % 5 === 0 ? '#2D3A4E' : null, shmagh: SH[i % 3], beard: i % 3 ? '#3A3430' : 'none', beads: i % 4 === 0 }); m.root.position.set(p.x, 0, p.z); m.root.rotation.y = -p.face + Math.PI / 2; root.add(m.root); return { m, p }; });
-  // ---------------- 🎆 الرجعة للسما: عمود الشعلة الذهبية، والحبل الذهبي، والسلّة
+  // ---------------- 🎆 الرجعة للسما: عمود الشعلة الذهبية، وشعاع السحب
   const goldM = new MeshPhongMaterial({ color: '#E9B949', emissive: '#7A5200', shininess: 90, fog: false });
-  const rope = new Mesh(new CylinderGeometry(0.09, 0.09, 1, 6, 1, true), goldM); rope.visible = false; scene.add(rope);
-  const basket = new Group(); scene.add(basket); basket.visible = false;
-  basket.add(new Mesh(merge([
-    paint(new CylinderGeometry(1.35, 1.1, 1.05, 20, 3, true), (c, x, y, z) => mix(c, '#8A5A32', '#C08A4E', (Math.sin(Math.atan2(z, x) * 20 + y * 9) + 1) / 2)),
-    tf(paint(new CylinderGeometry(1.1, 1.1, 0.08, 20), '#6B4528'), 0, -0.5, 0),
-    tf(paint(new TorusGeometry(1.35, 0.08, 6, 24), '#E9B949'), 0, 0.53, 0, Math.PI / 2),
-    ...[0, 1, 2, 3].map((k) => { const a = (k / 4) * TAU; return tf(paint(new CylinderGeometry(0.03, 0.03, 2.6, 4), '#E9B949'), Math.cos(a) * 0.68, 1.75, Math.sin(a) * 0.68, Math.sin(a) * 0.48, 0, -Math.cos(a) * 0.48); }),
-    tf(paint(new TorusGeometry(0.16, 0.05, 6, 12), '#E9B949'), 0, 3.0, 0),
-  ]), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, fog: false })));
-  basket.children[0].position.y = 0.55;
+  // ✨ شعاع السحب (tractor beam): مخروط ضوء من بطن الجزيرة للأرض — خطوط تنزل، حلقات تصعد، ذرّات ترتفع وتلف، ودوّامة غبار بالأرض
+  const BR = 3.4, BT = 1.5; // نص القطر تحت (يغطي منطقة السحب) وفوك (عند الفتحة)
+  const beamU = { t: { value: 0 }, a: { value: 0 }, rb: { value: BR } };
+  const beamM = (core) => new ShaderMaterial({
+    uniforms: { ...beamU, s: { value: core ? 0.42 : 1 } }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false,
+    vertexShader: 'uniform float rb; uniform float s; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ vU = uv; vec3 p = position; p.xz *= mix(rb, ' + BT.toFixed(2) + ', uv.y) * s; vec4 w = modelViewMatrix * vec4(p,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-w.xyz); gl_Position = projectionMatrix * w; }',
+    fragmentShader: `uniform float t; uniform float a; varying vec2 vU; varying vec3 vN; varying vec3 vV;
+      float h(float n){ return fract(sin(n)*43758.5453); }
+      void main(){
+        float edge = 1.0 - abs(dot(normalize(vN), normalize(vV))); edge = ${core ? '0.55 + 0.45*edge' : 'pow(edge, 1.6)'};
+        float u = vU.x * ${core ? '10.0' : '28.0'}, id = floor(u), f = fract(u);
+        float st = smoothstep(0.0, 0.5, f) * smoothstep(1.0, 0.5, f); // خطوط طولية ناعمة
+        float flow = 0.55 + 0.45 * sin((vU.y * ${core ? '7.0' : '11.0'} + t * (1.6 + h(id) * 1.4)) * 6.2832 + h(id) * 6.0); // نبضات تمشي لفوك
+        float ends = smoothstep(0.0, 0.06, vU.y) * (0.55 + 0.45 * smoothstep(1.0, 0.75, vU.y));
+        float k = (0.35 + 0.65 * st * flow) * edge * ends * a;
+        vec3 c = mix(vec3(0.45, 0.85, 1.0), vec3(0.95, 1.0, 1.0), ${core ? '0.7' : '0.25'} + 0.3 * flow);
+        gl_FragColor = vec4(c * k * ${core ? '0.13' : '0.36'}, 1.0);
+      }`,
+  });
+  const beamG = new Group(); beamG.visible = false; scene.add(beamG);
+  const cone = new Mesh(new CylinderGeometry(1, 1, 1, 40, 1, true), beamM(false)); cone.geometry.translate(0, 0.5, 0); beamG.add(cone); // من 0 (الأرض) لـ1 (الجزيرة)
+  const core = new Mesh(new CylinderGeometry(1, 1, 1, 20, 1, true), beamM(true)); core.geometry.translate(0, 0.5, 0); beamG.add(core);
+  const glowT = canvasTex(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(190,245,255,0.75)'); g.addColorStop(0.6, 'rgba(110,200,255,0.22)'); g.addColorStop(1, 'rgba(80,160,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
+  const ringT = canvasTex(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 40, 64, 64, 64); g.addColorStop(0, 'rgba(160,235,255,0)'); g.addColorStop(0.55, 'rgba(220,250,255,1)'); g.addColorStop(1, 'rgba(120,210,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
+  const addM = (map, op = 1) => new MeshBasicMaterial({ map, transparent: true, opacity: op, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false });
+  const pool = new Mesh(new CircleGeometry(BR * 1.9, 40), addM(glowT, 0.9)); pool.rotation.x = -Math.PI / 2; beamG.add(pool); // بقعة الضوء على الأرض
+  const ripples = [0, 1, 2].map(() => { const m = new Mesh(new PlaneGeometry(1, 1), addM(ringT, 0.8)); m.rotation.x = -Math.PI / 2; beamG.add(m); return m; }); // موجات تطلع من المركز (الغبار ينفضّ)
+  const hoops = [0, 1, 2, 3, 4].map(() => { const m = new Mesh(new TorusGeometry(1, 0.022, 5, 56), addM(null, 0.9)); m.material.color = new Color('#CFF6FF'); m.rotation.x = Math.PI / 2; beamG.add(m); return m; }); // حلقات ضوء تصعد على جسم اللاعب
+  const lens = new Mesh(new CircleGeometry(BT * 2.4, 32), addM(glowT, 1)); lens.rotation.x = Math.PI / 2; beamG.add(lens); // فتحة الإشعاع تحت الجزيرة
+  const tipG = new Mesh(new SphereGeometry(1, 16, 12), addM(glowT, 0.95)); beamG.add(tipG); // راس الشعاع وهو ينزل
+  const NP = 160, pp = new Float32Array(NP * 3), pSeed = Array.from({ length: NP }, (_, i) => ({ a: (i * 2.399) % TAU, r: Math.sqrt(((i * 0.618) % 1)), s: 0.5 + ((i * 0.37) % 1), h: (i * 0.131) % 1, dust: i < 40 }));
+  const pGeo = new BufferGeometry(); pGeo.setAttribute('position', new BufferAttribute(pp, 3));
+  const motes = new Points(pGeo, new PointsMaterial({ size: 0.28, map: glowT, transparent: true, opacity: 0.95, blending: AdditiveBlending, depthWrite: false, color: '#DFF8FF', fog: false, sizeAttenuation: true })); motes.frustumCulled = false; beamG.add(motes);
+  // 🎆 عمود الشعلة (الإشارة للجزيرة قبل ما توصل)
   const beam = new Mesh(new CylinderGeometry(0.9, 1.5, 1, 12, 1, true), new MeshBasicMaterial({ color: '#FFC43D', transparent: true, opacity: 0.3, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false }));
   beam.visible = false; scene.add(beam);
   const spark = new Mesh(new SphereGeometry(1.4, 12, 10), new MeshBasicMaterial({ color: '#FFF3B0', transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false, fog: false })); spark.visible = false; scene.add(spark);
   function updateFlare(t, pos) {
     const F = sim.S.flare, show = F && F.x != null && F.st !== 'ready' && F.st !== 'done';
-    beam.visible = spark.visible = !!show && (F.st === 'coming' || F.st === 'lower' || F.st === 'wait');
+    beam.visible = spark.visible = !!show && F.st === 'coming'; // عمود الإشارة بس لحد ما توصل الجزيرة — بعدين شعاع السحب ياخذ مكانه
     if (beam.visible) { const hgt = 900; beam.scale.set(1 + Math.sin(t * 6) * 0.08, hgt, 1 + Math.sin(t * 6) * 0.08); beam.position.set(F.x, F.gy + hgt / 2, F.z); beam.material.opacity = 0.22 + Math.sin(t * 4) * 0.07; spark.position.set(F.x, F.gy + 3.2 + Math.sin(t * 3) * 0.4, F.z); spark.scale.setScalar(0.32 + Math.sin(t * 9) * 0.08); }
-    const hang = !!show && (F.st === 'lower' || F.st === 'wait' || F.st === 'lift' || F.st === 'retract');
-    rope.visible = basket.visible = hang;
-    if (hang) {
-      const tx = pos.x, ty = pos.y - SKY.BOTTOM, tz = pos.z, bx = F.x, by = F.by + 3.1, bz = F.z, L = Math.hypot(tx - bx, ty - by, tz - bz);
-      rope.position.set((tx + bx) / 2, (ty + by) / 2, (tz + bz) / 2); rope.scale.set(1, Math.max(0.1, L), 1); rope.lookAt(tx, ty, tz); rope.rotateX(Math.PI / 2);
-      basket.position.set(F.x, F.by, F.z); basket.rotation.y = t * 0.3; basket.rotation.z = F.st === 'lift' ? Math.sin(t * 1.7) * 0.04 : 0;
+    const on = !!show && (F.st === 'lower' || F.st === 'wait' || F.st === 'lift' || F.st === 'retract'); beamG.visible = on; if (!on) { beamU.a.value = 0; return; }
+    // الشعاع: من فتحة الجزيرة (top) لراسه (bot). ينزل وية 'lower'، يبقى واصل للأرض بالانتظار والسحب، ويرجع يصعد بالسحب للداخل
+    const top = pos.y - SKY.BOTTOM, bot = F.st === 'lift' || F.st === 'wait' ? F.gy : F.by, L = Math.max(0.5, top - bot), full = top - F.gy;
+    const fade = F.st === 'retract' ? clamp(1 - F.t / 9, 0, 1) * 0.7 + 0.3 : F.st === 'lower' ? clamp(F.t / 1.2, 0, 1) : 1;
+    beamU.t.value = t; beamU.a.value = fade * (0.85 + Math.sin(t * 7.3) * 0.06 + Math.sin(t * 2.1) * 0.05);
+    beamG.position.set(F.x, bot, F.z);
+    const rB = lerp(BT, BR, clamp(L / Math.max(1, full), 0, 1)); // نص القطر عند الراس (المخروط ينفتح كل ما ينزل)
+    beamU.rb.value = rB; cone.scale.set(1, L, 1); core.scale.set(1, L, 1); cone.frustumCulled = core.frustumCulled = false; const rAt = (y) => lerp(rB, BT, clamp(y / L, 0, 1));
+    lens.position.y = L - 0.05; lens.scale.setScalar(1 + Math.sin(t * 9) * 0.06);
+    const grounded = F.st === 'wait' || F.st === 'lift';
+    tipG.visible = !grounded; tipG.position.y = 0; tipG.scale.setScalar(1.6 + Math.sin(t * 11) * 0.2);
+    pool.visible = grounded || (F.st === 'lower' && L > full - 2); pool.position.y = 0.12; pool.material.opacity = 0.42 + Math.sin(t * 5) * 0.08;
+    ripples.forEach((m, i) => { const ph = (t * 0.55 + i / 3) % 1; m.visible = pool.visible; m.position.y = 0.15 + i * 0.01; m.scale.setScalar(2 + ph * BR * 4.2); m.material.opacity = (1 - ph) * 0.45; });
+    hoops.forEach((m, i) => { const ph = (t * 0.22 + i / hoops.length) % 1, y = ph * L, r = rAt(y) * 0.92; m.position.y = y; m.scale.setScalar(Math.max(0.3, r)); m.material.opacity = Math.sin(ph * Math.PI) * (grounded ? 0.55 : 0.3) * fade; });
+    for (let i = 0; i < NP; i++) { // ذرّات: داخل الشعاع تصعد بلولب؛ والغبار (أول 40) يطير برّه على الأرض
+      const q = pSeed[i];
+      if (q.dust) { const ph = (t * 0.35 * q.s + q.h) % 1, a = q.a + ph * 0.6, r = BR * (0.6 + ph * 1.6); pp[i * 3] = Math.cos(a) * r; pp[i * 3 + 1] = grounded ? 0.15 + Math.sin(ph * Math.PI) * 0.9 * q.s : -1e4; pp[i * 3 + 2] = Math.sin(a) * r; continue; }
+      const ph = (t * 0.09 * q.s + q.h) % 1, y = ph * L, a = q.a + t * (0.6 + q.s * 0.7) + ph * 4, rr = rAt(y) * (0.15 + 0.8 * q.r);
+      pp[i * 3] = Math.cos(a) * rr; pp[i * 3 + 1] = y; pp[i * 3 + 2] = Math.sin(a) * rr;
     }
+    pGeo.attributes.position.needsUpdate = true;
   }
   // ---------------- التحديث
   let near = false;

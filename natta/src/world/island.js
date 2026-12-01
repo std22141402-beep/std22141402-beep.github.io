@@ -411,9 +411,9 @@ export function buildIsland(def, M, valleyDef) {
 
   /** الماي بهالمكان: بحر، بحيرة، هور، نهر (y = مستوى السطح بالعالم) */
   function water(x, z, y) {
-    for (const L of LAKES) { const d = Math.hypot(x - L.x, z - L.z); if (d < L.r * 1.25 && y < SEA + L.lv + 0.2 && d < lakeR(L, x, z) + 2) return { kind: 'lake', level: SEA + L.lv }; }
+    for (const L of LAKES) { const d = Math.hypot(x - L.x, z - L.z); if (d < L.r * 1.3 + 30 && y < SEA + L.lv + 0.2) return { kind: 'lake', level: SEA + L.lv }; } // نفس سطح الماي المرسوم بالضبط (وين ما الأرض أوطى منه = ماي)
     if (Math.hypot(x - MARSH.x, z - MARSH.z) < MARSH.r && y < SEA + MARSH_LV + 0.15) return { kind: 'marsh', level: SEA + MARSH_LV };
-    const q = nearRiver(x, z); if (q && q.d < q.w + 0.3 && y < SEA + q.lv + 0.25) return { kind: 'river', level: SEA + q.lv, dx: q.dx, dz: q.dz };
+    const q = nearRiver(x, z); if (q && q.d < q.w + 0.75 && y < SEA + q.lv + 0.25) return { kind: 'river', level: SEA + q.lv, dx: q.dx, dz: q.dz }; // نفس عرض شريط الماي المرسوم
     if (y < SEA + 0.1) return { kind: 'sea', level: SEA };
     return null;
   }

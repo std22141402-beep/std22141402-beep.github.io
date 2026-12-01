@@ -382,7 +382,7 @@ export function createView(cfg, G, sim) {
     const SKYP = onSky ? { ...G.SKY.now(S.t) } : null; // نسخة (مو مرجع) حتى نحسب الفرق بين فريمين
     if (SKYP && cam.skyP && cam.init) { const ddx = SKYP.x - cam.skyP.x, ddy = SKYP.y - cam.skyP.y, ddz = SKYP.z - cam.skyP.z; cam.tgt.x += ddx; cam.tgt.y += ddy; cam.tgt.z += ddz;  }
     cam.skyP = SKYP;
-    const floorAt = (x, z) => { if (SKYP) { const lx = x - SKYP.x, lz = z - SKYP.z; if (lx * lx + lz * lz < (G.SKY.R + G.SKY.PAD_L + 2) ** 2) return SKYP.y + G.SKY.floorAt(lx, lz); return -1e9; } return G.H(x, z); };
+    const floorAt = (x, z) => { if (SKYP) { const lx = x - SKYP.x, lz = z - SKYP.z; if (lx * lx + lz * lz < (G.SKY.R + G.SKY.PAD_L + 2) ** 2) return SKYP.y + G.SKY.floorAt(lx, lz); return -1e9; } const g = G.H(x, z), w = G.water(x, z, g + 0.05); return w ? Math.max(g, w.level + 0.05) : g; }; // 🌊 الكاميرا ما تغطس تحت سطح الماي (تحته الماي ما يبين ويختفي)
     if (f) cam.yaw = dampAngle(cam.yaw, f.yaw, 2.2, dt);
     if (h.mode === 'carry') cam.yaw = dampAngle(cam.yaw, Math.atan2(h.z - cam.pos.z, h.x - cam.pos.x), 1.5, dt);
     if (h.mode === 'zip') cam.yaw = dampAngle(cam.yaw, h.face, 1.4, dt); // الكاميرا وراك على الحبل
@@ -412,7 +412,7 @@ export function createView(cfg, G, sim) {
       bType = '';
       return 0;
     };
-    let pitch = story ? 0.35 : skyG ? Math.max(cam.pitch, -0.35) : glide ? Math.max(cam.pitch, 0.42) : cam.pitch, dist = cam.dist * (1 + 0.35 * lookUp), kb = blocked(dist, pitch);
+    let pitch = story ? 0.35 : skyG ? Math.max(cam.pitch, -0.35) : h.mode === 'skyfall' ? clamp(cam.pitch, -0.2, 1.25) : glide ? Math.max(cam.pitch, 0.42) : cam.pitch, dist = cam.dist * (1 + 0.35 * lookUp), kb = blocked(dist, pitch);
     if (kb && bType === 'canopy') { const low = Math.min(pitch, 0.04), kb2 = blocked(dist, low); if (!kb2 || kb2 > kb) { pitch = low; kb = kb2; } } // تحت الأغصان
     else if (kb && bType === 'terr' && pitch >= 0) { for (const up of [0.3, 0.6]) { const hi = Math.min(pitch + up, 1.05), kb2 = blocked(dist, hi); if (!kb2 || kb2 > kb) { pitch = hi; kb = kb2; } if (!kb) break; } } // الأرض تغطّيه: نصعد فوك بدل ما نلزگ بيه
     if (kb) dist = Math.max(1.8, dist * (kb - 1 / 8));
@@ -449,7 +449,7 @@ export function createView(cfg, G, sim) {
     } else {
       h.root.position.set(e.x, e.y + P.by, e.z);
       h.turn = dampAngle(h.turn, heroYaw(e.face), e.mode === 'walk' || e.mode === 'sky' ? 11 : e.mode === 'getin' || e.mode === 'getout' ? 9 : 6, dt); h.root.rotation.set(0, h.turn, 0);
-      if (e.mode === 'skyfall') { h.root.rotation.order = 'YXZ'; h.root.rotation.x = 1.25 + (e.dive || 0) * 0.3; h.root.position.y += 0.9; } else h.root.rotation.order = 'XYZ'; // بطنه للأرض
+      if (e.mode === 'skyfall') { h.root.rotation.order = 'YXZ'; h.root.rotation.x = e.bodyPitch ?? 1.5; h.root.position.y += 0.9; } else h.root.rotation.order = 'XYZ'; // بطنه للأرض
     }
     // الوجه: يرمش، ويتخرّع إذا وكع أو عضّه شي
     const scared = e.mode === 'lift' || e.mode === 'carry' || e.stun > 0 || (e.air && e.vy < -7) || e.mode === 'faint';
@@ -559,6 +559,19 @@ export function createView(cfg, G, sim) {
   function animatePlaza() {} // (ساحة القمة القديمة انشالت)
 
   let builtFor = -1;
+  // 🎯 علامة الهبوط (بالسقوط والمظلة): وين تباوع الكاميرا على الأرض — باوع عليها وادفع لقدّام توصلها
+  const aim = new Group(); aim.visible = false; scene.add(aim);
+  { const mk = (r0, r1, c, o) => { const m = new Mesh(new RingGeometry(r0, r1, 48), new MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: false, side: DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = 999; return m; };
+    aim.add(mk(0.82, 1.0, '#FFD23F', 0.95), mk(0.0, 0.16, '#FFFFFF', 0.9), mk(1.25, 1.32, '#FFFFFF', 0.55)); }
+  const _ad = new Vector3();
+  function updateAim(e) {
+    const on = e.mode === 'skyfall' || (e.mode === 'glide' && e.skyGlide); aim.visible = false; if (!on) return;
+    camera.getWorldDirection(_ad); const o = camera.position; let t0 = 0, hit = -1;
+    for (let t = 25; t < 9000; t += t < 400 ? 20 : 60) { const x = o.x + _ad.x * t, y = o.y + _ad.y * t, z = o.z + _ad.z * t; const g = Math.max(G.H(x, z), G.SEA); if (y < g) { hit = t; break; } t0 = t; }
+    if (hit < 0) return;
+    for (let k = 0; k < 10; k++) { const m = (t0 + hit) / 2, x = o.x + _ad.x * m, y = o.y + _ad.y * m, z = o.z + _ad.z * m; if (y < Math.max(G.H(x, z), G.SEA)) hit = m; else t0 = m; }
+    const x = o.x + _ad.x * hit, z = o.z + _ad.z * hit; aim.position.set(x, Math.max(G.H(x, z), G.SEA) + 0.4, z); aim.scale.setScalar(Math.max(3, hit * 0.018)); aim.rotation.y += 0.02; aim.visible = true;
+  }
   function render(t, opts = {}) {
     const now = performance.now(), rdt = lastNow ? clamp((now - lastNow) / 1000, 0, 0.1) : 1 / 60; lastNow = now;
     const dt = lastT >= 0 ? clamp(t - lastT, 0, 0.1) : 1 / 60; lastT = t;
@@ -618,7 +631,7 @@ export function createView(cfg, G, sim) {
     { const alt = Math.max(0, camera.position.y - Math.max(G.H(camera.position.x, camera.position.z), G.SEA)), clear = e.mode === 'sky' ? camera.position.y - G.SKY.now(S.t).y : 1e9, nr = S.scope ? 0.25 : clamp(Math.min(0.25 + (alt - 60) * 0.0012, clear * 0.75), 0.25, 0.9);
       const fr = lerp(7500, 16000, smooth(250, 900, alt)); if (Math.abs(camera.near - nr) > 0.01 || Math.abs(camera.far - fr) > 50) { camera.near = nr; camera.far = fr; camera.updateProjectionMatrix(); } }
     updateSee(e);
-    renderer.render(scene, camera);
+    updateAim(S.hero); renderer.render(scene, camera);
   }
   const _sv = new Vector3(), _sb = new Vector2();
   function updateSee(e) { // مكان البطل على الشاشة وعمقه، للفتحة بالشجر
