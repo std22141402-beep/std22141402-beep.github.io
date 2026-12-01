@@ -421,7 +421,7 @@ export function buildGeo(map = NATTA_ISLAND) {
       if (mr < M.edge + 5) { if (mr < M.RP + 3 || M.inMaze(x, z) || !clearOfTrail(x, z, 1.4) || bridgeAt(x, z)) continue; }
       if (I.reserved(x, z) || underZip(x, z) || coverNear2(x, z)) continue; // (ما يتداخل ويّا صخور الكمائن)
       const y = H(x, z), a = y - SEA;
-      if (a > -1 && a < 0.35 && roll > 0.6) { const fl = I.flora(x, z, a, 0, 0); if (fl.reed > 0 && r() < fl.reed) c.items.push({ t: 'reed', x, y: y - 0.1, z, s: 0.8 + sc * 0.6, ry }); continue; }
+      { const rk = reedK(x, z); if (rk > 0.4) { if (roll < 0.35 + rk) c.items.push({ t: 'reed', x, y: y - 0.1, z, s: 0.75 + rk * 0.35, ry }); continue; } } // 🌾 بقع القصب (للبعيد)
       if (a < 0.35) continue;
       const sl = Math.hypot(H(x + 1.5, z) - y, H(x, z + 1.5) - y) / 1.5;
       const fl = I.flora(x, z, a, I.coastS(x, z), sl);
@@ -470,6 +470,24 @@ export function buildGeo(map = NATTA_ISLAND) {
     k *= 1 - zoneW(AR.VILLAGE, x, z) * 0.9; k *= 1 - smooth(0.6, 0.85, forestAt(x, z)) * 0.7;
     return k;
   }
+  /** 🌾 كثافة القصب هنا (0..1): بالماي الضحل وحوافه فقط — مثل الطبيعة
+   *  • هور العنبر: جزر قصب كثيفة وبيناتها ممرات ماي مفتوحة (للمشحوف)، ويخف لحافة الهور.
+   *  • ضفاف الأنهار: شريط متقطّع من حافة الماي لـ~5 م على اليابسة (مو بكل الضفة).
+   *  • بحيرة القمر: حزام قصب على الشاطئ الضحل بفتحات. */
+  function reedK(x, z) {
+    const a = H(x, z) - SEA; if (a < -1) return 0;
+    let k = 0; const MS = I.marsh, dm = Math.hypot(x - MS.x, z - MS.z);
+    if (dm < MS.r) { const ad = a - MS.lv; if (ad > -0.75 && ad < 1.4) k = smooth(0.42, 0.5, fbm(x * 0.011 + 5, z * 0.011 - 3)) * smooth(MS.r, MS.r * 0.82, dm) * smooth(1.4, 0.7, ad) * smooth(-0.75, -0.45, ad); }
+    const rv = I.nearRiver(x, z); if (rv) { const e = rv.d - rv.w, ad = a - rv.lv; if (e > -0.9 && e < 6 && ad > -0.7 && ad < 1.8) k = Math.max(k, smooth(-0.9, -0.3, e) * smooth(6, 2.5, e) * smooth(0.33, 0.43, fbm(x * 0.028 + 11, z * 0.028 - 7)) * smooth(1.8, 1.1, ad)); }
+    for (const L of I.lakes) { const d = Math.hypot(x - L.x, z - L.z); if (d < L.r * 1.3) { const ad = a - L.lv; if (ad > -0.7 && ad < 1.2) k = Math.max(k, smooth(0.38, 0.48, fbm(x * 0.022 - 3, z * 0.022 + 6)) * smooth(-0.7, -0.4, ad) * smooth(1.2, 0.6, ad) * 0.95); } }
+    return k;
+  }
+  function blockedReed(x, z, y) {
+    if (Math.abs(x) > HALF - 20 || Math.abs(z) > HALF - 20 || inValleyBox(x, z) || I.reserved(x, z) || bridgeAt(x, z)) return true;
+    const rd = I.nearRoad(x, z); if (rd && rd.d < rd.hw + 1.2) return true;
+    const pl = platAt(x, z); if (pl && pl.y > y - 0.3) return true;
+    return false;
+  }
   function blockedMeadow(x, z, y) {
     if (Math.abs(x) > HALF - 20 || Math.abs(z) > HALF - 20 || inValleyBox(x, z)) return true;
     const mr = M.rad(x, z); if (mr < M.edge + 5) { if (mr < M.RP + 2 || M.inMaze(x, z) || !clearOfTrail(x, z, 0.5)) return true; }
@@ -498,6 +516,9 @@ export function buildGeo(map = NATTA_ISLAND) {
     const key = gk(ci, cj); let c = mcells.get(key); if (c) return c;
     c = { items: [] }; const r = rng(((ci * 92837111) ^ (cj * 689287499) ^ (vseed + 77)) >>> 0), x0 = ci * MC, z0 = cj * MC;
     const cx = x0 + MC / 2, cz = z0 + MC / 2, ya = H(cx, cz), a = ya - SEA;
+    // 🌾 القصب: كتل كثيفة (~كتلة لكل 1.6 م²) حسب الموطن
+    const rk = Math.max(reedK(cx, cz), reedK(x0 + 2, z0 + 2), reedK(x0 + MC - 2, z0 + 2), reedK(x0 + 2, z0 + MC - 2), reedK(x0 + MC - 2, z0 + MC - 2));
+    if (rk > 0.12) for (let k = 0; k < 160; k++) { const x = x0 + r() * MC, z = z0 + r() * MC, kk = reedK(x, z), u = r(); if (kk < 0.25 || u > kk * 1.2) continue; const y = H(x, z); if (blockedReed(x, z, y)) continue; c.items.push({ t: 'qR', x, y: y - 0.1, z, s: (0.82 + r() * 0.3) * (0.75 + 0.25 * kk), ry: r() * TAU }); }
     if (a < 0.4) { mcells.set(key, c); return c; }
     const s = I.coastS(cx, cz), sl0 = slope(cx, cz), fl = I.flora(cx, cz, a, s, sl0), forest = Math.min(1, fl.t / 0.8);
     const coast = s < 110 && a < 6, wheat = zoneW(AR.WHEAT, cx, cz), hills = zoneW(AR.HILLS, cx, cz);
@@ -521,7 +542,7 @@ export function buildGeo(map = NATTA_ISLAND) {
     mcells.set(key, c); if (mcells.size > 6000) { let n = 0; for (const kk of mcells.keys()) { mcells.delete(kk); if (++n > 2500) break; } }
     return c;
   }
-  const tallGrassAt = (x, z) => { const k = tallK(x, z); return k > 0.5 && !blockedMeadow(x, z, H(x, z)) ? k : 0; };
+  const tallGrassAt = (x, z) => { const q = reedK(x, z); if (q > 0.45) return 0.6 + q * 0.4; /* بالقصب تختفي */ const k = tallK(x, z); return k > 0.5 && !blockedMeadow(x, z, H(x, z)) ? k : 0; };
   let vegAt = null;
   /** نفعّل عوائق الشجر حوالين نقطة (وننطّي البعيدة)، ونمسح الذاكرة البعيدة كلش */
   function ensureVeg(x, z, rad = 170) {
@@ -745,6 +766,6 @@ export function buildGeo(map = NATTA_ISLAND) {
   return {
     SKY, gate, CAR_F,
     map, HALF, M, V, H, slope, plains, surfaceAt, groundKind: (x, z, y) => { const k = groundKind(x, z, y); return WET.wet && (k === 'grass' || k === 'trail' || k === 'track' || k === 'forest' || k === 'dune' || k === 'sand') ? 'mud' : k; }, wetState: WET, water, collide, colliders, addColl, removeColl: (c) => { cgrid.remove(c); const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }, tallNear, cgrid,
-    veg, forestAt, restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors, cover, meadowCell, MC, tallGrassAt,
+    veg, reedK, forestAt, restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors, cover, meadowCell, MC, tallGrassAt,
   };
 }

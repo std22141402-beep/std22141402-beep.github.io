@@ -8,6 +8,7 @@ import {
 import { TAU, clamp, lerp, smooth, rng, hash2, vnoise, fbm, paint, tf, merge, mix, canvasTex, swayMat, seeThroughMat, palmGeo, bushGeo, rockGeo, reedGeo, tuftGeo, makeMan } from '../lib3d.js';
 import { SPECIES } from './trees.js';
 import { oakTree, oliveTree, pineTree, bushTree, midTree, midPine, farCards, leafAtlas } from './realTrees.js';
+import { reedPatchGeo, reedPatchMat } from './reedGrass.js';
 import { createMeadowView } from './viewMeadow.js';
 
 const K1 = new Color(), K2 = new Color(), K3 = new Color(), KO = new Color(); // KO = لون الناتج (منفصل عن المؤقتات)
@@ -108,28 +109,30 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   const boulderGeo = () => paint(new DodecahedronGeometry(1, 0), (c, x, y, z) => mix(c, '#7A746A', '#B9B2A2', 0.4 + y * 0.5 + (hash2(x * 5, z * 5) - 0.5) * 0.35));
   const ATLAS = leafAtlas(), cardDepth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map: ATLAS, alphaTest: 0.4 }); // 🍃 أطلس الورق + ظل الورق نفسه (مو مربعات)
   const cardMidMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.45 }); // الأشجار البعيدة: كتل ورق
+  const REEDP = reedPatchMat(); // 🌾 بقع القصب البعيدة (تتلاشى قبل 105 م)
   const NEAR = {
     palm: [palmGeo(rng(3), 1.1, 9)],
-    bush: [bushTree(5), bushTree(9)], rock: [rockGeo()], boulder: [boulderGeo()], reed: [reedGeo()],
+    bush: [bushTree(5), bushTree(9)], rock: [rockGeo()], boulder: [boulderGeo()], reed: [reedPatchGeo()],
   };
-  const SCALE = { pine: 1, oak: 1, palm: 2.4, olive: 1, bush: 1.7, rock: 1.3, boulder: 1, reed: 2.4 };
+  const SCALE = { pine: 1, oak: 1, palm: 2.4, olive: 1, bush: 1.7, rock: 1.3, boulder: 1, reed: 1 };
   const TINT = { pine: 0.22, oak: 0.18, palm: 0.12, olive: 0.12, bush: 0.2 }; // كل شجرة لونها يختلف شوية
   const LODS = {};
   const nearMat = {
     pine: swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.0012, 5, U), oak: swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.0016, 5, U),
     palm: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 0.003, 9, U), olive: swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.004, 2, U),
-    bush: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.4 }), 0.01, 0.3, U), rock: matFlat, boulder: matFlat, reed: swayMat(new MeshLambertMaterial({ vertexColors: true }), 0.09, 0.2, U),
+    bush: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.4 }), 0.01, 0.3, U), rock: matFlat, boulder: matFlat, reed: REEDP,
   };
   // درجة وسطى (لحد 600 م) وبعيدة (لحد 1400 م)
   const midGeo = { // (أبعد من 75 م) تيجان متكتلة ناعمة بدل الأشكال المضلعة
     pine: midPine(5),
     oak: midTree({ trunk: 3.6, tr: [0.22, 0.36], bark: '#4E4034', cy: 6.2, rx: 4.8, ry: 3.0, rz: 4.8, reg: 'clumpB', leaf: '#2A5820', n: 16, limbs: 4 }, 7),
     palm: merge([paint(tf(new CylinderGeometry(0.12, 0.17, 5.5, 4), 0, 2.75, 0), '#8B6A3E'), paint(tf(new IcosahedronGeometry(1.25, 0), 0, 5.6, 0, 0, 0, 0, 1, 0.42, 1), '#3F8A36')]),
+    reed: reedPatchGeo(),
     olive: midTree({ trunk: 1.6, tr: [0.16, 0.27], bark: '#6E6656', cy: 3.5, rx: 3.3, ry: 1.9, rz: 3.1, reg: 'clumpO', leaf: '#6E7E5C' }, 9),
   };
 
   const farGeo = farCards(); // (أبعد من 480 م) كتل ورق مو مخاريط
-  const FARS = { pine: [6.2, 15, 4, '#24502C'], oak: [9.5, 7, 4, '#2F5A28'], palm: [5, 3.5, 11, '#3C7B34'], olive: [4.6, 3.6, 1.8, '#6E8A5E'] };
+  const FARS = { pine: [6.2, 15, 4, '#24502C'], oak: [9.5, 7, 4, '#2F5A28'], palm: [5, 3.5, 11, '#3C7B34'], olive: [4.6, 3.6, 1.8, '#6E8A5E'], reed: [9, 3.2, 0, '#8A8A50'] };
   // 🍒🍊🌺 الأنواع الجديدة من المشتل (trees.js)
   for (const [id, sp] of Object.entries(SPECIES)) {
     NEAR[id] = [sp.near(101), sp.near(202)]; SCALE[id] = 1; TINT[id] = 0.1; midGeo[id] = sp.mid(); FARS[id] = sp.far;
@@ -168,7 +171,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   }
   const lodMat = new MeshLambertMaterial({ vertexColors: true });
   const CAP_MID = 26000, CAP_FAR = 90000;
-  const mid = {}; for (const t of Object.keys(midGeo)) { const im = new InstancedMesh(midGeo[t], midGeo[t].attributes.uv ? cardMidMat : lodMat, CAP_MID); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; scene.add(im); mid[t] = im; }
+  const mid = {}; for (const t of Object.keys(midGeo)) { const im = new InstancedMesh(midGeo[t], t === 'reed' ? REEDP : midGeo[t].attributes.uv ? cardMidMat : lodMat, CAP_MID); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; scene.add(im); mid[t] = im; }
   const far = new InstancedMesh(farGeo, cardMidMat, CAP_FAR); far.count = 0; far.frustumCulled = false; scene.add(far);
   const NEAR_R = 130, MID_R = 480, FAR_R = 1400, NC = 128; // قطعة القريب 128 م
   const nearChunks = new Map(); // key → { group, x, z }
@@ -229,7 +232,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
         const f = FARS[it.t]; if (!f) continue;
         const d = Math.hypot(it.x - cx, it.z - cz);
         if (d < MID_R) { const im = mid[it.t]; if (n[it.t] >= CAP_MID) continue; o3.position.set(it.x, it.y, it.z); o3.rotation.set(0, it.ry, 0); o3.scale.setScalar(it.s * (it.t === 'palm' ? 2.4 : 1)); o3.updateMatrix(); im.setMatrixAt(n[it.t]++, o3.matrix); }
-        else if (d < FAR_R && nf < CAP_FAR && (it.s > 0.95 || d < 900)) { const s = it.s; o3.position.set(it.x, it.y + f[2] * s, it.z); o3.rotation.set(0, it.ry, 0); o3.scale.set(f[0] * s, f[1] * s, f[0] * s); o3.updateMatrix(); far.setMatrixAt(nf, o3.matrix); far.setColorAt(nf, col.set(f[3]).offsetHSL(0, 0, (hash2(it.x, it.z) - 0.5) * 0.06)); nf++; }
+        else if (it.t !== 'reed' && d < FAR_R && nf < CAP_FAR && (it.s > 0.95 || d < 900)) { const s = it.s; o3.position.set(it.x, it.y + f[2] * s, it.z); o3.rotation.set(0, it.ry, 0); o3.scale.set(f[0] * s, f[1] * s, f[0] * s); o3.updateMatrix(); far.setMatrixAt(nf, o3.matrix); far.setColorAt(nf, col.set(f[3]).offsetHSL(0, 0, (hash2(it.x, it.z) - 0.5) * 0.06)); nf++; }
       }
     }
     for (const t in n) { mid[t].count = n[t]; mid[t].instanceMatrix.needsUpdate = true; }

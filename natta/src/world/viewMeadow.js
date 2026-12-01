@@ -5,6 +5,7 @@
 //   زعتر بري (وسادة واطية بنفسجية)، نرجس (أبيض بكاس أصفر).
 import { InstancedMesh, Object3D, Color, BufferGeometry, BufferAttribute, MeshLambertMaterial, DoubleSide, PlaneGeometry, CircleGeometry, CylinderGeometry, Matrix4, Euler, Quaternion, Vector3 } from 'three';
 import { TAU, clamp, lerp, rng, hash2, swayMat, paint, merge } from '../lib3d.js';
+import { reedCardGeo, reedClumpGeo, reedCardMat, reedHiMat } from './reedGrass.js';
 
 const C = new Color(), C2 = new Color();
 /** باني هندسة بسيط: نضيف مثلثات بلون لكل رأس، والنورمال تميل لفوك (حتى الإضاءة تطابق الأرض وما يطلع داكن) */
@@ -164,6 +165,9 @@ export function createMeadowView({ scene, G, U }) {
     gT: { geos: [grassClump(21, 30, 0.6, 0.8, 1.35, { base: '#4A7A30', tip: '#93B552', tip2: '#B2C068', dry: '#CDBE7C' }, { segs: 2, wide: 1.8, bend: 0.5, heads: 4, head: '#B8A060', headL: 0.1 }), grassClump(22, 26, 0.55, 0.75, 1.25, { base: '#50782F', tip: '#A2BA5E', tip2: '#BDB96E', dry: '#D6C688' }, { segs: 2, wide: 1.8, bend: 0.6, dry: 0.3, heads: 3, head: '#C9B070' })], mat: base(0.09), cap: 4200, R: 74, tint: 0.1 },
     gW: { geos: [grassClump(31, 22, 0.55, 0.85, 1.15, { base: '#8A8040', tip: '#D9B85A', tip2: '#E6C870', dry: '#F0D68A' }, { segs: 1, wide: 2.2, bend: 0.25, heads: 7, head: '#E0B850', headL: 0.07, stem: '#C9A84E', dry: 0.5 })], mat: base(0.08), cap: 3200, R: 62, tint: 0.07 },
   };
+  // 🌾 القصب: بطاقات لحد 105 م، ومن قريب (< 11 م) قصبات حقيقية بالهندسة فوكها
+  TYPES.qR = { geos: [reedCardGeo(3), reedCardGeo(8), reedCardGeo(13)], mat: reedCardMat(U), cap: 27000, R: 105, tint: 0.12, full: true, hi: 'qRh' };
+  TYPES.qRh = { geos: [reedClumpGeo(5), reedClumpGeo(9), reedClumpGeo(17)], mat: reedHiMat(U), cap: 360, R: 11, tint: 0.1, full: true, only: true };
   for (const id of Object.keys(FLOWERS)) TYPES['f_' + id] = { geos: [flowerClump(id, 101), flowerClump(id, 202), flowerClump(id, 303)], mat: base(0.14), cap: 1500, R: 58, tint: 0.05 };
   const IM = {};
   for (const [t, T] of Object.entries(TYPES)) {
@@ -178,11 +182,12 @@ export function createMeadowView({ scene, G, U }) {
     for (let ci = ci0; ci <= ci1; ci++) for (let cj = cj0; cj <= cj1; cj++) {
       const ccx = (ci + 0.5) * MC, ccz = (cj + 0.5) * MC; if (Math.hypot(ccx - cx, ccz - cz) > RMAX + MC) continue;
       for (const it of G.meadowCell(ci, cj).items) {
-        const T = TYPES[it.t]; if (!T) continue; const d = Math.hypot(it.x - cx, it.z - cz); if (d > T.R) continue;
+        const T = TYPES[it.t]; if (!T || T.only) continue; const d = Math.hypot(it.x - cx, it.z - cz); if (d > T.R) continue;
         const vi = Math.floor(hash2(it.x * 1.3, it.z * 0.7) * T.geos.length) % T.geos.length, im = IM[it.t][vi]; if (n[it.t][vi] >= im.instanceMatrix.count) continue;
-        const fade = clamp((T.R - d) / 14, 0, 1); // يكبر بهدوء على الحافة (بلا ظهور مفاجئ)
+        const fade = T.full ? 1 : clamp((T.R - d) / 14, 0, 1); // يكبر بهدوء على الحافة (بلا ظهور مفاجئ)
         o3.position.set(it.x, it.y, it.z); o3.rotation.set(0, it.ry, 0); o3.scale.set(it.s, it.s * (0.25 + 0.75 * fade), it.s); o3.updateMatrix();
         const k = n[it.t][vi]++; im.setMatrixAt(k, o3.matrix); im.setColorAt(k, col.setScalar(1).offsetHSL((hash2(it.z, it.x) - 0.5) * 0.02, 0, (hash2(it.x, it.z) - 0.5) * T.tint));
+        if (T.hi && d < TYPES[T.hi].R) { const H2 = TYPES[T.hi], hv = vi % H2.geos.length, him = IM[T.hi][hv]; if (n[T.hi][hv] < him.instanceMatrix.count) { const kh = n[T.hi][hv]++; him.setMatrixAt(kh, o3.matrix); him.setColorAt(kh, col); } }
       }
     }
     for (const t in IM) IM[t].forEach((im, vi) => { im.count = n[t][vi]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
