@@ -5,7 +5,7 @@ import {
   IcosahedronGeometry, DodecahedronGeometry, BoxGeometry, SphereGeometry, TubeGeometry, TorusGeometry, CatmullRomCurve3, MeshLambertMaterial, MeshPhongMaterial, MeshBasicMaterial, Sprite, SpriteMaterial,
   AdditiveBlending, DoubleSide, RepeatWrapping, MeshDepthMaterial, RGBADepthPacking,
 } from 'three';
-import { TAU, clamp, lerp, smooth, rng, hash2, vnoise, fbm, paint, tf, merge, mix, canvasTex, swayMat, seeThroughMat, palmGeo, bushGeo, rockGeo, reedGeo, tuftGeo, makeMan } from '../lib3d.js';
+import { TAU, clamp, lerp, smooth, rng, hash2, vnoise, fbm, paint, tf, merge, mix, canvasTex, swayMat, seeThroughMat, noBackDark, palmGeo, bushGeo, rockGeo, reedGeo, tuftGeo, makeMan } from '../lib3d.js';
 import { SPECIES } from './trees.js';
 import { oakTree, oliveTree, pineTree, bushTree, midTree, midPine, farCards, leafAtlas } from './realTrees.js';
 import { reedPatchGeo, reedPatchMat } from './reedGrass.js';
@@ -22,6 +22,24 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   const o3 = new Object3D(), col = new Color();
 
   // ================================================================ ألوان الأرض (حسب المكان والارتفاع والميل)
+  // ⛰️ ألوان جبل الهيبة: مرج جبلي أصفر بالعالي، حزام غابة أغمق، وصخر جيري (طبقات أفقية مايلة وخطوط مطر غامقة)، وحصى تحت الجروف
+  const KM = new Color();
+  function paintMountain(x, y, z, a, sl, mr, out) {
+    const k = smooth(M.edge, M.foot, mr);
+    const alp = smooth(610, 730, a + (fbm(x * 0.004, z * 0.004) - 0.5) * 90);
+    mixK(K3, '#8E9A4E', '#B9B06C', fbm(x * 0.03 + 2, z * 0.03) * 1.2 - 0.1); out.lerp(K3, alp * 0.8 * k);
+    const fb = smooth(740, 600, a) * smooth(170, 260, a) * smooth(0.36, 0.58, fbm(x * 0.0045 + 13, z * 0.0045 - 5));
+    out.lerp(KM.set('#2C4E20'), fb * 0.6 * k);
+    const scree = M.rockK(x, z, a) * smooth(0.3, 0.5, sl) * smooth(0.75, 0.55, sl);
+    if (scree > 0) { mixK(K3, '#9A907E', '#BDB39F', vnoise(x * 0.6, z * 0.6)); out.lerp(K3, scree * 0.6 * k); }
+    const rk = Math.max(smooth(1.05, 1.45, sl), M.rockK(x, z, a) * smooth(0.6, 0.95, sl), smooth(790, 870, a) * 0.45 * (0.4 + 0.6 * vnoise(x * 0.05, z * 0.05)));
+    if (rk > 0) {
+      const tilt = x * 0.045 - z * 0.02, band = Math.sin((a + tilt) * 1.05) * 0.5 + 0.5, band2 = Math.sin((a + tilt) * 0.33 + 1.3) * 0.5 + 0.5, streak = vnoise(x * 0.09 + z * 0.09, a * 0.7);
+      mixK(K3, '#8A8070', '#CBC1AD', band * 0.35 + band2 * 0.3 + streak * 0.35);
+      if (streak < 0.32) K3.lerp(KM.set('#5D564B'), 0.4); else if (band2 > 0.8) K3.lerp(KM.set('#D9CDB3'), 0.3);
+      out.lerp(K3, clamp(rk, 0, 1) * k);
+    }
+  }
   function colorIsland(x, y, z, sl, out, lod) {
     const a = y - SEA;
     if (a < 0.4) { mixK(out, '#D9C99A', '#3C7C88', -a / 5); if (a < -5) out.lerp(K3.set('#1E4C69'), clamp((-a - 5) / 22, 0, 1)); return out; }
@@ -33,7 +51,9 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     out.lerp(K3.set('#8D8A70'), smooth(300, 390, a) * 0.45);
     const wd = Math.hypot(x + 1500, z + 1650); if (wd < 520) { mixK(K3, '#D2AE52', '#E6CB72', vnoise(x * 0.5, 0) * 0.5 + 0.5 * Math.sin(x * 0.9 + z * 0.15) ** 2); out.lerp(K3, smooth(520, 380, wd) * 0.85); } // سهل السنابل
     if (s < 160 && a < 4.5) out.lerp(K3.set('#E4D3A0'), smooth(4.5, 1.6, a));
-    if (sl > 0.72) { const dark = I.peaks.some((p) => p.dark && Math.hypot(x - p.x, z - p.z) < p.r); mixK(K3, dark ? '#3E3A37' : '#6C665C', dark ? '#6A645E' : '#ADA595', vnoise(x * 0.2, y * 0.6)); out.lerp(K3, smooth(0.72, 1.1, sl)); }
+    const inMtn = M.rad(x, z) < M.edge - 60; // (الجبل إله صخره الخاص تحت: السفوح الحادة بيها غابة وحشيش مثل زاگروس)
+    if (sl > 0.72 && !inMtn) { const dark = I.peaks.some((p) => p.dark && Math.hypot(x - p.x, z - p.z) < p.r); mixK(K3, dark ? '#3E3A37' : '#6C665C', dark ? '#6A645E' : '#ADA595', vnoise(x * 0.2, y * 0.6)); out.lerp(K3, smooth(0.72, 1.1, sl)); }
+    { const mr = M.rad(x, z); if (mr < M.edge) paintMountain(x, y, z, a, sl, mr, out); }
     { // 🏁 الكثبان: رمل دافي، القمم أفتح والوديان أغمق، والمسار مرصوص بآثار تايرات
       const fk = I.safari.fieldK(x, z, s);
       if (fk > 0.02) {
@@ -108,7 +128,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   // ================================================================ 🌲 الشجر بمقاسات حقيقية
   const boulderGeo = () => paint(new DodecahedronGeometry(1, 0), (c, x, y, z) => mix(c, '#7A746A', '#B9B2A2', 0.4 + y * 0.5 + (hash2(x * 5, z * 5) - 0.5) * 0.35));
   const ATLAS = leafAtlas(), cardDepth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, map: ATLAS, alphaTest: 0.4 }); // 🍃 أطلس الورق + ظل الورق نفسه (مو مربعات)
-  const cardMidMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.45 }); // الأشجار البعيدة: كتل ورق
+  const cardMidMat = noBackDark(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.45 })); // الأشجار البعيدة: كتل ورق
   const REEDP = reedPatchMat(); // 🌾 بقع القصب البعيدة (تتلاشى قبل 105 م)
   const NEAR = {
     palm: [palmGeo(rng(3), 1.1, 9)],
@@ -120,7 +140,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   const nearMat = {
     pine: swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.0012, 5, U), oak: swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.0016, 5, U),
     palm: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 0.003, 9, U), olive: swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.004, 2, U),
-    bush: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.4 }), 0.01, 0.3, U), rock: matFlat, boulder: matFlat, reed: REEDP,
+    bush: noBackDark(swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.4 }), 0.01, 0.3, U)), rock: matFlat, boulder: matFlat, reed: REEDP,
   };
   // درجة وسطى (لحد 600 م) وبعيدة (لحد 1400 م)
   const midGeo = { // (أبعد من 75 م) تيجان متكتلة ناعمة بدل الأشكال المضلعة
@@ -137,12 +157,12 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   for (const [id, sp] of Object.entries(SPECIES)) {
     NEAR[id] = [sp.near(101), sp.near(202)]; SCALE[id] = 1; TINT[id] = 0.1; midGeo[id] = sp.mid(); FARS[id] = sp.far;
     nearMat[id] = swayMat(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), sp.sway[0], sp.sway[1], U);
-    if (sp.hi) { LODS[id] = { lo: NEAR[id], md: midGeo[id], hiF: sp.hi, mat: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), sp.sway[0], sp.sway[1], U), sc: sp.scale || 1, cap: sp.hiCap || 10 }; }
+    if (sp.hi) { LODS[id] = { lo: NEAR[id], md: midGeo[id], hiF: sp.hi, mat: noBackDark(swayMat(new MeshLambertMaterial(sp.atlas ? { vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.4 } : { vertexColors: true, side: DoubleSide }), sp.sway[0], sp.sway[1], U)), depth: sp.atlas ? cardDepth : null, sc: sp.scale || 1, cap: sp.hiCap || 10 }; }
   }
   // 🌳 البلوط والزيتون والصنوبر الواقعية (نفس طبقات التفصيل)
   for (const [id, fn, cap, sw] of [['oak', oakTree, 3, [0.0016, 5]], ['olive', oliveTree, 5, [0.003, 2]], ['pine', pineTree, 5, [0.0012, 5]]]) {
     NEAR[id] = [fn(101, 0), fn(202, 0)];
-    LODS[id] = { lo: NEAR[id], md: midGeo[id], hiF: (sd) => fn(sd, 1), mat: swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.4 }), sw[0], sw[1], U), depth: cardDepth, sc: SCALE[id] || 1, cap };
+    LODS[id] = { lo: NEAR[id], md: midGeo[id], hiF: (sd) => fn(sd, 1), mat: noBackDark(swayMat(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, map: ATLAS, alphaTest: 0.4 }), sw[0], sw[1], U)), depth: cardDepth, sc: SCALE[id] || 1, cap };
   }
   // 🔍 الأشجار المفصّلة (الكرز والبرتقال): قريب (<38 م) = تفصيل كامل، وأبعد = نفس الشجرة بورق أقل — تتبدّل وياك وإنت تمشي
   for (const [id, L] of Object.entries(LODS)) {
@@ -418,7 +438,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
       for (const u of [-2.5, 1.5]) { const lb = new Mesh(new BoxGeometry(1.2, 0.06, 0.14), lampM); lb.position.set(u, 4.05, 0); grp.add(lb); const gl = new Sprite(new SpriteMaterial({ map: glowTex, color: '#FFF0C8', transparent: true, opacity: 0.5, depthWrite: false, blending: AdditiveBlending })); gl.position.set(u, 3.9, 0); gl.scale.setScalar(2.4); grp.add(gl); lamps.push(gl); }
     }
     if (st.kind === 'fuel') { const lb = new Mesh(new PlaneGeometry(0.5, 0.2), new MeshLambertMaterial({ map: signTex('⛽ بانزين', 256, 100, 50, '#F4F4F4', '#D62839') })); lb.position.set(0.305, 1.86, 0); lb.rotation.y = Math.PI / 2; grp.add(lb); }
-    if (st.kind === 'signpost') ['⛰️ قمة السحاب', '🏘️ قرية الطين', '🌴 بساتين الرطب', '🗼 المنارة'].forEach((t, i) => { const b = new Mesh(new PlaneGeometry(1.9, 0.42), new MeshLambertMaterial({ map: signTex(t, 512, 112, 54), side: DoubleSide })); b.position.set(0, 2.9 - i * 0.5, 0); b.rotation.y = [Math.PI / 2, 0, Math.PI, -Math.PI / 2][i] + 0.2; b.translateX(0.95); grp.add(b); });
+    if (st.kind === 'signpost') ['⛰️ جبل الهيبة', '🏘️ قرية الطين', '🌴 بساتين الرطب', '🗼 المنارة'].forEach((t, i) => { const b = new Mesh(new PlaneGeometry(1.9, 0.42), new MeshLambertMaterial({ map: signTex(t, 512, 112, 54), side: DoubleSide })); b.position.set(0, 2.9 - i * 0.5, 0); b.rotation.y = [Math.PI / 2, 0, Math.PI, -Math.PI / 2][i] + 0.2; b.translateX(0.95); grp.add(b); });
     if (st.kind === 'gate') { const b = new Mesh(new PlaneGeometry(4.2, 0.8), new MeshLambertMaterial({ map: signTex('⛰️ طريق القمة', 512, 100, 58), side: DoubleSide })); b.position.set(0.62, 5.6, 0); b.rotation.y = Math.PI / 2; grp.add(b); }
     if (st.kind === 'lamp' || st.kind === 'lighthouse') { const sp = new Sprite(new SpriteMaterial({ map: glowTex, color: '#FFC85A', transparent: true, opacity: 0.8, depthWrite: false, blending: AdditiveBlending })); sp.position.y = st.kind === 'lamp' ? 3.3 : 18.4; sp.scale.setScalar(st.kind === 'lamp' ? 1 : 7); grp.add(sp); lamps.push(sp); }
     if (st.kind === 'fountain') { const w = new Mesh(new CircleGeometry(st.r - 0.2, 24), waters[1]); w.rotation.x = -Math.PI / 2; w.position.y = 0.55; grp.add(w); }
@@ -444,18 +464,8 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   { const pm = []; for (const rd of I.roads) rd.pts.forEach((p, i) => { if (!p.mud || i % 2) return; const h = hash2(Math.floor(p.x), Math.floor(p.z)); if (h < 0.35) return; const q = rd.pts[Math.min(i + 1, rd.pts.length - 1)], dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, off = (h - 0.65) * rd.hw * 1.6; pm.push([p.x - (dz / l) * off, p.z + (dx / l) * off, 0.7 + h * 1.4, Math.atan2(dz, dx)]); });
     if (pm.length) { const im = new InstancedMesh(new CircleGeometry(1, 14), new MeshPhongMaterial({ color: '#4B3B2E', specular: '#B8C4CC', shininess: 90, transparent: true, opacity: 0.92 }), pm.length), o = new Object3D();
       pm.forEach(([x, z, r, a], k) => { o.position.set(x, G.H(x, z) + 0.06, z); o.rotation.set(-Math.PI / 2, 0, a); o.scale.set(r * 1.6, r, 1); o.updateMatrix(); im.setMatrixAt(k, o.matrix); }); im.receiveShadow = true; scene.add(im); } }
-  // 👳 بسطة أبو جاسم بساحة القمة (بين الجرس والمصطبة)
-  {
-    const a = 82 * Math.PI / 180, x = M.x + Math.cos(a) * 19.2, z = M.z + Math.sin(a) * 19.2, grp = new Group();
-    const P = [];
-    P.push(paint(tf(new BoxGeometry(2.2, 0.03, 3.2), 0, 0.02, 0), (c, xx, y, zz) => c.set(Math.floor((zz + 2) * 2.2) % 2 ? '#9B2226' : '#CA6702')));
-    for (const [sx, sz] of [[-1.1, -1.6], [-1.1, 1.6], [0.9, -1.6], [0.9, 1.6]]) P.push(cyl(0.05, 0.05, 2.4, '#6B4A2E', sx, 1.2, sz, 5));
-    P.push(paint(tf(new BoxGeometry(2.4, 0.06, 3.6), -0.1, 2.42, 0, 0, 0, 0.1), (c, xx, y, zz) => c.set(Math.floor((zz + 2) * 2) % 2 ? '#0A9396' : '#E9D8A6')));
-    for (let i = 0; i < 5; i++) P.push(paint(tf(new CylinderGeometry(0.28, 0.33, 0.6, 8), -0.7, 0.3, -1.2 + i * 0.6), ['#D4A373', '#CCD5AE', '#E9EDC9', '#FAEDCD', '#BC6C25'][i]));
-    P.push(box(0.6, 0.4, 0.9, '#7B5534', 0.1, 0.2, 1.1), box(0.5, 0.3, 0.5, '#B5838D', 0.1, 0.55, 1.1));
-    const m = new Mesh(merge(P), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })); m.castShadow = true; grp.add(m);
-    grp.position.set(x, M.HS + 0.01, z); grp.rotation.y = -Math.atan2(M.z - z, M.x - x); scene.add(grp);
-  }
+  // (بسطة أبو جاسم بالقمة انشالت: أبو جاسم بس بساحة السماء)
+
 
   // ================================================================ 🚡 الحبال المنزلقة، 🧗 حبال التسلّق، 🎣 السنارة
   const steel = new MeshLambertMaterial({ color: '#3A3A3A' }), woodM = new MeshLambertMaterial({ color: '#7B5534' });

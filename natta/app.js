@@ -988,13 +988,13 @@
       }
       case 'chat': WD.interact('chat'); Sfx.talk(); say(pick(['شفت الوادي بالتلسكوب؟ 🔭 يكولون بيه غزال 🦌 محد كدر يلزمه!', 'إحنا كل جمعة نصعد هنا… بس الريح بالقمة ما تتأمّن 💨', 'دك الجرس 🔔 حظ حلو! وارمي عملة بالنافورة وتمنّى ✨', 'الطريق المتاهة ضيّعنا ساعة 😅 اللافتات تساعد، بس مو بكل مكان', 'الوادي يم الجبل، تنزله مشي من السهل أو… تطير 😉']), 5.5, GUESTS); break;
       case 'bell': WD.interact('bell'); Sfx.toll(); shake = 0.05; break;
-      case 'scope': if (WD.interact('scope')) toast('👆 حرّك إصبعك حتى تباوع… شوف الوادي والنخل 🌴', 2600); Sfx.whoosh(); break;
-      case 'fountain':
-        if (save.coins < 1) { toast('ما عندك عملات 🪙'); break; }
-        save.coins -= 1; persist(); Sfx.coin(); setTimeout(() => Sfx.splash(), 380);
-        sparkleAt(WD.info.M.x, WD.info.M.HS + 0.6, WD.info.M.z, ['#FFD23F', '#BDE8FF', '#FFFFFF'], 'star', 12, 0.8);
-        toast(pick(['🪙 رميت عملة… وتمنّيت ✨', '🪙 أمنيتك راح تتحقق! ✨', '🪙 طشّ! بالنص بالضبط 🎯', '🪙 تمنّى توصل الوادي بسلامة 😄']), 2400);
+      case 'scope': if (WD.interact('scope')) toast('👆 حرّك إصبعك حتى تباوع… شوف الوادي والبحر من جبل الهيبة ⛰️', 2600); Sfx.whoosh(); break;
+      case 'fountain': { // 💧 عين ماء ساحة الچنار: ماي بارد يرجّع الصحة
+        const F = WD.info.M.sites && WD.info.M.sites.plaza && WD.info.M.sites.plaza.fountain; Sfx.splash();
+        if (F) sparkleAt(F.x, WD.info.M.plaza.y + 1.0, F.z, ['#BDE8FF', '#FFFFFF', '#7FD1FF'], 'star', 10, 0.7);
+        WD.interact('tea'); toast(pick(['💧 ماي العين بارد… يرد الروح ✨', '💧 ماي جبل صافي! ❤️ رجعت صحتك', '💧 أطيب ماي بالجزيرة 😄']), 2400);
         break;
+      }
       default: WD.interact(id); // 🚡 حبل، 🧗 تسلّق، 🎣 صيد، 🛒 دكان
     }
   }
@@ -1037,7 +1037,7 @@
       case 'bitten': shake = 0.3; toast(`${a[0] === 'wolf' ? '🐺' : '🐗'} لزمك! -${a[1]} ❤️`, 1800); break;
       case 'summit': {
         const first = a[1], tm = a[0];
-        let sub = 'ساحة القمة ☕';
+        let sub = `قمة الهيبة · ${Math.round(WD.info.M.HS - WD.G.SEA)} م فوك البحر`;
         if (first) {
           if (!m.warp) {
             const rec = !save.mtBest || tm < save.mtBest;
@@ -1095,7 +1095,7 @@
       case 'pick': {
         const t = S3.tasks.find((q) => q.id === a[0]), d = t.def; Sfx.coin(); Sfx.mission();
         sparkleAt(h.x, h.y + 1.2, h.z, ['#FFD23F', '#FFF6C4', '#8DE26B'], 'star', 12);
-        if (a[1] >= a[2]) banner(d.icon, `كمّلت: ${d.name}!`, 'رجّعه لأبو جاسم بقمة السحاب ⛰️', 'gold', 3200);
+        if (a[1] >= a[2]) banner(d.icon, `كمّلت: ${d.name}!`, 'رجّعه لأبو جاسم بساحة السماء ☁️', 'gold', 3200);
         else toast(`${d.icon} ${d.name} ${a[1]}/${a[2]} 🎒`, 1800);
         saveWorld(); break;
       }
@@ -1111,7 +1111,7 @@
       case 'zipEnd': Sfx.thud(); shake = 0.12; toast(`🚡 وصلت! (${a[0]})`, 1800); break;
       case 'climbStart': Sfx.whoosh(); toast(`🧗 تتسلّق ${a[0]} (${a[1]} م)…`, 2000); break;
       case 'climbEnd': Sfx.step(1); toast('🧗 فوك!', 1400); break;
-      case 'needTool': toast(a[0] === 'rope' ? '🧗 تحتاج «حبل التسلّق» من دكان أبو جاسم بالقمة' : '🎣 تحتاج «سنارة» من دكان أبو جاسم بالقمة', 2800); break;
+      case 'needTool': toast(a[0] === 'rope' ? '🧗 تحتاج «حبل التسلّق» من دكان أبو جاسم' : '🎣 تحتاج «سنارة» من دكان أبو جاسم بالقمة', 2800); break;
       case 'fishStart': Sfx.splash(); toast('🎣 انتظر… لمن السمچة تعض', 2200); break;
       case 'fishStop': toast('🎣 تركت الصيد', 1200); break;
       case 'fish': Sfx.splash(); Sfx.coin(); toast(`🐟 صدت سمچة! (عندك ${a[0]})`, 2000); break;
@@ -1125,7 +1125,7 @@
         break;
       case 'catch': {
         Sfx.catchIt(); shake = 0.12;
-        banner('🦌', 'لزمته!', 'رجّعه لأبو جاسم بقمة السحاب 🏔️', 'gold', 3000);
+        banner('🦌', 'لزمته!', 'رجّعه لأبو جاسم بساحة السماء ☁️', 'gold', 3000);
         const g = WD.sim.gz; sparkleAt(g.x, g.y + 1.2, g.z, ['#FF5D8F', '#FFD23F', '#FFFFFF'], 'heart', 14);
         break;
       }

@@ -7,6 +7,9 @@ import {
   Points, PointsMaterial, BufferGeometry, BufferAttribute,
 } from 'three';
 import { TAU, clamp, lerp, rng, paint, tf, merge, mix, canvasTex, makeMan, palmGeo, treeGeo, bushGeo } from '../lib3d.js';
+import { orangeTree } from './orangeTree.js';
+import { pomegranateTree } from './pomegranateTree.js';
+import { cherryTree } from './cherryTree.js';
 
 const FONT = '-apple-system, "Geeza Pro", "SF Arabic", sans-serif';
 
@@ -54,7 +57,7 @@ export function createSkyView({ scene, G, sim, mapShot, makeBoard }) {
     for (const sd of [-1, 1]) P.push(tf(paint(new CylinderGeometry(0.05, 0.05, 4.2, 6), '#6B6B6B'), c * (R + SKY.PAD_L) - s * sd * (SKY.PAD_W - 0.1), 2.1, s * (R + SKY.PAD_L) + c * sd * (SKY.PAD_W - 0.1)));
   }
   // ---------------- العناصر
-  const palmR = rng(33), PT = [], PP = [];
+  const palmR = rng(33), PT = [], PP = [], RT = [];
   for (const it of SKY.items) {
     if (it.t === 'pavilion') { // قبة بيضة على 8 أعمدة، ودرجتين، وطاولة خريطة بالنص
       P.push(tf(paint(new CylinderGeometry(11.6, 11.6, 0.3, 48), '#E9E1CF'), 0, 0.15, 0), tf(paint(new CylinderGeometry(10.5, 10.5, 0.3, 48), '#F4EEE0'), 0, 0.45, 0)); // درجتين: 0.3 و0.6
@@ -66,7 +69,7 @@ export function createSkyView({ scene, G, sim, mapShot, makeBoard }) {
     } else if (it.t === 'garden') { // حديقة دائرية: حافة حجر، ورد، شجرة بالنص
       P.push(tf(paint(new CylinderGeometry(5.2, 5.4, 0.5, 28), '#CFC5AE'), it.x, 0.25, it.z), tf(paint(new CylinderGeometry(4.8, 4.8, 0.52, 28), '#5A3E26'), it.x, 0.27, it.z));
       for (let k = 0; k < 26; k++) { const a = palmR() * TAU, r = 1.5 + palmR() * 3; P.push(tf(paint(new SphereGeometry(0.28, 6, 5), ['#E4572E', '#F3A712', '#E83F6F', '#FFFFFF', '#A06CD5'][k % 5]), it.x + Math.cos(a) * r, 0.65, it.z + Math.sin(a) * r)); }
-      PT.push(tf(treeGeo(palmR, ['#E8443A', '#FFB52E', null][Math.floor(palmR() * 3)], ['#2F8A3C', '#7CCB55']), it.x, 0.4, it.z, 0, palmR() * TAU, 0, 1.1));
+      { const k = Math.floor(palmR() * 3), g = [orangeTree, pomegranateTree, cherryTree][k](11 + k * 12, 0); RT.push(tf(g, it.x, 0.5, it.z, 0, palmR() * TAU, 0, 1, 1, 1)); } // 🍊🌺🍒 شجر حقيقي بالحدائق
     } else if (it.t === 'palm') { PP.push(tf(palmGeo(palmR, (palmR() - 0.5) * 1.2, 8), it.x, 0, it.z, 0, palmR() * TAU, 0, 2.2)); P.push(tf(paint(new CylinderGeometry(0.9, 0.7, 0.5, 12), '#CFC5AE'), it.x, 0.25, it.z)); }
     else if (it.t === 'bench') { const a = it.a; P.push(tf(paint(new BoxGeometry(0.5, 0.08, 1.8), '#8A5A32'), it.x, 0.48, it.z, 0, -a, 0), tf(paint(new BoxGeometry(0.08, 0.5, 1.8), '#8A5A32'), it.x + Math.cos(a) * -0.22, 0.75, it.z + Math.sin(a) * -0.22, 0, -a, 0));
       for (const sd of [-0.7, 0.7]) P.push(tf(paint(new BoxGeometry(0.45, 0.45, 0.08), '#3A3D44'), it.x - Math.sin(a) * sd, 0.24, it.z + Math.cos(a) * sd, 0, -a, 0)); }
@@ -76,7 +79,30 @@ export function createSkyView({ scene, G, sim, mapShot, makeBoard }) {
       for (let k = 0; k < 3; k++) { const b = a + (k - 1) * 0.12, r = 57.5; const tx = Math.cos(b) * r, tz = Math.sin(b) * r; P.push(tf(paint(new CylinderGeometry(0.5, 0.5, 0.06, 14), '#F4F4F0'), tx, 0.8, tz), tf(paint(new CylinderGeometry(0.06, 0.06, 0.8, 6), '#3A3D44'), tx, 0.4, tz), tf(paint(new CylinderGeometry(0.08, 0.6, 2.4, 10, 1, true), k % 2 ? '#F3A712' : '#2E8B57'), tx, 2.0, tz)); } }
   }
   const mesh = new Mesh(merge(P), vc()); mesh.castShadow = true; mesh.receiveShadow = true; root.add(mesh);
-  for (const L of [PT, PP]) if (L.length) { const m2 = new Mesh(merge(L), vc({ side: DoubleSide })); m2.castShadow = true; root.add(m2); }
+  for (const L of [PT, PP, RT]) if (L.length) { const m2 = new Mesh(merge(L), vc({ side: DoubleSide })); m2.castShadow = true; root.add(m2); }
+  // 👳 بسطة أبو جاسم: خيمة شعر مخططة، سجادة، شوالات بهارات، صناديق، فانوس، ولوحة — وأبو جاسم نفسه واكف بيها
+  let abu = null;
+  for (const it of SKY.items) if (it.t === 'bazaar') {
+    const g = new Group(); g.position.set(it.x, 0, it.z); g.rotation.y = -it.a - Math.PI / 2; const Q = []; // محلي: -z = صوب نص الجزيرة
+    for (const [sx, sz] of [[-2.2, -1.6], [2.2, -1.6], [-2.2, 1.6], [2.2, 1.6]]) Q.push(tf(paint(new CylinderGeometry(0.07, 0.08, 2.9, 6), '#5C3A1A'), sx, 1.45, sz));
+    Q.push(tf(paint(new BoxGeometry(5.0, 0.08, 4.0, 20, 1, 1), (c, x) => c.set(Math.floor((x + 2.5) / 0.5) % 2 ? '#2A2320' : '#E9DCC0')), 0, 3.0, 0, 0.08, 0, 0));
+    Q.push(tf(paint(new BoxGeometry(4.4, 0.03, 3.0), (c, x, y, z) => c.set((Math.floor((x + 3) * 2.5) + Math.floor((z + 3) * 2.5)) % 3 ? '#8E1B26' : '#1F2F5C')), 0, 0.03, 0.2));
+    const sk = ['#C1502E', '#E3B23C', '#7A9E3B', '#B5651D', '#D4A373', '#8E2C2C']; for (let k = 0; k < 6; k++) Q.push(tf(paint(new CylinderGeometry(0.3, 0.36, 0.6, 10), (c, x, y) => c.set(y > 0.25 ? sk[k] : '#CDB894')), -1.6 + k * 0.62, 0.3, -1.25));
+    Q.push(tf(paint(new BoxGeometry(1.0, 0.7, 0.7), '#7A4E25'), 1.7, 0.35, 1.0), tf(paint(new BoxGeometry(0.8, 0.5, 0.6), '#A0703C'), 1.6, 0.95, 1.0, 0, 0.3, 0), tf(paint(new BoxGeometry(1.6, 0.85, 0.7), '#8B5A2B'), -0.8, 0.43, 1.3));
+    const m = new Mesh(merge(Q), vc({ side: DoubleSide })); m.castShadow = true; m.receiveShadow = true; g.add(m);
+    const sgM = new MeshBasicMaterial({ map: canvasTex(512, 128, (c, W, Hh) => { c.fillStyle = '#5C3A1A'; c.fillRect(0, 0, W, Hh); c.strokeStyle = '#E0B040'; c.lineWidth = 8; c.strokeRect(6, 6, W - 12, Hh - 12); c.fillStyle = '#FFF2C8'; c.font = `900 60px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('👳 بسطة أبو جاسم', W / 2, Hh / 2); }), fog: false, side: DoubleSide });
+    const sg = new Mesh(new PlaneGeometry(3.4, 0.85), sgM); sg.position.set(0, 3.55, -2.05); g.add(sg);
+    abu = makeMan({ thobe: '#F4F1EA', bisht: '#3B2416', shmagh: '#C8102E', beard: '#B9B4AA', beads: true, gold: true }); abu.root.position.set(0.4, 0.04, -0.3); abu.root.scale.setScalar(1.04); g.add(abu.root);
+    root.add(g); abu.g = g;
+  }
+  // 🪨 جزر صغيرة عايمة حوالين ساحة السماء (صخر مقلوب وفوكه عشب وشجيرة) تدور ببطء
+  const islets = new Group(); root.add(islets);
+  { const Q = []; const ir = rng(515); for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU + ir() * 0.4, r = R + 40 + ir() * 45, y = -18 - ir() * 50, s = 4 + ir() * 7, cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+      const body = new ConeGeometry(s, s * 2.4, 9, 3); body.rotateX(Math.PI); const p = body.attributes.position; for (let i = 0; i < p.count; i++) { const k2 = 1 + 0.22 * Math.sin(i * 2.3); p.setX(i, p.getX(i) * k2); p.setZ(i, p.getZ(i) * k2); } body.computeVertexNormals();
+      Q.push(tf(paint(body, (c, x, yy) => mix(c, '#7E6A55', '#A08B72', 0.5 + 0.5 * Math.sin(yy * 1.4))), cx, y - s * 1.2, cz), tf(paint(new CylinderGeometry(s * 1.02, s * 1.02, 0.6, 9), '#6FAF4E'), cx, y + 0.2, cz));
+      Q.push(tf(paint(new IcosahedronGeometry(s * 0.35, 0), '#4F8A3A'), cx + s * 0.3, y + s * 0.35, cz - s * 0.2));
+      for (let q = 0; q < 4; q++) Q.push(tf(paint(new CylinderGeometry(0.04, 0.12, 3 + ir() * 6, 4), '#5B4632'), cx + (ir() - 0.5) * s, y - s * 2 - ir() * 2, cz + (ir() - 0.5) * s)); }
+    islets.add(new Mesh(merge(Q), vc())); }
   const glass = new Mesh(merge(glassP), new MeshPhongMaterial({ color: '#BFE6F5', transparent: true, opacity: 0.32, shininess: 90, fog: false, side: DoubleSide })); root.add(glass);
   // لافتات المنصات (وجهين)
   const label = (text, w, h, bg) => { const m = new MeshBasicMaterial({ map: canvasTex(512, Math.round((512 * h) / w), (c, W, H) => { c.fillStyle = bg; c.fillRect(0, 0, W, H); c.strokeStyle = '#F4E3B5'; c.lineWidth = 6; c.strokeRect(4, 4, W - 8, H - 8); c.fillStyle = '#FFF'; c.font = `900 ${Math.round(H * 0.52)}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W / 2, H / 2 + 3); }), fog: false }); return new Mesh(new PlaneGeometry(w, h), m); };
@@ -148,6 +174,10 @@ export function createSkyView({ scene, G, sim, mapShot, makeBoard }) {
     const pos = SKY.now(sim.S.t); root.position.set(pos.x, pos.y, pos.z); updateFlare(t, pos);
     const dx = cam.x - pos.x, dy = cam.y - pos.y, dz = cam.z - pos.z, d = Math.hypot(dx, dy, dz); near = d < 450;
     for (const f of fans) f.rotation.y += dt * 9;
+    islets.rotation.y = t * 0.012; islets.position.y = Math.sin(t * 0.4) * 1.2;
+    if (abu && near) { const h = sim.S.hero, lx = (h.lx != null ? h.lx : h.x - pos.x) - abu.g.position.x, lz = (h.lz != null ? h.lz : h.z - pos.z) - abu.g.position.z, d = Math.hypot(lx, lz); // أبو جاسم يباوع عليك إذا قريب
+      const want = d < 14 ? Math.atan2(lx, lz) - abu.g.rotation.y : Math.sin(t * 0.3) * 0.4; if (Number.isFinite(want)) abu.root.rotation.y += (Math.atan2(Math.sin(want - abu.root.rotation.y), Math.cos(want - abu.root.rotation.y))) * Math.min(1, dt * 3);
+      if (abu.arms && abu.arms[1] && abu.arms[1].sh) abu.arms[1].sh.rotation.z = d < 8 ? 2.4 + Math.sin(t * 6) * 0.3 : 0.12; }
     flames.forEach((f, i) => { f.material.opacity = (i % 2 ? 0.55 : 0.5) + Math.sin(t * 20 + i) * 0.06 + Math.sin(t * 31 + i * 2) * 0.03; }); // يرفرف (الشفافية)
     falls.forEach((m, i) => { m.opacity = 0.42 + Math.sin(t * 3 + i) * 0.06; });
     for (const { m } of people) m.root.visible = near;

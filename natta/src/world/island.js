@@ -21,7 +21,18 @@ const smin = (a, b, k) => -smax(-a, -b, k);
 export function buildIsland(def, M, valleyDef) {
   const SEA = def.sea ?? -300, HALF = def.half || 4330, MX = M.x, MZ = M.z, R = rng(def.seed || 7);
   const SHOULDER = 286; // ارتفاع مصطبة الغيم (قاعدة المخروط) فوك البحر
-  const RING_R = (M.edge || 245) + 32, FLAT_R = RING_R + 22; // طريق الغيم الترابي يلف حوالين قاعدة المخروط
+  const RING_R = (M.edge || 245) + 32, MTN_R = M.edge || 1240; // RING_R: نقاط بدايات الدروب القديمة (تنقص لقدم الجبل)
+  /** نشيل من الخط كل اللي جوّه الجبل (نص قطر Rc)، ونحط نقطة على الحافة بداله */
+  function clipOut(way, Rc) {
+    const rr = (p) => Math.hypot(p[0] - MX, p[1] - MZ), out = [];
+    for (let i = 0; i < way.length; i++) {
+      const p = way[i], inside = rr(p) < Rc;
+      if (!inside) { const q = way[i - 1]; if (q && rr(q) < Rc) { const t = (Rc - rr(q)) / Math.max(1e-6, rr(p) - rr(q)); out.push([lerp(q[0], p[0], t), lerp(q[1], p[1], t)]); } out.push(p); continue; }
+      const q = way[i - 1]; if (q && rr(q) >= Rc) { const t = (rr(q) - Rc) / Math.max(1e-6, rr(q) - rr(p)); out.push([lerp(q[0], p[0], t), lerp(q[1], p[1], t)]); out.push(null); }
+    }
+    const runs = []; let cur = []; for (const p of out) { if (!p) { if (cur.length) runs.push(cur); cur = []; } else cur.push(p); } if (cur.length) runs.push(cur);
+    runs.sort((a, b) => b.length - a.length); return runs[0] && runs[0].length >= 2 ? runs[0] : way;
+  }
 
   // ================================================================ الساحل
   const BAY = 0; // خليج الفجر بالشمال
@@ -49,7 +60,6 @@ export function buildIsland(def, M, valleyDef) {
   ];
   function massifA(x, z) {
     const dx = x - MX, dz = z - MZ, r = Math.hypot(dx, dz);
-    if (r < FLAT_R) return SHOULDER;
     const th = Math.atan2(dz, dx);
     let Rm = 2150 + 380 * Math.sin(3 * th + 0.4) + 260 * Math.sin(5 * th + 2.2) + 160 * Math.sin(8 * th + 1.1);
     Rm -= 700 * gauss(angDiff(th, BAY), 0.33);
@@ -59,7 +69,7 @@ export function buildIsland(def, M, valleyDef) {
     a *= 1 + 0.1 * Math.sin(11 * th + r * 0.0035) * smooth(320, 700, r) * (1 - t);
     for (const b of BANDS) { const m = smooth(b.w, b.w * 0.55, Math.abs(angDiff(th, b.a))); if (m > 0) a -= b.h * m * smooth(b.r - 6, b.r + 6, r) * (1 - t * 0.6); }
     a += ((fbm(x * 0.004 + 2, z * 0.004 - 6) - 0.5) * 46 + (fbm(x * 0.02, z * 0.02) - 0.5) * 5) * smooth(300, 650, r);
-    return lerp(SHOULDER, a, smooth(FLAT_R, FLAT_R + 140, r)); // مصطبة مستوية حوالين قاعدة المخروط الكبير
+    return M.A ? M.A(x, z, a) : a; // ⛰️ جبل الهيبة (mountain.js) يطلع من نص الكتلة ويندمج بيها
   }
   const PEAKS = [
     { id: 'falcons', x: 1900, z: 1900, h: 230, r: 820 }, // جبل الصقور
@@ -152,7 +162,6 @@ export function buildIsland(def, M, valleyDef) {
   const P = (o) => [o.x, o.z];
   const ROAD_DEFS = [
     { name: 'طريق الفجر', hw: 1.9, way: [P(FAJR), [FAJR.x - 140, 220], [1520, 120], [1330, 260], [1150, 150], [980, 270], [820, 150], [660, 250], [520, 120], [400, 200], [300, 80], [195, 42]] },
-    { name: 'طريق الغيم', hw: 1.5, way: ring },
     { name: 'درب الرطب', hw: 1.6, way: [P(FAJR), [FAJR.x - 60, 420], [GROVES.x, GROVES.z], [1500, 1100], [1650, 1450]] },
     { name: 'طريق القرية', hw: 1.8, way: [P(FAJR), [FAJR.x - 120, -200], [1450, -450], [VILLAGE.x + 60, VILLAGE.z + 120], [VILLAGE.x, VILLAGE.z], [VILLAGE.x + 250, -1050], [LIGHT.x - 300, LIGHT.z + 150], P(LIGHT)] },
     { name: 'درب البحيرة', hw: 1.4, way: [[VILLAGE.x, VILLAGE.z], [1180, -1350], [LAKE.x + 300, LAKE.z + 120], [LAKE.x + 200, LAKE.z + 300], [HUTS.x + 150, HUTS.z - 200], P(HUTS)] },
@@ -234,6 +243,7 @@ export function buildIsland(def, M, valleyDef) {
 
 
   // ================================================================ الطرق الترابية (تربط المناطق، وتتسوّى بيها الأرض) — اللي صار معبّد ينشال
+  for (const rd of ROAD_DEFS) rd.way = clipOut(rd.way, MTN_R + 20); // ⛰️ الدروب الترابية توقف بقدم الجبل (فوك بس طريق القمة)
   const roads = [], rIdx = segIndex(48), rIdxAll = segIndex(48); // rIdxAll = كل الطرق الترابية قبل التقطيع (الأنهار تنحسب عليها، حتى تبقى نفس اللي خطّط عليها المخطّط)
   for (const rd of ROAD_DEFS) {
     const pts = resample(rd.way, 5);
@@ -272,6 +282,7 @@ export function buildIsland(def, M, valleyDef) {
     { id: 'dates', name: 'ساقية الرطب', w0: 1.2, w1: 2.4, depth: 0.7, way: [[640, 320], [900, 480], [1250, 560], [GROVES.x + 100, GROVES.z - 40], [shBay.x + 60, 560]] },
   ];
   const rivers = [], wIdx = segIndex(64), falls = [];
+  for (const rd of RIVER_DEFS) rd.way = clipOut(rd.way, MTN_R - 40); // الأنهار تنبع من قدم الجبل
   const preRiver = (x, z) => roadAllA(x, z, siteA(x, z, baseA(x, z) + scarpA(x, z)));
   for (const rd of RIVER_DEFS) {
     const pts = resample(rd.way, 8); let lv = 1e9;
@@ -433,16 +444,33 @@ export function buildIsland(def, M, valleyDef) {
       if (K > 0) { o.t = Math.max(o.t, Math.min(0.5, K * 1.3)); } }
     if (s < 110 && a < 5) { o.t = 0.05; o.palm = 1; o.oak = o.pine = o.olive = 0; o.b = 0.03; }
     if (a > 330) o.t *= 0.5;
+    { // ⛰️ جبل الهيبة: أحزمة نبات حسب الارتفاع (مثل جبال زاگروس): بلوط مفتوح تحت، صنوبر بالنص، مرج جبلي فوك 720 م، وصخر بالقمة
+      const mr = Math.hypot(x - MX, z - MZ);
+      if (mr < MTN_R) {
+        const k = smooth(MTN_R, MTN_R - 220, mr), pat = smooth(0.34, 0.58, fbm(x * 0.0045 + 13, z * 0.0045 - 5));
+        const oakK = smooth(520, 360, a), pineK = smooth(300, 470, a) * smooth(820, 680, a);
+        o.t = lerp(o.t, (0.22 + 0.62 * pat) * smooth(835, 700, a), k);
+        o.oak = lerp(o.oak, oakK, k); o.pine = lerp(o.pine, pineK + 0.15, k); o.olive *= 1 - k; o.palm *= 1 - k;
+        if ('cherry' in o) o.cherry = lerp(o.cherry, 0.16 * smooth(650, 470, a) * smooth(230, 330, a), k); // كرز بري
+        if ('pomegranate' in o) o.pomegranate = lerp(o.pomegranate, 0.1 * smooth(430, 300, a), k); // رمان بري بالوديان الواطية
+        if ('orange' in o) o.orange *= 1 - k;
+        if ('chenar' in o) o.chenar = lerp(o.chenar, 0.09 * smooth(360, 240, a), k);
+        o.b = lerp(o.b, 0.07 + 0.05 * smooth(650, 780, a), k); o.rock = lerp(o.rock, 0.03 + smooth(700, 860, a) * 0.14, k);
+      }
+    }
     if (sl > 0.75) { o.t *= 0.4; o.rock = smooth(0.75, 1.1, sl) * 0.35; }
     o.rock += 0.006;
     const q = nearRoad(x, z); if (q && q.d < q.hw + (q.road.paved ? 5 : 2.2)) o.t = o.b = o.rock = 0; // الطريق المعبّد إله كتف نظيف
     const fk = SAFARI.fieldK(x, z, s); if (fk > 0.1) { o.t = 0; o.rock = 0; o.b = 0.025 * (1 - fk); o.pine = o.oak = o.olive = 0; } // كثبان: بس شويّة حشيش رملي
     const rv = nearRiver(x, z); if (rv && rv.d < rv.w + 1.5) { o.t = o.rock = 0; if (rv.d > rv.w - 0.5) o.reed = 0.3; }
+    else if (rv && rv.d < rv.w + 26 && 'chenar' in o) { const kc = smooth(rv.w + 26, rv.w + 6, rv.d); o.chenar = Math.max(o.chenar, 0.55 * kc); o.t = Math.max(o.t, 0.3 * kc); } // 🍁 الچنار يحب ضفاف الأنهار
     return o;
   }
   /** هل المكان محجوز لبناية أو ساحة (بلا شجر) */
   function reserved(x, z) {
     if (Math.hypot(x - FAJR.x, z - FAJR.z) < 62) return true;
+    if (Math.hypot(x - MX, z - MZ) < (M.RP || 22) + 6) return true; // ساحة القمة
+    if (M.plaza && Math.hypot(x - M.plaza.x, z - M.plaza.z) < M.plaza.r + 3) return true; // ساحة الچنار (شجرها محطوط باليد)
     { const q = SAFARI.nearTrack(x, z); if (q && q.d < SAFARI.hw + 3.5) return true; } // مسار السفاري وأعلامه
     { const pk = SAFARI.park, dx = x - pk.x, dz = z - pk.z, c = Math.cos(pk.rot), sn = Math.sin(pk.rot); if (Math.abs(dx * c + dz * sn) < pk.w / 2 + 4 && Math.abs(-dx * sn + dz * c) < pk.d / 2 + 4) return true; }
     if (GARAGE && Math.hypot(x - GARAGE.x - GARAGE.fx * 6, z - GARAGE.z - GARAGE.fz * 6) < 17) return true; // فسحة الكراج
@@ -458,9 +486,9 @@ export function buildIsland(def, M, valleyDef) {
 
   // ================================================================ المناطق وأسماؤها (كل منطقة إلها استراحة 🔥)
   const ZONES = [
-    { id: 'summit', name: 'قمة السحاب', icon: '🏔️', x: MX, z: MZ, r: (M.RP || 22) + 4, sub: 'أبو جاسم والچايچي' },
-    { id: 'shoulder', name: 'مصطبة الغيم', icon: '☁️', x: MX, z: MZ, r: RING_R + 70, ring: (M.foot || 225) + 20, sub: 'كتف الجبل' },
-    { id: 'mount', name: 'جبل الهيبة', icon: '⛰️', x: MX, z: MZ, r: 1700, sub: 'قلب الجزيرة' },
+    { id: 'summit', name: 'قمة الهيبة', icon: '🏔️', x: MX, z: MZ, r: (M.RP || 22) + 40, sub: '880 م فوك البحر' },
+    ...(M.plaza ? [{ id: 'chenar', name: 'ساحة الچنار', icon: '🌳', x: M.plaza.x, z: M.plaza.z, r: M.plaza.r + 45, sub: 'چايخانة تحت ضلال الچنار' }] : []),
+    { id: 'mount', name: 'جبل الهيبة', icon: '⛰️', x: MX, z: MZ, r: 1300, sub: 'قلب الجزيرة' },
     { id: 'fajr', name: 'ساحة الفجر', icon: '🌅', x: FAJR.x, z: FAJR.z, r: 110, sub: 'سوق وچايخانة يم الخليج' },
     { id: 'bay', name: 'خليج الفجر', icon: '⛵', x: shBay.x + 200, z: shBay.z, r: 520 },
     { id: 'groves', name: 'بساتين الرطب', icon: '🌴', x: GROVES.x, z: GROVES.z, r: GROVES.r },

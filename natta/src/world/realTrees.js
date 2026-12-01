@@ -11,11 +11,13 @@ const V = (x, y, z) => new Vector3(x, y, z);
 // 🍃 أطلس الورق: رسمة أغصان صغيرة حقيقية (ورق بلوط مسنن، ورق زيتون ضيق، إبر صنوبر) على «بطاقات» —
 // كل بطاقة تحمل 10–20 ورقة بحجمها الحقيقي، فالتاج يطلع كثيف جداً وخفيف على الجهاز (مثل ألعاب ببجي).
 // الرسمة رمادية واللون يجي من الشجرة نفسها. الزاوية البيضاء للقشرة.
-export const REG = { oak: [0, 0.5, 0.25, 0.5], olive: [0.25, 0.5, 0.25, 0.5], pine: [0, 0, 0.25, 0.5], oak2: [0.25, 0, 0.125, 0.5],
-  clumpB: [0.5, 0.5, 0.25, 0.5], clumpO: [0.75, 0.5, 0.25, 0.5], clumpP: [0.5, 0, 0.25, 0.5], clumpS: [0.75, 0, 0.25, 0.5] }; // كتل ورق كاملة (للبعيد)
-const WHITE_UV = [0.44, 0.12];
+const T3 = 1 / 3; // الأطلس 2048×1536: ثلث صفوف (فوك: البلوط والزيتون وكتلها، النص: الصنوبر وكتله، تحت: الچنار)
+export const REG = { oak: [0, 2 * T3, 0.25, T3], olive: [0.25, 2 * T3, 0.25, T3], pine: [0, T3, 0.25, T3], oak2: [0.25, T3, 0.125, T3],
+  clumpB: [0.5, 2 * T3, 0.25, T3], clumpO: [0.75, 2 * T3, 0.25, T3], clumpP: [0.5, T3, 0.25, T3], clumpS: [0.75, T3, 0.25, T3],
+  chenar: [0, 0, 0.25, T3], clumpC: [0.25, 0, 0.25, T3] };
+const WHITE_UV = [0.44, 0.42];
 export function leafAtlas() {
-  return canvasTex(2048, 1024, (x) => {
+  return canvasTex(2048, 1536, (x) => {
     let s = 12345; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, g = (v) => `rgb(${v | 0},${v | 0},${v | 0})`;
     x.fillStyle = '#fff'; x.fillRect(768, 768, 256, 256);
     const leafPath = (len, wid, f) => { x.beginPath(); x.moveTo(0, 0); for (let i = 1; i <= 24; i++) { const t = i / 24; x.lineTo(f(t) * wid, -len * t); } for (let i = 23; i >= 1; i--) { const t = i / 24; x.lineTo(-f(t) * wid * (1 + 0.04 * Math.sin(i * 2.1)), -len * t); } x.closePath(); };
@@ -38,17 +40,28 @@ export function leafAtlas() {
       x.strokeStyle = g(150 + r() * 105); x.lineWidth = 2 + r() * 1.2; x.beginPath(); x.moveTo(0, py); x.lineTo(Math.sin(a) * L, py - Math.cos(a) * L); x.stroke(); }
     x.restore();
     // 🌳 كتل ورق كاملة للأشجار البعيدة: مئات الأوراق الصغيرة بكتلة غير منتظمة، والضوء مطبوخ (فوك فاتح، تحت غامق) — الوسط مليان حتى ما يخف من بعيد
-    const clump = (ox, oy, S, n, len, wid, f, silver, rx, ry) => {
+    // 🍁 ورقة الچنار: كفّية بخمس فصوص عميقة (مثل اليد المفتوحة)
+    const palm = (L) => { x.beginPath(); x.moveTo(0, 0); for (let i = 0; i <= 40; i++) { const th = -1.45 + (i / 40) * 2.9, rr = L * (0.4 + 0.6 * Math.pow(Math.abs(Math.cos(th * 5)), 1.6)) * (1 - 0.3 * (th / 1.45) ** 2); x.lineTo(Math.sin(th) * rr, -Math.cos(th) * rr - L * 0.12); } x.closePath(); };
+    const clump = (ox, oy, S, n, len, wid, f, silver, rx, ry, pal) => {
       const cx = ox + S / 2, cy = oy + S / 2, rr = (a) => (0.8 + 0.13 * Math.sin(a * 3 + 1) + 0.09 * Math.sin(a * 5 + 2) + 0.06 * Math.sin(a * 9 + ox) + 0.04 * Math.sin(a * 17));
       x.save(); x.beginPath(); for (let i = 0; i <= 40; i++) { const a = (i / 40) * 6.2832, k = rr(a) * 0.78; x.lineTo(cx + Math.cos(a) * S * rx * k, cy + Math.sin(a) * S * ry * k); } x.fillStyle = g(92); x.fill();
       for (let i = 0; i < n; i++) { const a = r() * 6.2832, d = Math.sqrt(r()) * rr(a) * (i > n * 0.85 ? 1.14 : 0.92), px = cx + Math.cos(a) * S * rx * d, py = cy + Math.sin(a) * S * ry * d,
           sh = 165 + 90 * (0.45 - ((py - cy) / (S * ry)) * 0.55 - ((px - cx) / (S * rx)) * 0.2) * (0.6 + 0.4 * d) + (r() - 0.5) * 50;
         x.save(); x.translate(px, py); x.rotate(a + Math.PI / 2 + (r() - 0.5) * 2.2); x.fillStyle = g(Math.max(70, Math.min(255, silver && r() < 0.35 ? sh + 50 : sh)));
-        const L = len * (0.7 + r() * 0.6); x.beginPath(); x.moveTo(0, 0); for (let j = 1; j <= 8; j++) { const t = j / 8; x.lineTo(f(t) * wid, -L * t); } for (let j = 7; j >= 1; j--) { const t = j / 8; x.lineTo(-f(t) * wid, -L * t); } x.closePath(); x.fill(); x.restore(); }
+        const L = len * (0.7 + r() * 0.6); if (pal) { palm(L); x.fill(); x.restore(); continue; } x.beginPath(); x.moveTo(0, 0); for (let j = 1; j <= 8; j++) { const t = j / 8; x.lineTo(f(t) * wid, -L * t); } for (let j = 7; j >= 1; j--) { const t = j / 8; x.lineTo(-f(t) * wid, -L * t); } x.closePath(); x.fill(); x.restore(); }
       x.restore(); };
     clump(1024, 0, 512, 2600, 34, 11, oakF, false, 0.47, 0.44);
     clump(1536, 0, 512, 3200, 30, 5, oliveF, true, 0.47, 0.42);
     clump(1536, 512, 512, 3600, 22, 7, oakF, false, 0.47, 0.44);
+    // 🍁 الچنار: غصين بورق كفّي كبير (10–18 سم) وكرات بذور معلّقة، وكتلة ورق كاملة للبعيد
+    x.save(); x.translate(256, 1530); x.strokeStyle = g(95); x.lineWidth = 6; x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(20, -260, -6, -440); x.stroke();
+    for (let i = 0; i < 11; i++) { const t = 0.12 + 0.82 * (i / 10), sd = i % 2 ? 1 : -1, py = -440 * t, px = Math.sin(t * 3) * 12, a = sd * (0.7 + r() * 0.4) * (1 - t * 0.3), L = (120 + r() * 50) * (1 - t * 0.2);
+      x.save(); x.translate(px, py); x.strokeStyle = g(110); x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.sin(a) * L * 0.35, -Math.cos(a) * L * 0.35); x.stroke();
+      x.translate(Math.sin(a) * L * 0.35, -Math.cos(a) * L * 0.35); x.rotate(a); x.fillStyle = g(175 + r() * 70); palm(L * 0.8); x.fill();
+      x.strokeStyle = g(130); x.lineWidth = 1.4; for (const th of [-1.26, -0.63, 0, 0.63, 1.26]) { x.beginPath(); x.moveTo(0, -L * 0.1); x.lineTo(Math.sin(th) * L * 0.62, -Math.cos(th) * L * 0.62 - L * 0.1); x.stroke(); } x.restore(); }
+    for (const [bx, by] of [[-60, -170], [70, -300]]) { x.strokeStyle = g(90); x.lineWidth = 2; x.beginPath(); x.moveTo(bx * 0.2, by); x.lineTo(bx, by + 70); x.stroke(); x.fillStyle = g(120); x.beginPath(); x.arc(bx, by + 82, 13, 0, 6.2832); x.fill(); }
+    x.restore();
+    clump(512, 1024, 512, 2100, 42, 0, null, false, 0.47, 0.44, true);
     // كتلة إبر صنوبر (عريضة وواطية مثل طبقة فرع)
     { const ox = 1024, oy = 512, S = 512, cx = ox + S / 2, cy = oy + S / 2; x.save(); x.beginPath(); x.ellipse(cx, cy + 10, S * 0.4, S * 0.2, 0, 0, 6.2832); x.fillStyle = g(85); x.fill();
       for (let i = 0; i < 4200; i++) { const a = r() * 6.2832, d = Math.sqrt(r()), px = cx + Math.cos(a) * S * 0.46 * d, py = cy + Math.sin(a) * S * 0.26 * d * (1 - 0.15 * Math.abs(Math.cos(a))) + 10,
@@ -144,6 +157,19 @@ const OLIVE = {
   leafCol: (c, R2) => c.setHSL(R2(0.19, 0.24), R2(0.16, 0.28), R2(0.4, 0.5)),
   fruit: (ex, parts, R2) => { for (const e of ex.filter(() => R2(0, 1) < 0.35)) { const g = new IcosahedronGeometry(1, 0); g.scale(0.009, 0.012, 0.009); g.translate(e.p.x + R2(-0.03, 0.03), e.p.y - 0.03, e.p.z + R2(-0.03, 0.03)); parts.push(paint(g, R2(0, 1) < 0.5 ? '#2A2230' : '#6E7A2E')); } },
 };
+// 🍁 الچنار (Platanus orientalis): جذع قصير غليظ ~1.2 م يتفرّع واطي لأفرع كبيرة، تاج عريض مدوّر ~20 م وطول ~20 م يضلّل الساحات،
+// وقشرة تتقشّر بقع (كريمي ورمادي وزيتوني)، وورق كفّي كبير، وكرات بذور معلّقة
+const CHENAR = {
+  G: 1.33, kids: [5, 4, 4, 3, 0], LEN: [3.4, 7.2, 4.6, 2.4, 1.1], SEG: [6, 7, 5, 3, 3], RAD0: [9, 6, 3, 3, 3], RAD1: [12, 8, 5, 3, 3],
+  LN0: [0, 0, 2, 2, 1], LN1: [0, 0, 3, 4, 3], LS0: 1.55, LS1: 0.9, cardW: 1.0, reg: 'chenar', leafUp: 0.08,
+  drift: [[0, 0.08], [-0.02, 0.08], [-0.06, 0.06], [-0.12, 0.04], [-0.14, 0.03]], jit: 0.2, follow: 0.62, kidUp: [0, 0.42, 0.18, 0.05, 0], minY: -0.15,
+  trunkR: 0.6, trunkTop: 0.68, lean: 0.06, gnarl: 0.07, flare: 0.65, split: [0.72, 1], spread: [0.7, 1.15], scaffR: 0.33,
+  bark: (c, y, a, dep) => { if (dep >= 3) return c.set('#7D6E58'); const n = Math.sin(a * 4 + y * 1.3 + Math.sin(y * 2.7 + a) * 1.5) * Math.sin(a * 7 - y * 2.1 + 1);
+    c.set('#CFC6AC'); if (n > 0.32) c.lerp(new Color('#8C8A6A'), 0.75); else if (n < -0.38) c.lerp(new Color('#B39A74'), 0.6); else if (Math.abs(n) < 0.06) c.lerp(new Color('#6E6656'), 0.5); return c; },
+  leafCol: (c, R2, nw) => nw && R2(0, 1) < 0.3 ? c.setHSL(R2(0.2, 0.24), R2(0.5, 0.6), R2(0.42, 0.5)) : c.setHSL(R2(0.24, 0.29), R2(0.42, 0.58), R2(0.27, 0.38)),
+  fruit: (ex, parts, R2) => { for (const e of ex.filter(() => R2(0, 1) < 0.12)) { const g = new IcosahedronGeometry(1, 1); g.scale(0.014, 0.014, 0.014); g.translate(e.p.x, e.p.y - 0.12, e.p.z); parts.push(paint(g, '#7A5A36')); } },
+};
+export const chenarTree = (seed, q) => broadleaf(CHENAR, seed, q);
 export const oakTree = (seed, q) => broadleaf(OAK, seed, q);
 export const oliveTree = (seed, q) => broadleaf(OLIVE, seed, q);
 
@@ -199,8 +225,8 @@ export function bushTree(seed = 5) {
   const [, R, , R2] = rngs(seed), F = { P: [], C: [], UV: [] }, parts = [];
   const bark = (c) => c.set('#5A4A38');
   for (let i = 0; i < 5; i++) { const a = i * 1.257 + R(-0.3, 0.3), o = R(0.15, 0.4); parts.push(tubeGeo([V(0, 0, 0), V(Math.cos(a) * o * 0.5, 0.25, Math.sin(a) * o * 0.5), V(Math.cos(a) * o, 0.55, Math.sin(a) * o)], 0.03, 0.01, 3, 3, 0, 0, 0, bark)[0]); }
-  for (let i = 0; i < 120; i++) { const u = R2(0, 6.2832), v = Math.acos(R2(-0.15, 1)), r = R2(0.25, 0.62), d = V(Math.sin(v) * Math.cos(u), Math.cos(v) * 0.85 + 0.1, Math.sin(v) * Math.sin(u)).normalize(), p = V(d.x * r * 0.8, 0.12 + Math.max(0, d.y) * r * 0.9 + 0.12, d.z * r * 0.8);
-    let side = d.clone().cross(V(R2(-1, 1), R2(-1, 1), R2(-1, 1))); if (side.lengthSq() < 0.01) side.set(1, 0, 0); side.normalize(); const L = R2(0.32, 0.46), c = new Color().setHSL(R2(0.22, 0.3), R2(0.4, 0.6), R2(0.22, 0.34));
+  for (let i = 0; i < 84; i++) { const u = R2(0, 6.2832), v = Math.acos(R2(-0.15, 1)), r = R2(0.25, 0.62), d = V(Math.sin(v) * Math.cos(u), Math.cos(v) * 0.85 + 0.1, Math.sin(v) * Math.sin(u)).normalize(), p = V(d.x * r * 0.8, 0.12 + Math.max(0, d.y) * r * 0.9 + 0.12, d.z * r * 0.8);
+    let side = d.clone().cross(V(R2(-1, 1), R2(-1, 1), R2(-1, 1))); if (side.lengthSq() < 0.01) side.set(1, 0, 0); side.normalize(); const L = R2(0.38, 0.54), c = new Color().setHSL(R2(0.22, 0.3), R2(0.4, 0.6), R2(0.22, 0.34));
     card(F, p, d, side, L, L * 0.95, REG[R2(0, 1) < 0.5 ? 'oak2' : 'oak'], c, 0.15); }
   parts.push(foliage(F, 0.35, 1.2));
   return mergeUV(parts);

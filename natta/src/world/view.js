@@ -14,6 +14,7 @@ import {
 import { createIslandView } from './viewIsland.js';
 import { createRoadsView } from './viewRoads.js';
 import { createSkyView } from './viewSky.js';
+import { createMountainView } from './viewMountain.js';
 import { createOrdersView } from './viewOrders.js';
 import { createMatchView } from './viewMatch.js';
 import { createHeroAnimator } from './heroAnim.js';
@@ -60,14 +61,6 @@ export function createView(cfg, G, sim) {
       if (lx < 0 && az < 9) out.lerp(_ca.set('#A88C62'), smooth(-2, -12, lx) * smooth(9, 5, az) * 0.6); // طريق المدخل
       return out;
     }
-    if (r < 205) { // الجبل
-      mix(out, '#3E6E2E', '#6E9A44', fbm(x * 0.06 + 3, z * 0.06) * 1.2 - 0.1);
-      if (sl > 0.8) { mix(_ca, '#5E5A55', '#A9A398', vnoise(x * 0.35 + z * 0.2, y * 1.6) * 0.8 + vnoise(x * 2, z * 2 + y) * 0.35); out.lerp(_ca, smooth(0.8, 1.3, sl)); }
-      const q = M.nearest(x, z, y, 1); if (q && q.d < q.p.hw + 0.9 && q.p.kind !== 'bridge') out.lerp(_ca.set('#9C7E55'), smooth(q.p.hw + 0.9, q.p.hw - 0.2, q.d) * 0.85);
-      if (r < M.RP + 1) out.set('#9A9388');
-      if (r > 190) out.lerp(_ca.set('#5E8F3E'), smooth(190, 205, r));
-      return out;
-    }
     return null; // الباقي: ألوان الجزيرة (viewIsland)
     const e = Math.max(Math.abs(x), Math.abs(z));
     mix(out, '#5E8F3E', '#9BBF5C', fbm(x * 0.02 + 9, z * 0.02) * 1.25 - 0.15);
@@ -103,12 +96,7 @@ export function createView(cfg, G, sim) {
     m.receiveShadow = true; scene.add(m);
   }
   // ================================================================ الماي
-  {
-    const g = M.stream, pos = [], uv = [], idx = []; let n = 0;
-    for (let r = g.r0; r <= g.r1; r += 1) { const cx = M.x + Math.cos(g.a) * r, cz = M.z + Math.sin(g.a) * r, nx = -Math.sin(g.a), nz = Math.cos(g.a), y = M.Hnat(cx, cz) + 0.5; pos.push(cx + nx * 2.2, y, cz + nz * 2.2, cx - nx * 2.2, y, cz - nz * 2.2); uv.push(0, r / 4, 1, r / 4); if (n) { const q = (n - 1) * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } n++; }
-    const geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); geo.setIndex(idx); geo.computeVertexNormals();
-    const w = new Mesh(geo, new MeshPhongMaterial({ color: '#4AA6D8', specular: '#FFFFFF', shininess: 140, normalMap: waterN, transparent: true, opacity: 0.9, side: DoubleSide })); w.material.normalScale.set(0.8, 0.8); scene.add(w);
-  }
+
   {
     const pos = [], uv = [], idx = []; let n = 0;
     for (let lx = -6; lx <= V.VL + 6; lx += 0.5) {
@@ -197,175 +185,22 @@ export function createView(cfg, G, sim) {
   }
   IV = createIslandView({ scene, G, U, camera, waterN, glowTex, colorBase: colorAt, S });
   const RV = createRoadsView({ scene, G }); IV.mapExtra = RV.drawMap; // 🛣️ الطرق المعبّدة والسفاري
+  const MTV = createMountainView({ scene, G }); // ⛰️ ساحة الچنار والقمة ولوحات طريق الجبل
   const SV = createSkyView({ scene, G, sim, mapShot: (n) => IV.mapShot(n), makeBoard: () => IV.makeBoard() }); // ☁️ ساحة السماء العايمة
   const OV = createOrdersView({ scene, sim }); // 📦 أغراض عقد اليوم
   const MV = createMatchView({ scene, G, sim }); // ⚔️ سباق أبو جاسم
   // ================================================================ الجسور، الحجار، الدرج، اللافتات، الاستراحات، صخور الجرف، الجذوع
   const signTex = (text, w = 256, h = 64, size = 34) => canvasTex(w, h, (g) => { g.fillStyle = '#8B5A2B'; g.fillRect(0, 0, w, h); g.strokeStyle = '#E8C170'; g.lineWidth = Math.max(4, h / 16); g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#FFF3D6'; g.font = `900 ${size}px -apple-system, "Geeza Pro", system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; try { g.direction = 'rtl'; } catch (e) { /* */ } g.fillText(text, w / 2, h / 2 + 2); });
   const flags = new Map();
-  {
-    const P = [];
-    for (const b of M.bridges) {
-      b.seg.pts.slice(b.i, b.j + 1).forEach((p, n) => { if (p.gap) return; const q = b.seg.pts[Math.min(p.k + 1, b.seg.pts.length - 1)], a = Math.atan2(q.z - p.z, q.x - p.x); P.push(tf(paint(new BoxGeometry(0.5, 0.07, 1.45), (c, x, y, z) => mix(c, '#7A5634', '#A57B4C', hash2(n, z * 3) * 0.6 + (y > 0 ? 0.3 : 0))), p.x, p.y - 0.035, p.z, 0, -a, 0)); });
-      for (const sd of [-1, 1]) for (const hg of [0.95, 0.45]) { const rope = []; for (let k = b.i - 1; k <= b.j + 1; k++) { const s = b.seg.pts, p = s[clamp(k, 0, s.length - 1)], q = s[clamp(k + 1, 0, s.length - 1)], o = s[clamp(k - 1, 0, s.length - 1)], tx = q.x - o.x, tz = q.z - o.z, l = Math.hypot(tx, tz) || 1; rope.push(new Vector3(p.x - (tz / l) * 0.72 * sd, p.y + hg, p.z + (tx / l) * 0.72 * sd)); } P.push(paint(new TubeGeometry(new CatmullRomCurve3(rope), rope.length * 2, 0.03, 5), '#C9A46B')); }
-      for (const e of [b.a, b.b]) for (const sd of [-1, 1]) { const s = e.seg.pts, q = s[Math.min(e.k + 1, s.length - 1)], o = s[Math.max(e.k - 1, 0)], tx = q.x - o.x, tz = q.z - o.z, l = Math.hypot(tx, tz) || 1; P.push(tf(paint(new CylinderGeometry(0.09, 0.11, 1.5, 6), '#5C3A1A'), e.x - (tz / l) * 0.8 * sd, e.y + 0.6, e.z + (tx / l) * 0.8 * sd)); }
-    }
-    for (const p of M.ALL) if (p.kind === 'stairs') { const s = p.seg.pts, q = s[Math.min(p.k + 1, s.length - 1)], o = s[Math.max(p.k - 1, 0)], a = Math.atan2(q.z - o.z, q.x - o.x); P.push(tf(paint(new BoxGeometry(0.9, 0.5, 2.7), (c, x, y, z) => mix(c, '#7C766B', '#ABA393', y + 0.4 + hash2(p.k, z * 5) * 0.3)), p.x, p.y - 0.25, p.z, 0, -a + (hash2(p.k, 3) - 0.5) * 0.08, 0)); }
-    for (const { p, nx, nz, sz } of M.ledgeRocks) { P.push(tf(paint(new DodecahedronGeometry(1, 0).scale(sz, sz * (1.3 + hash2(p.k, 5)), sz * 0.8), (c, x, y, z) => mix(c, '#5E5A55', '#A9A398', 0.35 + y * 0.2 + hash2(x * 5 + p.k, z * 5) * 0.3)), p.x + nx * (p.hw + sz), p.y + sz * 0.3, p.z + nz * (p.hw + sz), hash2(p.k, 2) * 0.4, hash2(p.k, 4) * 3, 0)); if (p.k % 6 === 0) P.push(tf(paint(new DodecahedronGeometry(0.25, 0), '#8A847A'), p.x - nx * (p.hw - 0.05), p.y + 0.08, p.z - nz * (p.hw - 0.05))); }
-    for (const s of M.stones) P.push(tf(paint(new CylinderGeometry(s.r, s.r * 1.12, 1.4, 9), (c, x, y) => mix(c, '#7F7A72', '#B7B1A6', y + 0.6 + hash2(x * 9, s.x) * 0.2)), s.x, s.y - 0.7, s.z, 0, R() * 3, 0));
-    { // لافتة بداية الطريق
-      const c0 = M.rest[0], a = c0.face, sx = -Math.sin(a), sz = Math.cos(a), bx = c0.x + Math.cos(a) * 3, bz = c0.z + Math.sin(a) * 3;
-      for (const sd of [-1, 1]) P.push(tf(paint(new CylinderGeometry(0.11, 0.13, 3.4, 7), '#5C3A1A'), bx + sx * 2 * sd, c0.y + 1.7, bz + sz * 2 * sd));
-      P.push(tf(paint(new BoxGeometry(0.2, 0.2, 4.6), '#4F3420'), bx, c0.y + 3.35, bz, 0, -a, 0));
-      const board = new Mesh(new PlaneGeometry(3.4, 0.85), new MeshLambertMaterial({ map: signTex('⛰️ طريق القمة', 512, 128, 60), side: DoubleSide })); board.position.set(bx, c0.y + 2.85, bz); board.rotation.y = -a - Math.PI / 2; scene.add(board);
-    }
-    { // لافتة مدخل الوادي
-      const lx = -6, x = V.x + lx, z = V.z + 5.5, y = G.H(x, z);
-      P.push(tf(paint(new CylinderGeometry(0.08, 0.1, 2.4, 6), '#5C3A1A'), x, y + 1.2, z));
-      const board = new Mesh(new PlaneGeometry(2.4, 0.6), new MeshLambertMaterial({ map: signTex('🏞️ وادي الغزلان', 384, 96, 46), side: DoubleSide })); board.position.set(x, y + 2.25, z); board.rotation.y = Math.PI / 2; scene.add(board);
-    }
-    for (const c of M.rest) if (c.flag) {
-      for (let i = 0; i < 6; i++) P.push(tf(paint(new DodecahedronGeometry(0.22 - i * 0.025, 0), '#9D978C'), c.x + 1.6, c.y + 0.15 + i * 0.25, c.z + 1.1));
-      P.push(tf(paint(new CylinderGeometry(0.05, 0.06, 2.4, 6), '#5C3A1A'), c.x - 1.4, c.y + 1.2, c.z - 1.1));
-      const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([0, 0.32, 0, 0, -0.32, 0, 1.05, 0, 0]), 3)); g.computeVertexNormals();
-      const f = new Mesh(g, new MeshLambertMaterial({ color: '#F4F1EA', side: DoubleSide })); f.position.set(c.x - 1.4, c.y + 2.05, c.z - 1.1); scene.add(f); flags.set(c.id, f);
-    }
-    const mazeSign = signTex('⬅ للقمة');
-    for (const s of M.signs) { const y = G.H(s.x, s.z); P.push(tf(paint(new CylinderGeometry(0.06, 0.07, 1.9, 6), '#5C3A1A'), s.x, y + 0.95, s.z)); const board = new Mesh(new PlaneGeometry(1.1, 0.28), new MeshLambertMaterial({ map: mazeSign, side: DoubleSide })); board.position.set(s.x + Math.cos(s.a) * 0.45, y + 1.65, s.z + Math.sin(s.a) * 0.45); board.rotation.y = -s.a + Math.PI; scene.add(board); }
-    for (const lg of M.logs) { const y = G.H(lg.x, lg.z); P.push(tf(paint(new CylinderGeometry(0.32, 0.38, 4.2, 8), (c, xx, yy) => c.set(Math.abs(yy) > 2 ? '#C9A36B' : '#5A3E26')), lg.x, y + 0.35, lg.z, 0, lg.a, Math.PI / 2)); }
-    const m = new Mesh(merge(P), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })); m.castShadow = true; m.receiveShadow = true; scene.add(m);
-  }
   const coinMax = 200;
   const coinMesh = new InstancedMesh(new CylinderGeometry(0.22, 0.22, 0.05, 20), new MeshPhongMaterial({ color: '#FFC93C', specular: '#FFF4C0', shininess: 90, emissive: '#6B4A00', emissiveIntensity: 0.55 }), coinMax);
   coinMesh.castShadow = true; coinMesh.frustumCulled = false; coinMesh.count = 0; scene.add(coinMesh);
 
-  // ================================================================ ساحة القمة (~555 م²)
-  const PL = M.plaza, RP = M.RP, HS = M.HS;
-  const plaza = new Group(); plaza.position.set(PL.x, HS, PL.z); scene.add(plaza);
-  const npcs = [];
-  const fx = { flag: null, flagBase: null, bell: null, lanterns: [], water: null, drops: null, leaves: null, kiosk: null, cups: [], streaks: null, scope: null };
-  const pzL = (a, r) => [Math.cos(a * D2R) * r, Math.sin(a * D2R) * r];
+  // ⛰️ (ساحة القمة القديمة وبازارها انشالوا: الجبل الجديد ورسمه بـ viewMountain.js)
+  const RP = M.RP, HS = M.HS, npcs = [], plaza = new Group();
   const glassM = new MeshPhongMaterial({ color: '#B5562A', specular: '#FFFFFF', shininess: 120, transparent: true, opacity: 0.85 });
   const brass = new MeshPhongMaterial({ color: '#C9A13B', specular: '#FFE9A8', shininess: 90 });
-  {
-    const tileTex = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#B9B1A3'; g.fillRect(0, 0, w, h); for (let ring = 0; ring < 12; ring++) { const r0 = ring * 22, r1 = r0 + 22, n = Math.max(6, Math.round((TAU * (r0 + 11)) / 34)); for (let i = 0; i < n; i++) { const a0 = (i / n) * TAU, a1 = ((i + 1) / n) * TAU, t = 0.82 + ((ring * 7 + i * 3) % 5) * 0.04; g.fillStyle = `rgb(${Math.round(196 * t)},${Math.round(186 * t)},${Math.round(168 * t)})`; g.beginPath(); g.arc(w / 2, h / 2, r1 - 1.5, a0 + 0.01, a1 - 0.01); g.arc(w / 2, h / 2, Math.max(0, r0 + 1.5), a1 - 0.01, a0 + 0.01, true); g.closePath(); g.fill(); } } });
-    const floor = new Mesh(new CircleGeometry(RP, 64), new MeshLambertMaterial({ map: tileTex })); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.03; floor.receiveShadow = true; plaza.add(floor);
-    const P = [];
-    for (let i = 0; i < PL.wallN; i++) { const a = (i / PL.wallN) * TAU; if (Math.abs(angDiff(a, M.ENTRY_A)) < 0.1 || Math.abs(angDiff(a, M.DECK_A)) < 0.09 || Math.abs(angDiff(a, PL.ROAD_A)) < 0.19) continue; P.push(tf(paint(new BoxGeometry(1.5, 0.72, 0.55), (c, x, y, z) => mix(c, '#8E877B', '#B8AF9F', 0.4 + y + hash2(i, z * 4) * 0.3)), Math.cos(a) * (RP - 0.1), 0.36, Math.sin(a) * (RP - 0.1), 0, -a + Math.PI / 2, 0)); }
-    for (let k = 0; k < 10; k++) P.push(tf(paint(new BoxGeometry(0.46, 0.08, 3.6), (c, x, y, z) => mix(c, '#7A5634', '#A57B4C', hash2(k, z) * 0.5 + 0.3)), RP - 0.3 + k * 0.48, 0.05, 0));
-    for (const sd of [-1, 1]) { P.push(tf(paint(new BoxGeometry(4.8, 0.07, 0.07), '#6B4423'), RP + 2.1, 0.95, sd * 1.8)); for (let k = 0; k < 5; k++) P.push(tf(paint(new CylinderGeometry(0.05, 0.05, 1, 6), '#5C3A1A'), RP + 0.1 + k * 1.1, 0.5, sd * 1.8)); }
-    P.push(tf(paint(new BoxGeometry(0.07, 0.07, 3.6), '#6B4423'), RP + 4.5, 0.95, 0));
-    for (let k = -1; k <= 1; k++) P.push(tf(paint(new CylinderGeometry(0.06, 0.06, 1, 6), '#5C3A1A'), RP + 4.5, 0.5, k * 1.6));
-    for (let k = 0; k < 4; k++) P.push(tf(paint(new CylinderGeometry(0.12, 0.14, 7, 6), '#4F3420'), RP + 0.5 + k * 1.3, -3.4, (k % 2 ? 1 : -1) * 1.5));
-    { const fk = PL.R.fountain / 2.45; const g1 = paint(new LatheGeometry([new Vector2(0.001, 0), new Vector2(2.35, 0), new Vector2(2.45, 0.08), new Vector2(2.4, 0.62), new Vector2(2.15, 0.66), new Vector2(2.1, 0.22), new Vector2(0.001, 0.22)], 56), (c, x, y) => mix(c, '#9F988C', '#D6CFC2', y * 1.5 + 0.2)); g1.scale(fk, 1, fk); P.push(g1);
-    const g2 = paint(new LatheGeometry([new Vector2(0.001, 0.2), new Vector2(0.32, 0.2), new Vector2(0.22, 0.9), new Vector2(0.18, 1.4), new Vector2(0.7, 1.55), new Vector2(0.72, 1.68), new Vector2(0.15, 1.72), new Vector2(0.12, 2.15), new Vector2(0.2, 2.3), new Vector2(0.001, 2.38)], 24), (c, x, y) => mix(c, '#A79F92', '#DCD5C8', y * 0.4)); g2.scale(1.35, 1.35, 1.35); P.push(g2);
-    // حلقة ورد وحجر حوالين النافورة، وخطوط بلاط تشع للأطراف
-    { const t0 = paint(new TorusGeometry(PL.R.bed, 0.16, 6, 96), '#8E877B'); t0.rotateX(Math.PI / 2); t0.translate(0, 0.12, 0); P.push(t0); }
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; P.push(tf(paint(new BoxGeometry(RP - PL.R.bed - 2.5, 0.02, 0.32), '#D9D2C3'), Math.cos(a) * (PL.R.bed + (RP - PL.R.bed) / 2), 0.045, Math.sin(a) * (PL.R.bed + (RP - PL.R.bed) / 2), 0, -a, 0)); } }
-    // كشك الشاي
-    const kA = PL.kioskA * D2R, [kx, kz] = pzL(PL.kioskA, PL.R.kiosk), kr = Math.atan2(-Math.cos(kA), -Math.sin(kA));
-    const kiosk = [], K2 = (g) => kiosk.push(g), plank = (c, x) => c.set(Math.floor((x + 1.6) / 0.4) % 2 ? '#A97B4C' : '#93683E');
-    K2(tf(paint(new BoxGeometry(3.2, 2.4, 0.12), plank), 0, 1.2, -1.05));
-    for (const sd of [-1, 1]) K2(tf(paint(new BoxGeometry(0.12, 2.4, 2.2), '#8A5F36'), sd * 1.55, 1.2, 0));
-    K2(tf(paint(new BoxGeometry(3.5, 0.12, 2.7), '#6B4423'), 0, 2.45, 0.15));
-    K2(tf(paint(new BoxGeometry(3.1, 1.0, 0.5), (c, x, y) => c.set(y > 0.42 ? '#5C3A1A' : Math.floor((x + 1.55) / 0.31) % 2 ? '#A97B4C' : '#93683E')), 0, 0.5, 0.85));
-    for (let i = 0; i < 8; i++) K2(tf(paint(new BoxGeometry(0.44, 0.04, 0.9), i % 2 ? '#FAF3E6' : '#2E8B57'), -1.54 + i * 0.44, 2.3, 1.75, 0.35, 0, 0));
-    K2(tf(paint(new BoxGeometry(2.6, 0.06, 0.35), '#6B4423'), 0, 1.6, -0.9));
-    for (let i = 0; i < 5; i++) K2(tf(paint(new CylinderGeometry(0.07, 0.06, 0.22, 8), ['#2E86AB', '#C0612B', '#F2E3C6', '#9B2335', '#E8C170'][i]), -1 + i * 0.5, 1.75, -0.9));
-    const kioskG = new Group(); kioskG.add(new Mesh(merge(kiosk), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }))); kioskG.position.set(kx, 0, kz); kioskG.rotation.y = kr; plaza.add(kioskG);
-    kioskG.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); fx.kiosk = kioskG;
-    const samovar = new Mesh(new LatheGeometry([new Vector2(0.001, 0), new Vector2(0.14, 0), new Vector2(0.16, 0.05), new Vector2(0.22, 0.2), new Vector2(0.2, 0.42), new Vector2(0.12, 0.5), new Vector2(0.14, 0.56), new Vector2(0.06, 0.62), new Vector2(0.001, 0.64)], 18), brass); samovar.position.set(-1.0, 1.0, 0.85); kioskG.add(samovar);
-    for (let i = 0; i < 6; i++) { const cup = new Mesh(new CylinderGeometry(0.045, 0.032, 0.1, 10), glassM); cup.position.set(-0.3 + i * 0.2, 1.05, 0.9); kioskG.add(cup); fx.cups.push(cup); }
-    const seller = makeMan({ thobe: '#EDE6DA', bisht: null, shmagh: '#1E1E1E', beard: '#2E2A26', beads: false }); seller.root.position.set(0.35, 0, -0.25); kioskG.add(seller.root);
-    npcs.push({ m: seller, base: seller.root.position.clone(), kind: 'seller' });
-    for (const d of PL.benches) { const a = d * D2R, [x, z] = pzL(d, PL.R.bench), rot = -a - Math.PI / 2, tx = -Math.sin(a), tz = Math.cos(a); P.push(tf(paint(new BoxGeometry(2.2, 0.1, 0.55), '#8A5F36'), x, 0.45, z, 0, rot, 0)); P.push(tf(paint(new BoxGeometry(2.2, 0.5, 0.08), '#7A5232'), x + Math.cos(a) * 0.3, 0.75, z + Math.sin(a) * 0.3, 0, rot, 0)); for (const sd of [-0.9, 0.9]) P.push(tf(paint(new BoxGeometry(0.1, 0.45, 0.5), '#6B4423'), x + tx * sd, 0.22, z + tz * sd, 0, rot, 0)); }
-    const teaGlass = () => { const g = new Mesh(new CylinderGeometry(0.035, 0.026, 0.08, 10), glassM); g.position.set(0, -0.43, 0.05); return g; };
-    const LOOKS = [{ thobe: '#D8CDB8', bisht: '#2D3A4E', shmagh: '#C8102E', beads: false, beard: '#5A524C' }, { thobe: '#F4F1EA', bisht: null, shmagh: '#F4F1EA', beard: 'none', beads: true }, { thobe: '#CFE0E8', bisht: null, shmagh: '#C8102E', beard: '#3A3430', beads: false }, { thobe: '#E9E2D0', bisht: '#5B3A29', shmagh: '#F4F1EA', beard: '#D9D9D9', beads: true }, { thobe: '#B9C7B1', bisht: null, shmagh: '#1E1E1E', beard: '#2E2A26', beads: false }, { thobe: '#F2E8D5', bisht: '#1F2A44', shmagh: '#C8102E', beard: 'none', beads: false }];
-    const gm = PL.guests.map((g, i) => makeMan(LOOKS[i % LOOKS.length]));
-    PL.guests.forEach((gst, i) => { const m = gm[i], [x, z] = pzL(gst.a, gst.r), lk = [gst.look[0] - PL.x, gst.look[1] - PL.z]; m.root.position.set(x, 0, z); m.root.rotation.y = Math.atan2(lk[0] - x, lk[1] - z); plaza.add(m.root); npcs.push({ m, base: m.root.position.clone(), kind: gst.kind, ph: R() * 6 }); if (gst.kind === 'tea') m.arms[1].el.add(teaGlass()); });
-    // الجرس
-    const bA = 142 * D2R, [bx, bz] = pzL(142, PL.R.bell), btx = -Math.sin(bA), btz = Math.cos(bA);
-    for (const sd of [-1, 1]) P.push(tf(paint(new BoxGeometry(0.18, 2.8, 0.18), '#5C3A1A'), bx + btx * 0.9 * sd, 1.4, bz + btz * 0.9 * sd));
-    P.push(tf(paint(new BoxGeometry(2.3, 0.2, 0.24), '#4F3420'), bx, 2.8, bz, 0, -bA - Math.PI / 2, 0));
-    const bell = new Group(); bell.position.set(bx, 2.7, bz); plaza.add(bell);
-    const bm = new Mesh(new LatheGeometry([new Vector2(0.001, -0.05), new Vector2(0.18, -0.06), new Vector2(0.24, -0.25), new Vector2(0.3, -0.55), new Vector2(0.42, -0.72), new Vector2(0.4, -0.76), new Vector2(0.001, -0.76)], 24), new MeshPhongMaterial({ color: '#B07A2E', specular: '#FFE2A0', shininess: 100 })); bm.castShadow = true;
-    const clap = new Mesh(new SphereGeometry(0.07, 10, 8), phong('#3B2A1A')); clap.position.y = -0.7; bell.add(bm, clap); fx.bell = { g: bell, swing: 0, v: 0 };
-    // العلم العراقي
-    const [fxp, fzp] = pzL(334, PL.R.flag);
-    P.push(tf(paint(new CylinderGeometry(0.08, 0.1, 9, 8), '#D9D9D9'), fxp, 4.5, fzp)); P.push(tf(paint(new SphereGeometry(0.16, 10, 8), '#E8C170'), fxp, 9.05, fzp));
-    const flagG = new PlaneGeometry(3.2, 2, 20, 10); flagG.translate(1.6, 0, 0);
-    const fcol = new Float32Array(flagG.attributes.position.count * 3);
-    for (let i = 0; i < flagG.attributes.position.count; i++) { const y = flagG.attributes.position.getY(i); _c.set(y > 0.33 ? '#CE1126' : y > -0.33 ? '#FFFFFF' : '#141414'); if (Math.abs(y) < 0.2 && Math.abs(flagG.attributes.position.getX(i) - 1.6) < 0.35) _c.set('#007A3D'); fcol.set([_c.r, _c.g, _c.b], i * 3); }
-    flagG.setAttribute('color', new BufferAttribute(fcol, 3));
-    const flag = new Mesh(flagG, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })); flag.position.set(fxp + 0.1, 7.9, fzp); flag.castShadow = true; plaza.add(flag);
-    fx.flag = flag; fx.flagBase = Float32Array.from(flagG.attributes.position.array);
-    // التلسكوب
-    const scope = new Group(); scope.position.set(RP + 3.9, 0, 0); plaza.add(scope);
-    for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU, leg = new Mesh(new CylinderGeometry(0.03, 0.03, 1.3, 6), phong('#3B3B3B')); leg.position.set(Math.cos(a) * 0.25, 0.6, Math.sin(a) * 0.25); leg.rotation.set(Math.sin(a) * 0.38, 0, -Math.cos(a) * 0.38); scope.add(leg); }
-    const tube = new Mesh(new CylinderGeometry(0.09, 0.13, 1.1, 16), brass); tube.rotation.z = Math.PI / 2 - 0.15; tube.position.set(0.1, 1.32, 0); scope.add(tube);
-    const lens = new Mesh(new CylinderGeometry(0.14, 0.14, 0.06, 16), phong('#1A2A3A', { shininess: 160, specular: '#FFFFFF' })); lens.rotation.z = Math.PI / 2 - 0.15; lens.position.set(0.66, 1.4, 0); scope.add(lens);
-    shadowAll(scope); fx.scope = scope;
-    // فوانيس وضوايات ملونة وأحواض ورد
-    const lampPosts = PL.lamps.map((d) => d * D2R);
-    for (const a of lampPosts) { const x = Math.cos(a) * PL.R.lamp, z = Math.sin(a) * PL.R.lamp; P.push(tf(paint(new CylinderGeometry(0.06, 0.08, 3.2, 6), '#2E2E2E'), x, 1.6, z)); const lan = new Group(); lan.position.set(x, 3.0, z); const glass = new Mesh(new CylinderGeometry(0.11, 0.11, 0.26, 8), new MeshBasicMaterial({ color: '#FFD36B' })); const halo = new Sprite(new SpriteMaterial({ map: glowTex, color: '#FFC14D', transparent: true, opacity: 0.7, depthWrite: false, blending: AdditiveBlending })); halo.scale.setScalar(0.75); lan.add(glass, halo); plaza.add(lan); fx.lanterns.push(lan); }
-    const bulbs = []; for (let i = 0; i < lampPosts.length; i++) { const a0 = lampPosts[i], a1 = lampPosts[(i + 1) % lampPosts.length]; let da = angDiff(a0, a1); if (da < 0) da += TAU; for (let k = 1; k < 9; k++) { const a = a0 + (da * k) / 9, sag = Math.sin((k / 9) * Math.PI) * 0.6; bulbs.push([Math.cos(a) * PL.R.lamp, 3.05 - sag, Math.sin(a) * PL.R.lamp]); } }
-    const bulbM = new InstancedMesh(new SphereGeometry(0.07, 8, 6), new MeshBasicMaterial({ color: '#FFFFFF' }), bulbs.length), oo = new Object3D(), bcols = ['#FF5D8F', '#FFD23F', '#7FD1FF', '#8DE26B'];
-    bulbs.forEach(([x, y, z], n) => { oo.position.set(x, y, z); oo.updateMatrix(); bulbM.setMatrixAt(n, oo.matrix); bulbM.setColorAt(n, _c.set(bcols[n % 4])); }); plaza.add(bulbM);
-    for (const d of PL.beds) { const [x, z] = pzL(d, PL.R.bed); P.push(tf(paint(new CylinderGeometry(0.7, 0.6, 0.5, 12), '#8E877B'), x, 0.25, z)); for (let i = 0; i < 9; i++) P.push(tf(paint(new IcosahedronGeometry(0.13, 0), ['#FF5D8F', '#FFD23F', '#FFFFFF', '#B28DFF'][i % 4]), x + Math.cos(i) * 0.4, 0.58, z + Math.sin(i) * 0.4)); }
-    // ---- 🎨 لمسات الساحة الكبيرة
-    const onR = (a, r, f) => { const [x, z] = pzL(a, r); f(x, z, -a * D2R); };
-    const rug = (w, d, c1, c2, c3) => (c, x, y, z) => { const u = Math.abs(x) / (w / 2), v = Math.abs(z) / (d / 2), e = Math.max(u, v); c.set(e > 0.88 ? c3 : e > 0.8 ? c2 : ((Math.floor(x * 2.2) + Math.floor(z * 2.2)) % 2 ? c1 : c2)); if (Math.abs(Math.abs(x) - Math.abs(z) * (w / d)) < 0.12 && e < 0.8) c.set(c3); };
-    // مجلس الچايخانة: زولية كبيرة، مساند، صينية شاي بالنص، ومظلة قماش مقلّمة على أربع أعمدة
-    onR(288, 13.6, (x, z, ry) => {
-      P.push(paint(tf(new BoxGeometry(6.2, 0.04, 4.4), x, 0.06, z, 0, ry, 0), rug(6.2, 4.4, '#8E1B1B', '#B5492A', '#E8C170')));
-      for (const [u, v] of [[-2.8, -1.9], [-2.8, 1.9], [2.8, -1.9], [2.8, 1.9]]) { const cx = x + Math.cos(ry) * u + Math.sin(ry) * v, cz = z - Math.sin(ry) * u + Math.cos(ry) * v; P.push(tf(paint(new CylinderGeometry(0.07, 0.08, 3.1, 6), '#6B4423'), cx, 1.55, cz)); }
-      const can = paint(new BoxGeometry(6.6, 0.06, 4.8, 12, 1, 1), (c, xx) => c.set(Math.floor((xx + 3.3) / 0.55) % 2 ? '#F4EDE0' : '#2E8B57')); can.translate(0, 0, 0); { const pa = can.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, pa.getY(i) - Math.cos((pa.getX(i) / 3.3) * Math.PI / 2) * 0.25); } P.push(tf(can, x, 3.15, z, 0, ry, 0));
-      for (let k = 0; k < 8; k++) { const u = -2.4 + (k % 4) * 1.6, v = k < 4 ? -1.75 : 1.75, cx = x + Math.cos(ry) * u + Math.sin(ry) * v, cz = z - Math.sin(ry) * u + Math.cos(ry) * v; P.push(paint(tf(new BoxGeometry(1.2, 0.32, 0.5), cx, 0.24, cz, 0, ry, 0), k % 2 ? '#C0612B' : '#2D3A4E'), paint(tf(new BoxGeometry(1.2, 0.5, 0.18), cx + Math.sin(ry) * Math.sign(v) * 0.22, 0.48, cz + Math.cos(ry) * Math.sign(v) * 0.22, 0, ry, 0), '#7A2E2E')); }
-      P.push(tf(paint(new CylinderGeometry(0.55, 0.55, 0.05, 20), '#C9A13B'), x, 0.34, z), tf(paint(new CylinderGeometry(0.06, 0.06, 0.28, 6), '#6B4423'), x, 0.18, z));
-      for (let k = 0; k < 6; k++) P.push(tf(paint(new CylinderGeometry(0.04, 0.03, 0.09, 8), '#B5562A'), x + Math.cos(k) * 0.35, 0.41, z + Math.sin(k) * 0.35));
-      P.push(tf(paint(new SphereGeometry(0.12, 10, 8), '#C9A13B'), x, 0.47, z));
-    });
-    // بازار أبو جاسم: خيمة شعر كبيرة ورا البسطة، شوالات بهارات ملوّنة، صناديق، وزوالي معلّقة للبيع
-    onR(84, 23.2, (x, z, ry) => {
-      const tent = new BoxGeometry(7.5, 0.08, 5.2, 16, 1, 10); { const pa = tent.attributes.position; for (let i = 0; i < pa.count; i++) { const u = pa.getX(i) / 3.75, v = pa.getZ(i) / 2.6; pa.setY(i, pa.getY(i) + 2.9 - Math.abs(v) * 1.1 - (1 - Math.cos(u * Math.PI)) * 0.18 + (Math.abs(Math.sin(u * Math.PI * 2)) < 0.15 ? 0.25 : 0)); } }
-      P.push(tf(paint(tent, (c, xx, yy, zz) => c.set(Math.floor((xx + 3.75) / 0.9) % 2 ? '#3B2A20' : '#4A3426')), x, 0, z, 0, ry + Math.PI / 2, 0));
-      for (const [u, v] of [[-3.5, -2.4], [3.5, -2.4], [-3.5, 2.4], [3.5, 2.4], [0, -2.5], [0, 2.5]]) { const cx = x + Math.cos(ry + Math.PI / 2) * u + Math.sin(ry + Math.PI / 2) * v, cz = z - Math.sin(ry + Math.PI / 2) * u + Math.cos(ry + Math.PI / 2) * v; P.push(tf(paint(new CylinderGeometry(0.06, 0.07, v ? 1.85 : 3.1, 6), '#5C3A1A'), cx, v ? 0.92 : 1.55, cz)); }
-      const spice = ['#C0392B', '#E67E22', '#F1C40F', '#7D3C98', '#27AE60', '#8E5B3A'];
-      for (let k = 0; k < 6; k++) { const u = -2.6 + k * 1.05, cx = x - Math.cos(ry) * 3.6 + Math.sin(ry) * u * -1, cz = z + Math.sin(ry) * 3.6 + Math.cos(ry) * u * -1; P.push(tf(paint(new CylinderGeometry(0.3, 0.36, 0.55, 10), '#D9C7A3'), cx, 0.28, cz), tf(paint(new ConeGeometry(0.29, 0.26, 10), spice[k]), cx, 0.66, cz)); }
-      for (let k = 0; k < 3; k++) { const u = 1.6 + k * 0.7, cx = x + Math.sin(ry) * -u, cz = z + Math.cos(ry) * -u; P.push(paint(tf(new BoxGeometry(0.6, 0.45, 0.6), cx, 0.23 + (k === 1 ? 0.45 : 0), cz, 0, ry, 0), '#9C6B3E')); }
-      P.push(paint(tf(new BoxGeometry(0.04, 1.6, 1.1), x + Math.cos(ry) * 0.9, 1.5, z - Math.sin(ry) * 0.9 + 2.2, 0, ry, 0), rug(0.04, 1.1, '#1F4E79', '#8E1B1B', '#E8C170')));
-    });
-    // قوس مدخل طريق السيارات + موقف (3 خانات مخطوطة) + لافتة
-    onR(PL.ROAD_A * 180 / Math.PI, RP - 0.2, (x, z, ry) => {
-      const tx = -Math.sin(-ry), tz = Math.cos(-ry); // مماس للسور
-      for (const sd of [-1, 1]) { P.push(paint(tf(new BoxGeometry(1.0, 4.6, 1.0), x + tx * sd * 5.2, 2.3, z + tz * sd * 5.2, 0, ry, 0), (c, xx, yy) => c.set(Math.floor(yy * 2.4) % 2 ? '#A79C88' : '#C3B8A2'))); P.push(tf(paint(new SphereGeometry(0.35, 10, 8), '#E8C170'), x + tx * sd * 5.2, 4.95, z + tz * sd * 5.2)); }
-      const arch = new TorusGeometry(5.2, 0.32, 8, 32, Math.PI); P.push(tf(paint(arch, (c, xx, yy) => c.set(Math.floor((Math.atan2(yy, xx) + 4) * 4) % 2 ? '#A79C88' : '#8E846F')), x, 4.4, z, 0, ry + Math.PI / 2, 0));
-    });
-    { const pk = PL.parking; for (let k = -pk.n; k <= pk.n; k++) { const a = (pk.a + k * 8.5) * D2R, r0 = pk.r - 2.4, r1 = pk.r + 2.4; P.push(tf(paint(new BoxGeometry(r1 - r0, 0.02, 0.12), '#F4F4F0'), Math.cos(a) * (r0 + r1) / 2, 0.05, Math.sin(a) * (r0 + r1) / 2, 0, -a, 0)); } }
-    // علامة القمة: كومة حجر (رجم) ولوحة الارتفاع جنب الإطلالة
-    onR(348, RP - 2.6, (x, z) => { for (let k = 0; k < 7; k++) P.push(tf(paint(new DodecahedronGeometry(0.55 - k * 0.06, 0), k % 2 ? '#8E877B' : '#A79F92'), x + Math.cos(k * 2.1) * 0.25, 0.4 + k * 0.42, z + Math.sin(k * 2.1) * 0.25, k, k * 0.7, 0)); });
-    // سرو بأحواض حجر على جنبي مدخل الدرب والإطلالة
-    for (const [a, r] of [[160, RP - 2.2], [176, RP - 2.2], [-9, RP - 1.8], [9, RP - 1.8]]) onR(a, r, (x, z) => { P.push(tf(paint(new CylinderGeometry(0.55, 0.45, 0.6, 10), '#8E877B'), x, 0.3, z), tf(paint(new ConeGeometry(0.55, 3.2, 8), '#2F5D34'), x, 2.2, z), tf(paint(new ConeGeometry(0.42, 2.2, 8), '#3B7042'), x, 3.2, z)); });
-    const pm = new Mesh(merge(P), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })); pm.castShadow = true; pm.receiveShadow = true; plaza.add(pm);
-    { // لافتة الموقف واللافتة الكبيرة على القوس
-      const mk = (text, w, h, bg) => new Mesh(new PlaneGeometry(w, h), new MeshLambertMaterial({ map: canvasTex(512, Math.round(512 * h / w), (c, W2, H2) => { c.fillStyle = bg; c.fillRect(0, 0, W2, H2); c.strokeStyle = '#F4E3B5'; c.lineWidth = 6; c.strokeRect(4, 4, W2 - 8, H2 - 8); c.fillStyle = '#FFF'; c.font = `900 ${Math.round(H2 * 0.5)}px -apple-system, "Geeza Pro", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W2 / 2, H2 / 2 + 3); }), side: DoubleSide }));
-      const ra = PL.ROAD_A; for (const sd of [1, -1]) { const s1 = mk('🏔️ ساحة قمة السحاب', 6.4, 0.9, '#1F4E79'); s1.material.side = 0; s1.position.set(Math.cos(ra) * (RP - 0.2 + sd * 0.05), 5.3, Math.sin(ra) * (RP - 0.2 + sd * 0.05)); s1.rotation.y = -ra + Math.PI / 2 + (sd > 0 ? 0 : Math.PI); plaza.add(s1); } // وجهين: تنقرا من برّا ومن جوّه
-      const pa = (PL.parking.a + PL.parking.n * 8.5 + 6) * D2R, s2 = mk('🅿️ موقف', 1.4, 0.7, '#1F4E79'); s2.position.set(Math.cos(pa) * (PL.parking.r + 2), 1.9, Math.sin(pa) * (PL.parking.r + 2)); s2.rotation.y = -pa; plaza.add(s2);
-      const pole = new Mesh(new CylinderGeometry(0.05, 0.05, 1.6, 6), phong('#5E6468')); pole.position.set(Math.cos(pa) * (PL.parking.r + 2), 0.8, Math.sin(pa) * (PL.parking.r + 2)); plaza.add(pole);
-      const s3 = mk(`قمة السحاب · ${Math.round(HS - G.SEA)} م`, 2.4, 0.55, '#5C3A1A'); const [cx, cz] = pzL(348, RP - 2.6); s3.position.set(cx - 0.9, 0.9, cz + 0.9); s3.rotation.y = -348 * D2R + Math.PI / 2; plaza.add(s3);
-    }
-    scatterChunks(geos.pineA, mats.pine, PL.pines.map((d) => { const [x, z] = pzL(d, PL.R.pine); return { x: PL.x + x, y: HS - 0.1, z: PL.z + z, ry: R() * TAU, s: 0.9 }; }), { cast: true, size: 100, far: 500 });
-    const water = new Mesh(new CircleGeometry(2.12 * PL.R.fountain / 2.45, 48), new MeshPhongMaterial({ color: '#4AA6D8', specular: '#FFFFFF', shininess: 140, normalMap: waterN, transparent: true, opacity: 0.88 })); water.rotation.x = -Math.PI / 2; water.position.y = 0.55; plaza.add(water); fx.water = water;
-    const dropN = 140, dseed = []; for (let i = 0; i < dropN; i++) dseed.push([R() * TAU, R(), 0.5 + R() * 0.5]);
-    const dg = new BufferGeometry(); dg.setAttribute('position', new BufferAttribute(new Float32Array(dropN * 3), 3));
-    fx.drops = new Points(dg, new PointsMaterial({ size: 0.16, map: glowTex, color: '#E6F6FF', transparent: true, opacity: 0.9, depthWrite: false })); fx.drops.userData.seed = dseed; fx.drops.frustumCulled = false; plaza.add(fx.drops);
-    const leafN = 220, lseed = []; for (let i = 0; i < leafN; i++) lseed.push([(R() * 2 - 1) * RP * 1.6, R() * 8, (R() * 2 - 1) * RP * 1.6, R()]);
-    const lg = new BufferGeometry(); lg.setAttribute('position', new BufferAttribute(new Float32Array(leafN * 3), 3));
-    fx.leaves = new Points(lg, new PointsMaterial({ size: 0.22, map: glowTex, color: '#A8D46A', transparent: true, opacity: 0, depthWrite: false })); fx.leaves.userData.seed = lseed; fx.leaves.frustumCulled = false; plaza.add(fx.leaves);
-    const stN = 70, stS = []; for (let i = 0; i < stN; i++) stS.push([(R() * 2 - 1) * RP * 1.3, R() * 9 - 1, (R() * 2 - 1) * RP * 1.3, 0.5 + R()]);
-    const stG = new BufferGeometry(); stG.setAttribute('position', new BufferAttribute(new Float32Array(stN * 6), 3));
-    fx.streaks = new LineSegments(stG, new LineBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0, depthWrite: false })); fx.streaks.userData.seed = stS; fx.streaks.frustumCulled = false; plaza.add(fx.streaks);
-  }
+  const fx = { flag: null, flagBase: null, bell: { v: 0 }, lanterns: [], water: null, drops: null, leaves: null, kiosk: null, cups: [], streaks: null, scope: null };
   // ================================================================ خيمة أبو جاسم 🏕️ (مكانها يتغير كل مغامرة)
   const campG = new Group(); scene.add(campG);
   const cfx = { flames: [], glows: [], lantern: null };
@@ -539,7 +374,8 @@ export function createView(cfg, G, sim) {
   const _ct = new Vector3(), _cp = new Vector3();
   function updateCamera(dt) {
     const h = S.hero; if (!h) return;
-    if (S.scope) { const ex = M.x + RP + 4.75, ey = HS + 1.45, ez = M.z, yaw = cam.scopeYaw, pt = cam.scopePitch; cam.pos.set(ex, ey, ez); cam.tgt.set(ex + Math.cos(yaw) * 100 * Math.cos(pt), ey + Math.sin(pt) * 100, ez + Math.sin(yaw) * 100 * Math.cos(pt)); return; }
+    if (S.scope && M.scope && !cam.scopeOn) { cam.scopeOn = true; cam.scopeYaw = M.scope.yaw; cam.scopePitch = -0.12; } if (!S.scope) cam.scopeOn = false;
+    if (S.scope) { const sc = M.scope || { x: M.x, y: HS + 1.6, z: M.z }, ex = sc.x, ey = sc.y, ez = sc.z, yaw = cam.scopeYaw, pt = cam.scopePitch; cam.pos.set(ex, ey, ez); cam.tgt.set(ex + Math.cos(yaw) * 100 * Math.cos(pt), ey + Math.sin(pt) * 100, ez + Math.sin(yaw) * 100 * Math.cos(pt)); return; }
     const f = S.focus, story = h.mode === 'lift' || h.mode === 'carry' || h.mode === 'zip' || h.mode === 'basket', glide = h.mode === 'glide' || h.mode === 'skyfall', skyG = h.mode === 'glide' && h.skyGlide, onSky = h.mode === 'sky';
     _ct.set(f && f.x != null ? f.x : h.x, (f && f.y != null ? f.y : h.y) + (skyG ? 2.3 : story || glide ? 0.9 : h.mode === 'zip' ? 1.6 : 1.42), f && f.z != null ? f.z : h.z); // نباوع على صدر/كتوف إنسان 1.72 م
     // ☁️ فوك الجزيرة العايمة: الكاميرا تمشي ويّاها بالضبط (بلا تأخير ولا رجفة)، والتنعيم بس لحركتك إنت عليها
@@ -720,35 +556,8 @@ export function createView(cfg, G, sim) {
     const a = hero.arms[1].wr.getWorldPosition(tmp), b = gzM.collar.getWorldPosition(tmp2), mid = a.clone().lerp(b, 0.5); mid.y = Math.min(a.y, b.y) - 0.25; // من إيدك اليمنى لرگبة الغزال
     r.geometry.dispose(); r.geometry = new TubeGeometry(new QuadraticBezierCurve3(a.clone(), mid, b.clone()), 18, 0.016, 5);
   }
-  function animatePlaza(t, dt) {
-    const W = S.wind;
-    const fp = fx.flag.geometry.attributes.position, base = fx.flagBase;
-    for (let i = 0; i < fp.count; i++) { const x = base[i * 3], y = base[i * 3 + 1], k = x / 3.2; fp.setXYZ(i, x * (1 - W * 0.05), y - k * k * 0.25 * (1 - W), Math.sin(t * (4 + W * 12) - x * (1.6 + W * 1.5)) * k * (0.18 + W * 0.42) + Math.sin(t * 7 + y * 3) * 0.04 * k); }
-    fp.needsUpdate = true; fx.flag.geometry.computeVertexNormals(); fx.flag.rotation.y = -0.3 * W;
-    const b = fx.bell; b.v += (-b.swing * 18 - b.v * 1.4) * dt; b.swing += b.v * dt; b.g.rotation.x = b.swing + W * 0.25 * Math.sin(t * 6);
-    for (const l of fx.lanterns) { l.rotation.z = Math.sin(t * (1.6 + W * 8) + l.position.x) * (0.06 + W * 0.45); l.rotation.x = Math.cos(t * (1.3 + W * 7)) * W * 0.3; }
-    const dp = fx.drops.geometry.attributes.position, ds = fx.drops.userData.seed;
-    for (let i = 0; i < ds.length; i++) { const [a, ph, sp] = ds[i], k = (t * sp * 0.9 + ph) % 1, r = 0.15 + k * 1.6; dp.setXYZ(i, Math.cos(a) * r + W * k * 3.5, 2.35 + Math.sin(k * Math.PI) * 0.7 - k * 1.8, Math.sin(a) * r + W * k * 1.2); }
-    dp.needsUpdate = true; waterN.offset.x = t * 0.03; fx.water.material.normalScale.set(0.6 + W, 0.6 + W);
-    const sp = fx.streaks.geometry.attributes.position, ss = fx.streaks.userData.seed; fx.streaks.material.opacity = smooth(0.15, 0.8, W) * 0.55;
-    for (let i = 0; i < ss.length; i++) { const [, y0, z0, sp0] = ss[i], k = (t * sp0 * (0.6 + W * 1.6) + i * 0.137) % 1, x = -30 + k * 60, len = 1.5 + W * 3.5, z = z0 + Math.sin(t * 2 + i) * 0.6, y = y0 + Math.sin(k * 9 + i) * 0.4; sp.setXYZ(i * 2, x, y, z + k * 12 - 6); sp.setXYZ(i * 2 + 1, x - len, y + 0.05, z + k * 12 - 6 - len * 0.3); }
-    sp.needsUpdate = true;
-    const lp = fx.leaves.geometry.attributes.position, ls = fx.leaves.userData.seed; fx.leaves.material.opacity = W * 0.9;
-    for (let i = 0; i < ls.length; i++) { const [x0, y0, z0, ph] = ls[i], k = (t * (0.5 + ph) * (0.4 + W)) % 1; lp.setXYZ(i, ((x0 + k * 70) % 60) - 30, y0 * 0.6 + 0.4 + Math.sin(t * 3 + i) * 0.5, z0 + Math.sin(t + ph * 6) * 2 + k * 6); }
-    lp.needsUpdate = true;
-    for (const n of npcs) {
-      const m = n.m, [Lt, Rt] = m.arms, k = 1 - Math.exp(-6 * dt);
-      m.root.scale.y = 1 + Math.sin(t * 1.6 + n.base.x) * 0.006; m.root.rotation.x = -W * 0.14 + Math.sin(t * 9 + n.base.x) * W * 0.03;
-      let lsx = 0, lsz = -0.12, lel = -0.25, rsx = 0, rsz = 0.12, rel = -0.25;
-      if (W > 0.25) { lsx = -2.4; lsz = 0; lel = -1.3; }
-      if (n.kind === 'seller') { rsx = -0.5 + Math.sin(t * 2) * 0.1; rel = -1.2; if (n.pour > 0) { n.pour -= dt; rsx = -1.0; rel = -0.6; } }
-      else if (n.kind === 'tea') { const sip = Math.max(0, Math.sin(t * 0.5 + n.ph)) ** 8; rsx = -0.45 - sip * 0.7; rel = -1.25 - sip * 0.9; }
-      else if (n.kind === 'stand') { lsx = W > 0.25 ? lsx : -0.2; rsx = -0.15 + Math.sin(t * 1.1) * 0.25 * (n.talk > 0 ? 1 : 0.3); rel = -0.6; }
-      Lt.sh.rotation.x += (lsx - Lt.sh.rotation.x) * k; Lt.sh.rotation.z += (lsz - Lt.sh.rotation.z) * k; Lt.el.rotation.x += (lel - Lt.el.rotation.x) * k;
-      Rt.sh.rotation.x += (rsx - Rt.sh.rotation.x) * k; Rt.sh.rotation.z += (rsz - Rt.sh.rotation.z) * k; Rt.el.rotation.x += (rel - Rt.el.rotation.x) * k;
-      m.mouth.scale.y = n.talk > 0 ? 0.25 + Math.abs(Math.sin(t * 15)) * 0.9 : 0.3; if (n.talk > 0) n.talk -= dt;
-    }
-  }
+  function animatePlaza() {} // (ساحة القمة القديمة انشالت)
+
   let builtFor = -1;
   function render(t, opts = {}) {
     const now = performance.now(), rdt = lastNow ? clamp((now - lastNow) / 1000, 0, 0.1) : 1 / 60; lastNow = now;
@@ -775,7 +584,7 @@ export function createView(cfg, G, sim) {
     for (const b of birds) { const u = b.userData, a = t * u.sp + u.ph; b.position.set(u.cx + Math.cos(a) * u.rad, u.y + Math.sin(t + u.ph) * 0.8, u.cz + Math.sin(a) * u.rad); b.rotation.y = -a; const f = Math.sin(t * 8 + u.ph) * 0.6; u.l.rotation.z = f; u.r.rotation.z = -f; }
     updateCamera(dt);
     // الضباب: كثيف بالغابة، خفيف بالسهل والوادي، ويصفى بالعالي
-    const r = M.rad(e.x, e.z), inForest = smooth(195 * M.S, 170 * M.S, r) * smooth(M.B0 + 92 * M.S, M.B0 + 76 * M.S, e.y), alt = smooth(M.B0 + 64 * M.S, M.HS, e.y) * smooth(200 * M.S, 120 * M.S, r);
+    const r = M.rad(e.x, e.z), inForest = 0, alt = smooth(G.SEA + 450, M.HS, e.y) * smooth(1100, 500, r);
     const altSea = Math.max(0, camera.position.y - G.SEA), hiK = smooth(20, 420, altSea);
     const skyK = smooth(700, 1500, altSea); // ☁️ بالعالي (ساحة السماء والسقوط الحر): الجزيرة كلها تبين تحتك
     const fNear = S.scope ? 900 : lerp(lerp(lerp(320, 90, inForest), 900, hiK), 2600, skyK), fFar = S.scope ? 6500 : lerp(lerp(lerp(3600, 1200, inForest), 6200, hiK), 13000, skyK);
@@ -790,7 +599,7 @@ export function createView(cfg, G, sim) {
       sun.intensity = 2.9 * lerp(1, 0.13, ENV.n) * lerp(1, 0.5, ENV.r) * lerp(1, 0.6, ENV.f); sun.color.copy(ENV.sunDay).lerp(ENV.moon, ENV.n);
       hemi.intensity = lerp(1, 0.38, ENV.n) * lerp(1, 0.8, ENV.r);
       const su = sky.material.uniforms; su.top.value.copy(ENV.sT).lerp(ENV.rT, ENV.r).lerp(ENV.nT, ENV.n); su.mid.value.copy(ENV.sM).lerp(ENV.rM, Math.max(ENV.r, ENV.f * 0.7)).lerp(ENV.nM, ENV.n); su.hor.value.copy(ENV.sH).lerp(ENV.rH, Math.max(ENV.r, ENV.f)).lerp(ENV.nH, ENV.n); }
-    fx.scope.visible = !S.scope; const vCar = e.mode === 'drive' ? Math.abs(S.car.vf) : 0; camFov = damp(camFov, S.scope ? 13 : 62 + clamp(vCar - 8, 0, 22) * 0.35, 3, dt); if (S.scope) camFov = 13; camera.fov = camFov; camera.updateProjectionMatrix(); // السرعة توسّع النظر
+    if (fx.scope) fx.scope.visible = !S.scope; const vCar = e.mode === 'drive' ? Math.abs(S.car.vf) : 0; camFov = damp(camFov, S.scope ? 13 : 62 + clamp(vCar - 8, 0, 22) * 0.35, 3, dt); if (S.scope) camFov = 13; camera.fov = camFov; camera.updateProjectionMatrix(); // السرعة توسّع النظر
     camera.position.copy(cam.pos); camera.lookAt(S.scope ? cam.tgt : cam.look);
     if (opts.shake > 0) { const m = opts.shake * 0.25; camera.position.x += (Math.random() - 0.5) * m; camera.position.y += (Math.random() - 0.5) * m; }
     sky.position.copy(camera.position);
@@ -799,7 +608,7 @@ export function createView(cfg, G, sim) {
       const d2 = (c.x - cx) ** 2 + (c.z - cz) ** 2, far = c.small ? c.far : c.far + bonus, vis = d2 < far * far;
       if (c.lo) { const near = d2 < c.lodAt * c.lodAt && !S.scope; c.m.visible = vis && near; c.lo.visible = vis && !near; } else c.m.visible = vis;
     }
-    IV.update(t, dt, camera.position, e, opts.budget != null ? opts.budget : 6); RV.update(camera.position, dt); SV.update(t, dt, camera.position); OV.update(t, dt, camera.position); MV.update(t, dt, camera.position);
+    IV.update(t, dt, camera.position, e, opts.budget != null ? opts.budget : 6); RV.update(camera.position, dt); SV.update(t, dt, camera.position); MTV.update(t, dt, camera.position, ENV.n || 0); OV.update(t, dt, camera.position); MV.update(t, dt, camera.position);
     // الظل ثابت (ما يرجف): مركزه ينقص على بكسلات خريطة الظل باتجاه الشمس، وبساحة السماء نسبةً للجزيرة العايمة نفسها
     { const an = e.mode === 'sky' ? G.SKY.now(S.t) : null, ax = an ? an.x : 0, ay = an ? an.y : 0, az = an ? an.z : 0, tx = 48 / 2048;
       _sp.set(e.x - ax, e.y - ay, e.z - az); const a = Math.round(_sp.dot(_sR) / tx) * tx, b = Math.round(_sp.dot(_sU) / tx) * tx, c = _sp.dot(SUN);

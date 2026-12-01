@@ -4,6 +4,8 @@
 import { Vector3, CatmullRomCurve3 } from 'three';
 import { TAU, clamp, lerp, smooth, rng, hash2, vnoise, fbm, angDiff } from '../lib3d.js';
 import { buildIsland, NATTA_ISLAND } from './island.js';
+import { buildMountain } from './mountain.js';
+import { mountainSites } from './mountainSites.js';
 import { SPECIES, SPECIES_IDS } from './trees.js';
 
 const D2R = Math.PI / 180;
@@ -18,253 +20,6 @@ function makeGrid(cell) {
     remove(o, x = o.x, z = o.z) { const l = m.get(gk(Math.floor(x / cell), Math.floor(z / cell))); if (l) { const i = l.indexOf(o); if (i >= 0) l.splice(i, 1); } },
     addArea(o, x0, z0, x1, z1) { for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++) for (let j = Math.floor(z0 / cell); j <= Math.floor(z1 / cell); j++) { const k = gk(i, j); let l = m.get(k); if (!l) { l = []; m.set(k, l); } l.push(o); } },
     each(x, z, reach, f) { const cx = Math.floor(x / cell), cz = Math.floor(z / cell); for (let i = -reach; i <= reach; i++) for (let j = -reach; j <= reach; j++) { const l = m.get(gk(cx + i, cz + j)); if (l) for (const o of l) if (f(o) === true) return true; } return false; },
-  };
-}
-
-// ======================================================================= ⛰️ معلم: جبل الغابة
-function buildMountain(def, R) {
-  const MX = def.x || 0, MZ = def.z || 0;
-  // ⛰️ الجبل مكبّر ×S بالعرض والطول (نفس انحدار الدروب)، وساحة القمة أوسع بكثير (RP)
-  const S = def.scale || 1.8, B0 = -14, Y = (y) => B0 + S * (y - B0);
-  const RP = 27, HS = Y(95), DECK_A = 0; // نص قطر ساحة القمة (~2300 م²) وارتفاعها، والإطلالة باتجاه الوادي (+x)
-  const RP0 = RP / S;
-  const P2 = (r, a) => [MX + Math.cos(a * D2R) * r, MZ + Math.sin(a * D2R) * r];
-  const rad = (x, z) => Math.hypot(x - MX, z - MZ), ang = (x, z) => Math.atan2(z - MZ, x - MX);
-  function prof(r) { // كتف تحتاني، مصطبة غابة (72–120 م ×S)، ومخروط فوكاني لحد القمة
-    const u = r / S;
-    if (r <= RP + 1) return HS;
-    const up = 40 + 55 * Math.pow(1 - clamp((u - RP0 - 0.6) / (72 - RP0 - 0.6), 0, 1), 1.12);
-    const ter = 36 + 4 * (1 - clamp((u - 72) / 48, 0, 1));
-    const low = 36 * Math.pow(1 - clamp((u - 120) / 60, 0, 1), 1.25) - smooth(180, 230, u) * 14;
-    return Y(lerp(lerp(up, ter, smooth(68, 76, u)), low, smooth(116, 124, u)));
-  }
-  const gullies = [
-    { a: 118.5 * D2R, r0: 108 * S, r1: 190 * S, w: 7.5 * S, depth: 17 * S }, // وادي الجسر الأول (عميق: الوكعة منه خطرة)
-    { a: 101 * D2R, r0: 22 * S, r1: 64 * S, w: 6 * S, depth: 15 * S }, // وادي الجسر الثاني
-    { a: 58 * D2R, r0: 26 * S, r1: 72 * S, w: 4.5 * S, depth: 1.6, water: true }, // الساقية
-  ];
-  const Hbase = (x, z) => {
-    const r = rad(x, z), u = r / S, lx = (x - MX) / S + MX, lz = (z - MZ) / S + MZ;
-    let h = prof(r) + (fbm(lx * 0.028 + 5, lz * 0.028) - 0.5) * 9 * S * smooth(RP + 6, RP + 26, r) * (1 - smooth(200, 260, u) * 0.5) - 3 * smooth(RP + 0.5, RP + 6, r); // الساحة تبرز فوك الراس مثل منصة
-    // حزامين صخر حوالين المخروط: الطريق بس يعبرهم (حتى الطلعة يبقى إلها معنى ويه الحرية)
-    h += 5 * S * smooth(49.5, 47.6, u) * smooth(28, 42, u);
-    h += 4 * S * smooth(27.2, 25.3, u) * smooth(15.5, 21, u);
-    return h;
-  };
-  const Hnat = (x, z) => {
-    const r = rad(x, z);
-    let h = Hbase(x, z);
-    for (const g of gullies) {
-      if (r <= g.r0 || r >= g.r1) continue;
-      const lat = Math.abs(angDiff(g.a, ang(x, z))) * r;
-      if (lat < g.w) h -= g.depth * smooth(g.w, g.w * 0.25, lat) * smooth(g.r0, g.r0 + 4, r) * smooth(g.r1, g.r1 - 4, r);
-    }
-    return h;
-  };
-  // ---------------- شبكة الطرق: نقاط كل 0.8 م بالضبط، بيها الارتفاع ونص العرض والنوع
-  const segs = [];
-  function addPath(way, opts = {}) {
-    const pts = way.map(([r, a]) => { const [x, z] = P2(r, a); return new Vector3(x, 0, z); });
-    const curve = new CatmullRomCurve3(pts, false, 'centripetal');
-    const L = curve.getLength(), n = Math.max(2, Math.ceil(L / 0.8)), out = [];
-    for (let k = 0; k <= n; k++) { const t = curve.getUtoTmapping(k / n), p = curve.getPoint(t); out.push([p.x, p.z, Math.min(pts.length - 2, Math.floor(t * (pts.length - 1)))]); }
-    const seg = { id: segs.length, kind: opts.kind || 'trail', pts: out.map(([x, z, wi]) => ({ x, z, wi, y: 0, hw: opts.hw || 1.35, kind: (opts.kinds && opts.kinds[wi]) || opts.kind || 'trail' })) };
-    const raw = seg.pts.map((p) => Hbase(p.x, p.z));
-    seg.pts.forEach((p, i) => { let s = 0, c = 0; for (let k = -22; k <= 22; k++) { s += raw[clamp(i + k, 0, raw.length - 1)]; c++; } p.y = s / c; });
-    if (opts.y0 != null || opts.y1 != null) {
-      const m = seg.pts.length - 1, a = opts.y0 != null ? opts.y0 - seg.pts[0].y : 0, b = opts.y1 != null ? opts.y1 - seg.pts[m].y : 0;
-      seg.pts.forEach((p, i) => { p.y += lerp(a, b, i / (m || 1)); });
-    }
-    for (const p of seg.pts) if (p.kind === 'ledge') p.hw = 0.72; else if (p.kind === 'bridge') p.hw = 0.62; else if (p.kind === 'stones') p.hw = 0.6;
-    segs.push(seg); return seg;
-  }
-  const sc = (w) => w.map(([r, a]) => [r * S, a]);
-  const A = addPath(sc([[166, 12], [160, 40], [153, 68], [146, 94], [142.5, 114.6], [140, 122.4], [134, 146], [127, 172], [121, 194], [117, 206]]), { kinds: { 4: 'bridge' } });
-  // غابة المتاهة: شبكة 4×7، متاهة ثابتة (ممر صح وطرق مسدودة وحلقتين)
-  const MR = [110, 98, 86, 74].map((r) => r * S), MA = [212, 224, 236, 248, 260, 272, 284];
-  const cellP = (i, j) => P2(MR[i], MA[j]);
-  const cellY = (i, j) => { const [x, z] = cellP(i, j); let s = 0; for (let k = 0; k < 9; k++) s += Hbase(x + Math.cos(k) * 4, z + Math.sin(k) * 4); return s / 9; };
-  const mazeEdges = [], seen = new Set(), mr = rng(77), key = (i, j) => i * 10 + j;
-  (function dfs(i, j) {
-    seen.add(key(i, j));
-    const nb = [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]].filter(([a, b]) => a >= 0 && a < 4 && b >= 0 && b < 7 && !seen.has(key(a, b)));
-    for (let k = nb.length - 1; k > 0; k--) { const q = Math.floor(mr() * (k + 1)); [nb[k], nb[q]] = [nb[q], nb[k]]; }
-    for (const [a, b] of nb) if (!seen.has(key(a, b))) { mazeEdges.push([[i, j], [a, b]]); dfs(a, b); }
-  })(0, 0);
-  mazeEdges.push([[1, 2], [1, 3]], [[2, 4], [3, 4]]);
-  const uniq = new Map(); for (const e of mazeEdges) { const k1 = key(...e[0]) * 100 + key(...e[1]), k2 = key(...e[1]) * 100 + key(...e[0]); if (!uniq.has(k1) && !uniq.has(k2)) uniq.set(k1, e); }
-  const MAZ = [], mazeDeg = new Map();
-  for (const [[i, j], [a, b]] of uniq.values()) {
-    const [x0, z0] = cellP(i, j), [x1, z1] = cellP(a, b), mx = (x0 + x1) / 2 + (mr() - 0.5) * 3, mz = (z0 + z1) / 2 + (mr() - 0.5) * 3;
-    const toRA = (x, z) => [rad(x, z), ((ang(x, z) / D2R) + 360) % 360];
-    const s = addPath([toRA(x0, z0), toRA(mx, mz), toRA(x1, z1)], { kind: 'maze', hw: 1.25, y0: cellY(i, j), y1: cellY(a, b) });
-    s.cells = [[i, j], [a, b]]; MAZ.push(s);
-    for (const c of s.cells) mazeDeg.set(key(...c), (mazeDeg.get(key(...c)) || 0) + 1);
-  }
-  const entrySeg = addPath([[117 * S, 206], [113 * S, 209], [MR[0], MA[0]]], { kind: 'maze', hw: 1.3, y0: A.pts[A.pts.length - 1].y, y1: cellY(0, 0) });
-  const exitSeg = addPath([[MR[3], MA[6]], [70 * S, 287], [66 * S, 292]], { kind: 'maze', hw: 1.3, y0: cellY(3, 6) });
-  const Cw = [[66, 292], [62, 306], [58, 334], [54, 308], [50, 336], [46, 309], [43, 330], [41, 344], [40, 0], [39.3, 16], [38.6, 30], [37.5, 42], [36.6, 53], [35.8, 63], [34.4, 75], [32.4, 86], [31.2, 92], [29.6, 110.5], [27.4, 122], [24, 138], [20, 154]].map(([r, a]) => [r * S, a]).concat([[RP + 0.4, 168]]);
-  const C2 = addPath(Cw, { y0: exitSeg.pts[exitSeg.pts.length - 1].y, kinds: { 7: 'ledge', 8: 'ledge', 9: 'ledge', 12: 'stones', 16: 'bridge' } });
-  { // آخر الطريق يوصل بالضبط لمستوى الساحة، والشديد يصير درج حجر
-    const P = C2.pts; let d = 0;
-    for (let k = P.length - 1; k >= 0; k--) { if (k < P.length - 1) d += Math.hypot(P[k + 1].x - P[k].x, P[k + 1].z - P[k].z); P[k].y = Math.max(P[k].y, HS - d * 0.42); if (d > 60 * S) break; }
-    P[P.length - 1].y = HS;
-    for (let k = Math.max(1, P.length - 80); k < P.length; k++) { const g = (P[k].y - P[k - 1].y) / (Math.hypot(P[k].x - P[k - 1].x, P[k].z - P[k - 1].z) || 1); if (g > 0.24 && P[k].kind === 'trail') { P[k].kind = 'stairs'; P[k].hw = 1.25; } }
-  }
-  // الجسور: خط مستقيم بين الطرفين + ترخية، وألواح ناقصة متباعدة
-  const bridges = [];
-  for (const seg of [A, C2]) {
-    let i = 0;
-    while (i < seg.pts.length) {
-      if (seg.pts[i].kind !== 'bridge') { i++; continue; }
-      let j = i; while (j + 1 < seg.pts.length && seg.pts[j + 1].kind === 'bridge') j++;
-      const a = seg.pts[Math.max(0, i - 1)], b = seg.pts[Math.min(seg.pts.length - 1, j + 1)], n = j - i + 1;
-      const gaps = n > 10 ? [Math.floor(n * 0.3), Math.floor(n * 0.7)] : [Math.floor(n / 2)];
-      for (let k = i; k <= j; k++) { const t = (k - i + 1) / (n + 1), p = seg.pts[k]; p.y = lerp(a.y, b.y, t) - Math.sin(t * Math.PI) * 0.7; p.gap = gaps.includes(k - i); }
-      bridges.push({ seg, i, j, a, b }); i = j + 1;
-    }
-  }
-  const stones = [];
-  for (let k = 0; k < C2.pts.length; k++) {
-    const p = C2.pts[k]; if (p.kind !== 'stones') continue;
-    if (!stones.length || Math.hypot(p.x - stones[stones.length - 1].x, p.z - stones[stones.length - 1].z) > 2.25) {
-      const q = C2.pts[Math.min(k + 1, C2.pts.length - 1)], off = (R() - 0.5) * 0.5, nx = -(q.z - p.z), nz = q.x - p.x, l = Math.hypot(nx, nz) || 1;
-      stones.push({ x: p.x + (nx / l) * off, z: p.z + (nz / l) * off, y: p.y + 0.05, r: 0.72 });
-    }
-  }
-  const ALL = []; for (const s of segs) s.pts.forEach((p, k) => { p.seg = s; p.k = k; ALL.push(p); });
-  const tgrid = makeGrid(4); for (const p of ALL) tgrid.add(p);
-  /** أقرب نقطة طريق، ويفضّل نفس المستوى (حتى ما يخلط بين لفّات الزكزاك) */
-  function nearest(x, z, yRef, reach = 1) {
-    let best = null, bd = Infinity;
-    tgrid.each(x, z, reach, (p) => { const d2 = (p.x - x) ** 2 + (p.z - z) ** 2 + (yRef != null ? Math.max(0, Math.abs(p.y - yRef) - 1.2) ** 2 * 9 : 0); if (d2 < bd) { bd = d2; best = p; } });
-    if (!best) return null;
-    const s = best.seg.pts, q = s[Math.min(best.k + 1, s.length - 1)], o = s[Math.max(best.k - 1, 0)];
-    let d = Math.hypot(x - best.x, z - best.z), y = best.y, tx = q.x - o.x, tz = q.z - o.z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
-    for (const [a, b] of [[o, best], [best, q]]) {
-      const vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz || 1, k = clamp(((x - a.x) * vx + (z - a.z) * vz) / L2, 0, 1);
-      const dd = Math.hypot(x - (a.x + vx * k), z - (a.z + vz * k)); if (dd < d) { d = dd; y = lerp(a.y, b.y, k); }
-    }
-    return { p: best, d, y, tx, tz, side: (x - best.x) * -tz + (z - best.z) * tx };
-  }
-  /** الأرض ويه الطرق محفورة بجنب الجبل */
-  let carve = null; // 🏔️ طريق القمة (يتحط بعد ما تنبني الجزيرة): يحفر بالأرض الطبيعية، والدروب تبقى فوكه بمستواها
-  function H(x, z) {
-    const r = rad(x, z);
-    const h0 = carve ? carve(x, z, Hnat(x, z)) : Hnat(x, z);
-    if (r < RP + 1.5) return lerp(h0, HS, smooth(RP + 1.5, RP + 0.3, r));
-    if (r > 200 * S) return h0;
-    let h = h0;
-    const q = nearest(x, z, null, 2);
-    if (q && q.d < q.p.hw + 3.2) {
-      const k = q.p.kind;
-      if (k === 'bridge') { /* الوادي يبقى تحت الجسر */ }
-      else if (k === 'stones') h = Math.min(h, q.y - 0.55);
-      else {
-        h = lerp(h, q.y - 0.04, smooth(q.p.hw + 3.2, q.p.hw + 0.5, q.d));
-        if (k === 'ledge') { const dOut = q.d - q.p.hw; if (dOut > 0) { if (r > rad(q.p.x, q.p.z)) h = Math.min(h, q.y - smooth(0, 2.2, dOut) * 11 * S); else h = Math.max(h, q.y + smooth(0.3, 2.4, dOut) * 4.5 * S); } }
-      }
-    }
-    return h;
-  }
-  // ---------------- نقاط الاستراحة قبل كل تحدي
-  const rest = [];
-  const firstKind = (seg, kind) => seg.pts.findIndex((p) => p.kind === kind);
-  const cpAt = (seg, k, name) => { const p = seg.pts[clamp(k, 0, seg.pts.length - 1)], q = seg.pts[clamp(k + 6, 0, seg.pts.length - 1)]; const c = { id: 'cp' + rest.length, x: p.x, z: p.z, y: p.y, name, face: Math.atan2(q.z - p.z, q.x - p.x), flag: true }; rest.push(c); return c; };
-  cpAt(A, 3, 'سفح الجبل'); cpAt(A, firstKind(A, 'bridge') - 7, 'قبل الجسر'); cpAt(A, A.pts.length - 2, 'باب غابة المتاهة');
-  cpAt(C2, 4, 'طلعة الزكزاك'); cpAt(C2, firstKind(C2, 'ledge') - 6, 'قبل حافة الجرف'); cpAt(C2, firstKind(C2, 'stones') - 5, 'قبل الساقية'); cpAt(C2, firstKind(C2, 'bridge') - 6, 'قبل الجسر الثاني');
-  const lastP = C2.pts[C2.pts.length - 1], ENTRY_A = ang(lastP.x, lastP.z);
-  rest.push({ id: 'summit', x: MX - 3, z: MZ + 3, y: HS, name: 'ساحة القمة', face: 0, flag: false, plaza: true });
-  // ---------------- لافتات المتاهة (بس على الطريق الصح، وبعض المفترقات بلا لافتة) وجذوع النهايات المسدودة
-  const signs = [], logs = [];
-  {
-    const adj = new Map(); for (const s of MAZ) { const [u, v] = s.cells.map((c) => key(...c)); for (const [a, b] of [[u, v], [v, u]]) { if (!adj.has(a)) adj.set(a, []); adj.get(a).push(b); } }
-    const start = key(0, 0), goal = key(3, 6), prev = new Map([[start, -1]]), qq = [start], next = new Map();
-    while (qq.length) { const u = qq.shift(); if (u === goal) break; for (const v of adj.get(u) || []) if (!prev.has(v)) { prev.set(v, u); qq.push(v); } }
-    for (let v = goal; prev.get(v) !== -1 && prev.has(v); v = prev.get(v)) next.set(prev.get(v), v);
-    let n = 0;
-    for (const [u, v] of next) {
-      if ((mazeDeg.get(u) || 0) < 3 || n++ % 3 === 2) continue;
-      const [x0, z0] = cellP(Math.floor(u / 10), u % 10), [x1, z1] = cellP(Math.floor(v / 10), v % 10), a = Math.atan2(z1 - z0, x1 - x0);
-      const sx = x0 + Math.cos(a + 0.9) * 1.9, sz = z0 + Math.sin(a + 0.9) * 1.9;
-      signs.push({ x: sx, z: sz, a, text: '⬅ للقمة' });
-    }
-    for (const [k, deg] of mazeDeg) { if (deg !== 1 || k === start || k === goal) continue; const [x, z] = cellP(Math.floor(k / 10), k % 10); logs.push({ x, z, a: R() * TAU }); }
-  }
-  // ---------------- العملات: على الطريق، وكنز بنهايات المتاهة المسدودة
-  const coins = [];
-  for (const s of [A, C2]) for (let k = 8; k < s.pts.length - 4; k += 17) { const p = s.pts[k]; if (p.kind === 'trail') coins.push({ x: p.x, y: p.y + 0.9, z: p.z }); }
-  for (const lg of logs) { const q = nearest(lg.x, lg.z, null, 2); if (!q) continue; for (let i = 0; i < 4; i++) { const pp = q.p.seg.pts[clamp((q.p.k + (i - 1.5) * 2) | 0, 0, q.p.seg.pts.length - 1)]; coins.push({ x: pp.x, y: pp.y + 0.9, z: pp.z }); } }
-  // ---------------- بيوت الحيوانات
-  const homeAt = (seg, k) => { const p = seg.pts[clamp(k, 0, seg.pts.length - 1)]; return { x: p.x, z: p.z, y: p.y }; };
-  const kA = Math.floor(A.pts.length * 0.22), kL = firstKind(C2, 'ledge');
-  const beasts = [
-    { kind: 'wolf', home: homeAt(A, kA) }, { kind: 'wolf', home: homeAt(A, kA + 4), ox: 1.5 },
-    { kind: 'wolf', home: homeAt(C2, kL - 26) }, { kind: 'wolf', home: homeAt(C2, kL - 22), ox: 1.2 },
-    { kind: 'boar', home: homeAt(MAZ[Math.floor(MAZ.length * 0.4)], 10) }, { kind: 'boar', home: homeAt(MAZ[Math.floor(MAZ.length * 0.75)], 10) },
-  ];
-  // ---------------- الساحة: فعاليات، ناس، وعوائق
-  // ---------------- 🏔️ ساحة القمة الكبيرة: نافورة بالنص وحلقة ورد، بازار أبو جاسم (شرق)، چايخانة وناسها (غرب)، جرس عند وصول الدرب،
-  // علم، إطلالة وتلسكوب صوب الوادي (شمال)، فوانيس وحبال ضوايات، صنوبر، ومدخل طريق السيارات وموقف (جنوب غرب)
-  const pz = (a, r) => [MX + Math.cos(a * D2R) * r, MZ + Math.sin(a * D2R) * r];
-  const ROAD_A = 222 * D2R, kioskA = 300, PR = { kiosk: 18.6, bell: 15.5, flag: 21.5, bench: 10.6, bed: 6.6, lamp: 21.8, pine: 24.4, fountain: 3.6 };
-  const [kx, kz] = pz(kioskA, PR.kiosk);
-  const meet = pz(288, 13.6), bell = pz(142, PR.bell), flag = pz(334, PR.flag);
-  const plaza = {
-    x: MX, z: MZ, RP, HS, DECK_A, ENTRY_A, ROAD_A, kioskA, kiosk: [kx, kz], meet, bell, flag, R: PR,
-    benches: [24, 112, 158, 196, 252, 336], beds: [0, 45, 90, 135, 180, 225, 270, 315], lamps: [30, 75, 118, 165, 200, 244, 282, 320], pines: [48, 100, 150, 186, 258, 314],
-    guests: [
-      { a: 296, r: 14.9, look: meet, kind: 'tea' }, { a: 281, r: 14.9, look: meet, kind: 'tea' }, { a: 289, r: 11.9, look: meet, kind: 'tea' },
-      { a: 307, r: 15.6, look: [kx, kz], kind: 'stand' }, { a: 352, r: 23.8, look: pz(352, 80), kind: 'view' }, { a: 8, r: 24, look: pz(8, 80), kind: 'view' },
-    ],
-    parking: { a: 222, r: 20.5, n: 3 },
-    scope: [MX + RP + 3.9, MZ],
-    inter: [
-      { id: 'tea', x: kx - Math.cos(kioskA * D2R) * 2.1, z: kz - Math.sin(kioskA * D2R) * 2.1, r: 2.3, label: '☕ اشرب شاي' },
-      { id: 'chat', x: meet[0], z: meet[1], r: 2.2, label: '🗣️ سولف وياهم' },
-      { id: 'bell', x: MX + (bell[0] - MX) * 0.9, z: MZ + (bell[1] - MZ) * 0.9, r: 2.2, label: '🔔 دك الجرس' },
-      { id: 'scope', x: MX + RP + 3.1, z: MZ, r: 1.8, label: '🔭 باوع بالتلسكوب' },
-      { id: 'fountain', x: MX, z: MZ, r: PR.fountain + 1.2, label: '🪙 ارمِ عملة بالنافورة' },
-    ],
-  };
-  const coll = [];
-  coll.push({ x: MX, z: MZ, r: PR.fountain, tall: 1 });
-  for (const k of [-1.1, 0, 1.1]) coll.push({ x: kx + Math.cos(kioskA * D2R + Math.PI / 2) * k, z: kz + Math.sin(kioskA * D2R + Math.PI / 2) * k, r: 1.05 });
-  { const btx = -Math.sin(142 * D2R), btz = Math.cos(142 * D2R); coll.push({ x: bell[0] + btx * 0.9, z: bell[1] + btz * 0.9, r: 0.25 }, { x: bell[0] - btx * 0.9, z: bell[1] - btz * 0.9, r: 0.25 }); }
-  coll.push({ x: flag[0], z: flag[1], r: 0.3 });
-  for (const d of plaza.beds) { const [x, z] = pz(d, PR.bed); coll.push({ x, z, r: 0.95 }); }
-  for (const d of plaza.benches) { const [x, z] = pz(d, PR.bench), tx = -Math.sin(d * D2R), tz = Math.cos(d * D2R); coll.push({ x, z, r: 0.75 }, { x: x + tx * 0.8, z: z + tz * 0.8, r: 0.5 }, { x: x - tx * 0.8, z: z - tz * 0.8, r: 0.5 }); }
-  for (const g of plaza.guests) { const [x, z] = pz(g.a, g.r); coll.push({ x, z, r: 0.42 }); }
-  for (const d of plaza.pines) { const [x, z] = pz(d, PR.pine); coll.push({ x, z, r: 0.5, tall: 1 }); }
-  for (const d of plaza.lamps) { const [x, z] = pz(d, PR.lamp); coll.push({ x, z, r: 0.18 }); }
-  { // عوائق اللمسات: أعمدة مظلة المجلس، أعمدة خيمة البازار وشوالات البهارات، أعمدة قوس المدخل، الرجم، وأحواض السرو
-    const at = (a, r, u, v) => { const [x, z] = pz(a, r), ry = -a * D2R; return [x + Math.cos(ry) * u + Math.sin(ry) * v, z - Math.sin(ry) * u + Math.cos(ry) * v]; };
-    for (const [u, v] of [[-2.8, -1.9], [-2.8, 1.9], [2.8, -1.9], [2.8, 1.9]]) { const [x, z] = at(288, 13.6, u, v); coll.push({ x, z, r: 0.18 }); }
-    { const ry = -84 * D2R + Math.PI / 2; const [tx, tz] = pz(84, 23.2); for (const [u, v] of [[-3.5, -2.4], [3.5, -2.4], [-3.5, 2.4], [3.5, 2.4], [0, -2.5], [0, 2.5]]) coll.push({ x: tx + Math.cos(ry) * u + Math.sin(ry) * v, z: tz - Math.sin(ry) * u + Math.cos(ry) * v, r: 0.16 }); }
-    for (let k = 0; k < 6; k++) { const [x, z] = at(84, 23.2, -3.6, -(-2.6 + k * 1.05)); coll.push({ x, z, r: 0.36 }); }
-    { const ra = ROAD_A, tx = -Math.sin(ra), tz = Math.cos(ra); for (const sd of [-1, 1]) coll.push({ x: MX + Math.cos(ra) * (RP - 0.2) + tx * sd * 5.2, z: MZ + Math.sin(ra) * (RP - 0.2) + tz * sd * 5.2, r: 0.6, tall: 1 }); }
-    { const [x, z] = pz(348, RP - 2.6); coll.push({ x, z, r: 0.65 }); }
-    for (const [a, r] of [[160, RP - 2.2], [176, RP - 2.2], [-9, RP - 1.8], [9, RP - 1.8]]) { const [x, z] = pz(a, r); coll.push({ x, z, r: 0.55 }); }
-  }
-  // سور الساحة (حجر واطي متصل): فتحات بس للدرب، والإطلالة، وطريق السيارات
-  const wallN = Math.round((TAU * RP) / 1.45);
-  plaza.wallN = wallN;
-  for (let i = 0; i < wallN; i++) { const a = (i / wallN) * TAU; if (Math.abs(angDiff(a, ENTRY_A)) < 0.1 || Math.abs(angDiff(a, DECK_A)) < 0.09 || Math.abs(angDiff(a, ROAD_A)) < 0.19) continue; coll.push({ x: MX + Math.cos(a) * (RP - 0.1), z: MZ + Math.sin(a) * (RP - 0.1), r: 0.62, wall: 1 }); }
-  // صخور جدار حافة الجرف
-  const ledgeRocks = [];
-  for (const p of ALL) if (p.kind === 'ledge' && p.k % 2 === 0) {
-    const q = p.seg.pts[Math.min(p.k + 1, p.seg.pts.length - 1)], o = p.seg.pts[Math.max(p.k - 1, 0)], tx = q.x - o.x, tz = q.z - o.z, l = Math.hypot(tx, tz) || 1;
-    let nx = -tz / l, nz = tx / l; if (rad(p.x + nx, p.z + nz) > rad(p.x, p.z)) { nx = -nx; nz = -nz; }
-    const sz = 0.9 + hash2(p.k, 1) * 0.8;
-    ledgeRocks.push({ p, nx, nz, sz });
-    coll.push({ x: p.x + nx * (p.hw + sz), z: p.z + nz * (p.hw + sz), r: sz * 0.8, tall: 1 });
-  }
-  for (const lg of logs) coll.push({ x: lg.x, z: lg.z, r: 0.9 });
-  const stream = gullies[2];
-  const inMaze = (x, z) => { const r = rad(x, z), a = ((ang(x, z) / D2R) + 360) % 360; return r > 66 * S && r < 122 * S && a > 203 && a < 293; };
-  return {
-    id: def.id || 'M1', x: MX, z: MZ, RP, HS, DECK_A, ENTRY_A, rad, ang, P2, prof, gullies, stream, Hbase, Hnat, H, segs, ALL, A, C2, MAZ, entrySeg, exitSeg, cellP, key,
-    nearest, bridges, stones, rest, signs, logs, coins, beasts, plaza, coll, ledgeRocks, inMaze, foot: 200 * S, edge: 245 * S, S, B0, setCarve: (f) => { carve = f; },
   };
 }
 
@@ -309,20 +64,16 @@ export const NATTA_MAP = NATTA_ISLAND;
 export function buildGeo(map = NATTA_ISLAND) {
   const R = rng(map.seed || 1);
   const HALF = map.half || 500;
-  const M = buildMountain(map.features.find((f) => f.type === 'mountain'), R);
+  const M = buildMountain(map.features.find((f) => f.type === 'mountain')); // ⛰️ جبل الهيبة (mountain.js)
   const vdef = map.features.find((f) => f.type === 'valley');
   const I = buildIsland(map, M, vdef); // 🏝️ الجزيرة: الساحل والجبال والأنهار والمناطق والطرق والمباني
   const SEA = I.SEA;
-  M.setCarve((x, z, h) => SEA + I.pavedCarve(x, z, h - SEA));
+  M.HS = SEA + M.SUMMIT_A; // y ساحة القمة
+  if (M.plaza) M.plaza.y = SEA + M.plaza.a;
   const V = buildValley({ ...vdef, floor: SEA + I.A(I.valley.x, I.valley.z) - 21 }); // الوادي محفور بمصطبته على كتف الجبل
   const plains = (x, z) => I.H(x, z); // برّة المخروط: أرض الجزيرة
   function H(x, z) {
-    const r = M.rad(x, z);
-    let h;
-    if (r < M.edge) { // المخروط: الأرض الطبيعية محفورة لطريق القمة، والدروب فوكها
-      const hm = M.H(x, z);
-      h = r > M.foot ? lerp(hm, plains(x, z), smooth(M.foot, M.edge, r)) : hm;
-    } else h = plains(x, z);
+    let h = plains(x, z); // (الجبل صار جزء من الجزيرة نفسها)
     const v = V.Hv(x, z); if (v < h) { const pv = I.nearPaved(x, z); h = pv && pv.d < pv.hw + 6 ? lerp(h, v, smooth(pv.hw + 1.5, pv.hw + 6, pv.d)) : v; } // الوادي ما يحفر تحت الطريق المعبّد
     return h;
   }
@@ -332,19 +83,14 @@ export function buildGeo(map = NATTA_ISLAND) {
   const cgrid = makeGrid(4), colliders = [];
   const addColl = (c) => { colliders.push(c); cgrid.add(c); return c; };
   for (const c of M.coll) addColl(c);
+  // ⛰️ ساحة الچنار والقمة: عوائقها وتفاعلاتها (التلسكوب، الشاي، العين)
+  M.sites = mountainSites(M, H); for (const c of M.sites.coll) addColl(c);
+  if (M.sites.plaza) { const L = M.sites.plaza; M.plaza.inter = L.inter; M.scope = { x: L.scope.x, y: L.y + 1.45, z: L.scope.z, yaw: L.scope.yaw }; }
+  for (const b of M.sites.summit.boulders) addColl({ x: b.x, z: b.z, r: b.s * 0.75, tall: 1 });
 
   // ---------------- الغطاء النباتي (مشترك: المحاكاة تحتاج الجذوع، والرسم يحتاج الأماكن)
   const veg = { pineA: [], pineB: [], oak: [], hedge: [], bush: [], rock: [], palm: [[], [], []], fruit: [[], [], []], boulder: [], vbush: [], vrock: [], rim: [] };
-  const clearOfTrail = (x, z, extra) => { if (M.rad(x, z) < M.RP + 3) return false; const q = M.nearest(x, z, null, 2); if (q && q.d < q.p.hw + extra) return false; for (const c of M.rest) if (Math.hypot(x - c.x, z - c.z) < 4.6) return false; return true; };
-  // سياج المتاهة: شجيرات كثيفة ما تنعبر (والممرات بس مفتوحة)، وشجر عالي فوكها
-  for (let x = -125 * M.S; x <= 125 * M.S; x += 1.25) for (let z = -125 * M.S; z <= 125 * M.S; z += 1.25) {
-    const jx = M.x + x + (R() - 0.5) * 0.4, jz = M.z + z + (R() - 0.5) * 0.4;
-    if (!M.inMaze(jx, jz) || !clearOfTrail(jx, jz, 0.75)) continue;
-    const y = H(jx, jz);
-    veg.hedge.push({ x: jx, y: y - 0.1, z: jz, ry: R() * TAU, s: 0.95 + R() * 0.45 });
-    addColl({ x: jx, z: jz, r: 0.62, hedge: 1 });
-    if (R() < 0.16 && clearOfTrail(jx, jz, 2.2)) { const it = { x: jx, y: y - 0.15, z: jz, ry: R() * TAU, s: 0.85 + R() * 0.4 }; (R() < 0.5 ? veg.pineA : veg.oak).push(it); }
-  }
+  const clearOfTrail = () => true; // (الجبل الجديد بلا دروب مشي ولا متاهة)
   // الوادي: نخل، شجر فاكهة، شجيرات، صخور (بإحداثيات محلية ← العالم)
   {
     const vr = rng(20261123), W = (lx, lz) => [V.x + lx, V.z + lz];
@@ -409,9 +155,26 @@ export function buildGeo(map = NATTA_ISLAND) {
   const VC = 32, vcells = new Map(), vseed = (map.seed || 1) * 2654435761;
   const inValleyBox = (x, z) => { const lx = x - V.x, lz = z - V.z; return lx > -66 && lx < V.VL + 30 && Math.abs(lz) < 46; };
   const coverNear2 = (x, z) => { for (const c of cover) if (Math.abs(c.x - x) < 4.5 && Math.abs(c.z - z) < 4.5) return true; return false; };
+  // 🌳 شجر مزروع بالتصميم: على سفوح طريق الجبل (أنواع حسب الارتفاع) و«ساحة الچنار» (چنارات كبيرة تضلّل الساحة)
+  const PLANTED = new Map();
+  { const PR = rng(0x7EE5), road = I.pavedRoads.find((r) => r.cls === 'summit');
+    const addT = (t, x, z, s) => { const k = gk(Math.floor(x / VC), Math.floor(z / VC)); let l = PLANTED.get(k); if (!l) PLANTED.set(k, l = []); if (l.some((o) => Math.hypot(o.x - x, o.z - z) < 9)) return; l.push({ t, x, z, s, ry: PR() * TAU }); };
+    if (M.plaza) { const P = M.plaza; for (const da of [-1.95, -1.0, 0, 1.0, 1.95]) { const a = P.face + Math.PI + da, rr = P.r - 8 + (Math.abs(da) > 1.5 ? 2 : 0); addT('chenar', P.x + Math.cos(a) * rr, P.z + Math.sin(a) * rr, 1.0 + PR() * 0.12); } }
+    if (road) for (let i = 4; i < road.pts.length - 4; i += 3) {
+      const p = road.pts[i], mr = M.rad(p.x, p.z); if (mr > M.edge - 20 || mr < M.RP + 45) continue;
+      const a = road.pts[i - 1], b = road.pts[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
+      for (const sd of [-1, 1]) {
+        if (PR() < 0.45) continue;
+        const off = road.hw + 6.5 + PR() * 10, x = p.x + nx * sd * off + (PR() - 0.5) * 4, z = p.z + nz * sd * off + (PR() - 0.5) * 4;
+        const q = I.nearPaved(x, z); if (q && q.d < q.hw + 5.5) continue; if (M.plaza && Math.hypot(x - M.plaza.x, z - M.plaza.z) < M.plaza.r + 6) continue;
+        const alt = H(x, z) - SEA; if (alt > 800 || slope(x, z) > 1.5) continue;
+        const u = PR(), t = alt < 330 ? (u < 0.28 ? 'chenar' : u < 0.52 ? 'oak' : u < 0.72 ? 'cherry' : u < 0.86 ? 'pomegranate' : 'pine') : alt < 600 ? (u < 0.42 ? 'oak' : u < 0.62 ? 'cherry' : 'pine') : 'pine';
+        addT(t, x, z, (SPECIES[t] ? SPECIES[t].scale : 1) * (t === 'pine' ? 0.8 + PR() * 0.35 : 0.85 + PR() * 0.3));
+      } } }
   function vegCell(ci, cj) {
     const key = gk(ci, cj); let c = vcells.get(key); if (c) return c;
     c = { ci, cj, x: (ci + 0.5) * VC, z: (cj + 0.5) * VC, items: [], colls: [], on: false };
+    for (const p of PLANTED.get(key) || []) { const SPc = SPECIES[p.t]; c.items.push({ t: p.t, x: p.x, y: H(p.x, p.z) - 0.12, z: p.z, s: p.s, ry: p.ry }); c.colls.push({ x: p.x, z: p.z, r: (SPc ? SPc.coll : p.t === 'pine' ? 0.34 : 0.45) * p.s, tall: 1, tree: 1 }); }
     const r = rng(((ci * 73856093) ^ (cj * 19349663) ^ vseed) >>> 0);
     const x0 = ci * VC, z0 = cj * VC;
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
@@ -425,10 +188,10 @@ export function buildGeo(map = NATTA_ISLAND) {
       if (a < 0.35) continue;
       const sl = Math.hypot(H(x + 1.5, z) - y, H(x, z + 1.5) - y) / 1.5;
       const fl = I.flora(x, z, a, I.coastS(x, z), sl);
-      if (mr < M.edge + 5 && y > M.B0 + 74 * M.S) fl.t *= 0.35; // راس المخروط صخري
       fl.t *= fl.t > 0.6 ? 0.2 : 0.15; fl.b *= 0.6; // 🌳 شجر أقل بكثير (حتى الغابات): السيارة تمشي براحة، والحشيش والزهور تملّي المكان
-      if (M.rad(x, z) < M.edge + 300) fl.t *= 0.55; // سفوح الجبل: مفتوحة للتسلّق والكمائن
-      if (roll < fl.t && (c.nTree || 0) < 3 && !c.colls.some((o) => o.tree && Math.hypot(o.x - x, o.z - z) < 9)) { // بالخلية (32 م) 3 شجرات بالأكثر، وبيناتهن 9 م
+      if (mr < M.edge) fl.t = Math.min(1, fl.t * 2.6); // ⛰️ سفوح الجبل: غابة مفتوحة (بلوط زاگروس تحت وصنوبر فوك — island.flora)
+      const onM = mr < M.edge; // ⛰️ الجبل: غابة أكثف (5 بالخلية و7 م بين الشجرات)
+      if (roll < fl.t && (c.nTree || 0) < (onM ? 5 : 3) && !c.colls.some((o) => o.tree && Math.hypot(o.x - x, o.z - z) < (onM ? 7 : 9))) { // بالخلية (32 م) 3 شجرات بالأكثر، وبيناتهن 9 م
         c.nTree = (c.nTree || 0) + 1;
         let w = fl.pine + fl.oak + fl.palm + fl.olive; for (const id of SPECIES_IDS) w += fl[id] || 0; w = w || 1; let u = sp * w, t = 'olive';
         if ((u -= fl.pine) < 0) t = 'pine'; else if ((u -= fl.oak) < 0) t = 'oak'; else if ((u -= fl.palm) < 0) t = 'palm'; else if ((u -= fl.olive) < 0) t = 'olive'; else for (const id of SPECIES_IDS) if ((u -= fl[id] || 0) < 0) { t = id; break; }
@@ -438,7 +201,7 @@ export function buildGeo(map = NATTA_ISLAND) {
       } else if (roll < fl.t + fl.b) c.items.push({ t: 'bush', x, y, z, s: 0.7 + sc * 0.9, ry });
       else if (roll < fl.t + fl.b + fl.rock) {
         const big = sc > 0.7, k = big ? 1.6 + sp * 2.4 : 0.5 + sp * 0.9;
-        c.items.push({ t: big ? 'boulder' : 'rock', x, y: y - k * 0.25, z, s: k, ry, rx: sp * 3, rz: sc * 3 });
+        c.items.push({ t: big ? 'boulder' : 'rock', x, y: y - k * (0.25 + 0.55 * Math.min(sl, 1.3)), z, s: k, ry, rx: sp * 3, rz: sc * 3 });
         if (k > 1.1) c.colls.push({ x, z, r: k * 0.5 });
       }
     }
@@ -575,7 +338,7 @@ export function buildGeo(map = NATTA_ISLAND) {
     if (best.gap && Math.abs(al) < 0.32) return { hole: true, p: best, tx, tz, lat };
     return { y: lerp(best.y, nb.y, clamp(Math.abs(al) / 0.8, 0, 1)), p: best, tx, tz, lat };
   }
-  const deck = { x0: M.x + M.RP - 1, x1: M.x + M.RP + 4.35, z0: M.z - 1.65, z1: M.z + 1.65, y: M.HS + 0.09 };
+  const deck = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, y: -1e9 }; // (سطيحة التلسكوب القديمة انشالت)
   /** أعلى سطح تكدر توكف عليه تحت (أو قريب من) ارتفاعك: الأرض أو جسر أو حجرة أو السطيحة */
   function surfaceAt(x, z, yRef, air) {
     let y = H(x, z), kind = null, plat = null;
@@ -615,10 +378,7 @@ export function buildGeo(map = NATTA_ISLAND) {
   function water(x, z, y) {
     const [lx, lz] = V.toL(x, z);
     if (lx > -6 && lx < V.VL + 6 && Math.abs(lz - V.riverZ(lx)) < 0.95) { const lv = V.waterLevel(lx); if (y < lv + 0.3) return { kind: 'river', level: lv }; }
-    const g = M.stream, r = M.rad(x, z);
-    if (r > M.edge) return I.water(x, z, y);
-    if (r > g.r0 + 1 && r < g.r1 - 1) { const lat = Math.abs(angDiff(g.a, M.ang(x, z))) * r; if (lat < 2.1) { const lv = M.Hnat(x, z) + 0.5; if (y < lv + 0.25) return { kind: 'torrent', level: lv, dx: Math.cos(g.a), dz: Math.sin(g.a) }; } }
-    return null;
+    return I.water(x, z, y);
   }
   /** نطلّع الدايرة من العوائق (يرجّع الموقع الجديد) */
   let cstamp = 0;
@@ -645,60 +405,12 @@ export function buildGeo(map = NATTA_ISLAND) {
     return [clamp(x, -HALF + 3, HALF - 3), clamp(z, -HALF + 3, HALF - 3)];
   }
   const tallNear = (x, z, f) => cgrid.each(x, z, 1, (c) => c.tall && f(c));
+  // ⛰️ استراحات الجبل: ساحة القمة، وساحة الچنار (إذا موجودة)
+  M.rest.push({ id: 'summit', x: M.x - 6, z: M.z + 4, y: M.HS, name: 'قمة الهيبة', face: 0, flag: false, plaza: true });
+  if (M.plaza) M.rest.push({ id: 'chenar', x: M.plaza.x, z: M.plaza.z, y: M.plaza.y, name: 'ساحة الچنار', face: M.plaza.face || 0, flag: false });
   const restPoints = [...I.rest.map((p) => ({ ...p, y: H(p.x, p.z) })), ...M.rest, ...V.rest]; // أول وحدة = ساحة الفجر (البداية)
 
-  // ---------------- 🚡 حبال منزلقة من قمة السحاب (نزول بس: الطلعة تبقى التحدي)
-  const D2R2 = Math.PI / 180, zoneXZ = (id) => { const z = I.zones.find((q) => q.id === id); return [z.x, z.z]; };
-  const ZIP_DEFS = [
-    { id: 'fajr', name: 'حبل الفجر', icon: '🌅', a: 20, to: [I.fajr.x - 330, I.fajr.z + 110] },
-    { id: 'valley', name: 'حبل الوادي', icon: '🦌', a: 128, to: [V.x - 120, V.z - 60] },
-    { id: 'huts', name: 'حبل الحطّابين', icon: '🪓', a: 270, to: (([x, z]) => [x + 70, z + 40])(zoneXZ('huts')) },
-  ];
-  const zips = ZIP_DEFS.map((d, i) => {
-    const a = d.a * D2R2, S0 = { x: M.x + Math.cos(a) * (M.RP + 1.6), y: M.HS + 4.6, z: M.z + Math.sin(a) * (M.RP + 1.6) };
-    const ex = d.to[0], ez = d.to[1], E = { x: ex, y: H(ex, ez) + 4.4, z: ez };
-    // الحبل يتقسّم لأجزاء: إذا قرّب من الأرض نحط برج 12 م (مثل الحبال الطويلة الحقيقية)
-    const pts = [S0, E], spanAt = (A, B, t, sag) => ({ x: lerp(A.x, B.x, t), y: lerp(A.y, B.y, t) - sag * 4 * t * (1 - t), z: lerp(A.z, B.z, t) });
-    for (let it = 0; it < 6; it++) {
-      let worst = null;
-      for (let k = 0; k < pts.length - 1; k++) { const A = pts[k], B = pts[k + 1], L = Math.hypot(B.x - A.x, B.z - A.z), sag = L * 0.01; for (let q = 1; q < 40; q++) { const t = q / 40, p = spanAt(A, B, t, sag), c = p.y - 3.4 - H(p.x, p.z); if (!worst || c < worst.c) worst = { c, k, t, p }; } }
-      if (worst.c > 0) break;
-      const T = { x: worst.p.x, z: worst.p.z, tower: true }; T.y = H(T.x, T.z) + 12;
-      pts.splice(worst.k + 1, 0, T);
-    }
-    const segs = []; let L = 0;
-    for (let k = 0; k < pts.length - 1; k++) { const A = pts[k], B = pts[k + 1], l = Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z); segs.push({ A, B, s0: L, l, sag: Math.hypot(B.x - A.x, B.z - A.z) * 0.01 }); L += l; }
-    const ux = (E.x - S0.x) / Math.hypot(E.x - S0.x, E.z - S0.z), uz = (E.z - S0.z) / Math.hypot(E.x - S0.x, E.z - S0.z);
-    const z = { i, ...d, S: S0, E, pts, segs, L, ux, uz, stand: { x: M.x + Math.cos(a) * (M.RP - 1.9), z: M.z + Math.sin(a) * (M.RP - 1.9) }, end: { x: ex - ux * 2.5, z: ez - uz * 2.5 } };
-    z.at = (s) => { s = clamp(s, 0, L); let g = segs[segs.length - 1]; for (const q of segs) if (s <= q.s0 + q.l) { g = q; break; } const t = clamp((s - g.s0) / g.l, 0, 1), p = spanAt(g.A, g.B, t, g.sag); p.t = s / L; return p; };
-    let clear = 1e9; for (let k = 1; k < 200; k++) { const p = z.at((k / 200) * L); clear = Math.min(clear, p.y - 2.2 - H(p.x, p.z)); } z.clear = clear;
-    return z;
-  });
-
-  // ---------------- 🧗 نقاط تسلّق بالحبل: على الجروف (أحزمة الصخر بالمخروط، جروف الجبل، حافة الهضبة)
-  const anchors = [];
-  function findCliff(cx, cz, th, r0, r1) { // نمشي من برّه (r1) لجوّه (r0) ونلگه أشد نزلة
-    const c = Math.cos(th), sn = Math.sin(th); let best = null, bs = 0;
-    for (let r = r1; r > r0; r -= 1) { const h1 = H(cx + c * r, cz + sn * r), h0 = H(cx + c * (r - 1), cz + sn * (r - 1)), g = h0 - h1; if (g > bs) { bs = g; best = r; } }
-    if (!best || bs < 0.9) return null;
-    let rb = best + 1; while (rb < r1 && H(cx + c * rb, cz + sn * rb) - H(cx + c * (rb + 1), cz + sn * (rb + 1)) > 0.55) rb++;
-    let rt = best - 1; while (rt > r0 && H(cx + c * (rt - 1), cz + sn * (rt - 1)) - H(cx + c * rt, cz + sn * rt) > 0.55) rt--;
-    rb += 1.6; rt -= 1.8;
-    const bot = { x: cx + c * rb, z: cz + sn * rb }, top = { x: cx + c * rt, z: cz + sn * rt };
-    bot.y = H(bot.x, bot.z); top.y = H(top.x, top.z);
-    if (top.y - bot.y < 2.4 || slope(top.x, top.z) > 1.0 || slope(bot.x, bot.z) > 1.0) return null;
-    { const pv = I.nearPaved(bot.x, bot.z), pt = I.nearPaved(top.x, top.z); if ((pv && pv.d < pv.hw + 6) || (pt && pt.d < pt.hw + 6)) return null; }
-    if (M.rad(bot.x, bot.z) < M.edge + 5 && (!clearOfTrail(bot.x, bot.z, 1) || !clearOfTrail(top.x, top.z, 1))) return null;
-    return { bot, top, h: top.y - bot.y };
-  }
-  const tryAnchor = (cx, cz, deg, r0, r1, name) => { const q = findCliff(cx, cz, deg * D2R2, r0, r1); if (q) anchors.push({ i: anchors.length, name, ...q }); };
-  for (const d of [35, 140, 215, 320, 250]) tryAnchor(M.x, M.z, d, 43 * M.S, 54 * M.S, 'حزام الصخر');
-  for (const d of [70, 190, 300, 250]) tryAnchor(M.x, M.z, d, 21 * M.S, 31 * M.S, 'الحزام العالي');
-  // ⛰️ الجبل يتصعد من كل الجهات: حبال إضافية بالحزامين كل 30° تقريباً (إذا اكو جرف يناسب)
-  { const near = (d, r) => anchors.some((a) => Math.abs(((Math.atan2(a.bot.z - M.z, a.bot.x - M.x) / D2R2 - d + 540) % 360) - 180) < 14 && Math.abs(M.rad(a.bot.x, a.bot.z) - r) < 25 * M.S);
-    for (let d = 0; d < 360; d += 30) { if (!near(d, 48 * M.S)) tryAnchor(M.x, M.z, d + 7, 41 * M.S, 56 * M.S, 'حزام الصخر'); if (!near(d + 15, 26 * M.S)) tryAnchor(M.x, M.z, d + 15, 20 * M.S, 33 * M.S, 'الحزام العالي'); } }
-  for (const b of [[0.95, 760], [-2.2, 900], [2.4, 640], [-0.45, 1200], [1.9, 1300], [-1.45, 560]]) tryAnchor(M.x, M.z, b[0] / D2R2, b[1] - 30, b[1] + 30, 'جرف الجبل');
-  { const P = I.plateau; for (const d of [-60, 30, 150, 210]) tryAnchor(P.x, P.z, d, P.r - 140, P.r + 150, 'جرف الهضبة'); }
+  const zips = [], anchors = []; // (الحبال المنزلقة ونقاط التسلّق القديمة انشالت: الجبل يتصعد بطريقه اللولبي)
   // ---------------- 🪨 غطاء السفوح جنب طريق القمة: صخور وشجيرات وأطلال على 8–26 م من الطريق (للكمين والاختباء — والطريق نفسه مكشوف)
   const cover = [];
   { const road = I.pavedRoads.find((r) => r.cls === 'summit'), CR = rng(0xC0E7);
@@ -708,15 +420,7 @@ export function buildGeo(map = NATTA_ISLAND) {
         if (slope(cx, cz) > 1.1 || I.nearPaved(cx, cz) && I.nearPaved(cx, cz).d < I.nearPaved(cx, cz).hw + 5 || cover.some((c) => Math.hypot(c.x - cx, c.z - cz) < 14)) continue;
         const kind = CR() < 0.5 ? 'rocks' : CR() < 0.7 ? 'ruin' : 'bush', y = H(cx, cz), rot = CR() * 6.28;
         cover.push({ x: cx, z: cz, y, kind, rot, s: 0.9 + CR() * 0.5 }); if (kind !== 'bush') addColl({ x: cx, z: cz, r: 1.6 }); } } }
-  // ---------------- 🚧 بوابة طريق القمة: تحت دبابيس الشعر (أول نقطة بالطريق برّا 112 م من النص). المخروط فوكها أشد من أي بكي،
-  // فهي الطريق الوحيد للسيارة: تنفتح بس للي جايب طلب كامل لأبو جاسم (أو الغزال وياه)
-  let gate = null;
-  { const road = I.pavedRoads.find((r) => r.cls === 'summit');
-    if (road) { const P = road.pts; let i = P.findIndex((p) => M.rad(p.x, p.z) > 112); if (i > 2) { i += 3; const p = P[i], a = P[i - 1], b = P[i + 1], l = Math.hypot(a.x - b.x, a.z - b.z) || 1, dx = (a.x - b.x) / l, dz = (a.z - b.z) / l;
-      gate = { x: p.x, z: p.z, y: SEA + p.a, dx, dz, hw: road.hw, i, open: false, arm: 0 }; // (dx,dz) = لفوك صوب القمة
-      gate.coll = addColl({ x: p.x, z: p.z, box: 1, c: -dz, s: dx, hw: road.hw + 1.6, hd: 0.35, carOnly: 1, open: false });
-      for (const sd of [-1, 1]) addColl({ x: p.x - dz * sd * (road.hw + 1.1), z: p.z + dx * sd * (road.hw + 1.1), r: 0.55 }); // عمودين البوابة
-      const kx = p.x - dz * (road.hw + 3.6), kz = p.z + dx * (road.hw + 3.6); gate.booth = { x: kx, z: kz }; addColl({ x: kx, z: kz, box: 1, c: dx, s: dz, hw: 1.2, hd: 1.2 }); } } }
+  const gate = null; // (ماكو بوابة: طريق الجبل مفتوح للكل)
   // ================================================================ 🏝️☁️ ساحة السماء: جزيرة عايمة عالية جداً (1750 م فوك البحر) ترفعها محرّكات،
   // تلف ببطء فوك الجزيرة. اللاعب يبدي منها (ساحة انتظار تساع 100+ شخص)، ينط من منصة ويفتح المظلة وينزل وين ما يريد — وما يرجع لها أبد
   const SKY = (() => {
@@ -730,6 +434,8 @@ export function buildGeo(map = NATTA_ISLAND) {
     const BA = 45 * D2R, BR = 16; const board = { x: Math.cos(BA) * BR, z: Math.sin(BA) * BR, rot: BA, fx: Math.cos(BA), fz: Math.sin(BA), a: BA };
     items.push({ t: 'board', ...board }); for (const u of [-1.6, 0, 1.6]) col.push({ x: board.x - board.fz * u - board.fx * 0.2, z: board.z + board.fx * u - board.fz * 0.2, r: 0.95 });
     const spawn = { x: Math.cos(BA) * (BR + 4.6), z: Math.sin(BA) * (BR + 4.6), face: BA + Math.PI };
+    // 👳 بسطة أبو جاسم: يم لوحة طلباته (أبو جاسم صار بس هنا بساحة السماء)
+    { const a = BA + 0.36, r = 25.5, x = Math.cos(a) * r, z = Math.sin(a) * r; items.push({ t: 'bazaar', x, z, a }); col.push({ x, z, r: 2.6 }); col.push({ x: x - Math.cos(a) * 2.4, z: z - Math.sin(a) * 2.4, r: 0.45 }); }
     // ممرات من النص للمنصات، وبين الممرات: حدائق، نخل، مصاطب انتظار، فوانيس
     PADS.forEach((pa, i) => {
       const mid = pa + Math.PI / 6;

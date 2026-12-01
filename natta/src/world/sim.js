@@ -524,11 +524,9 @@ export function createSim(G, opts = {}) {
   const MER_A = 82 * Math.PI / 180, ZONE_A = 58 * Math.PI / 180;
   function placeCamp() {
     for (const k of campColl) G.removeColl(k);
-    const mx = M.x + Math.cos(MER_A) * 17.4, mz = M.z + Math.sin(MER_A) * 17.4, face = Math.atan2(M.z - mz, M.x - mx);
-    S.vq.camp = { summit: true, rot: Math.PI / 2 - face, base: M.HS - V.VF, x: 0, z: 0 };
-    S.vq.merW = { x: mx, z: mz }; S.vq.zoneW = { x: M.x + Math.cos(ZONE_A) * 14.5, z: M.z + Math.sin(ZONE_A) * 14.5 }; S.vq.penW = { x: M.x + Math.cos(ZONE_A + 0.14) * 16.6, z: M.z + Math.sin(ZONE_A + 0.14) * 16.6 };
-    campColl = [G.addColl({ x: M.x + Math.cos(MER_A) * 19, z: M.z + Math.sin(MER_A) * 19, r: 1.1 })];
-    Object.assign(merchant, { x: mx, z: mz, y: M.HS, face });
+    // 👳 أبو جاسم صار بس بساحة السماء (viewSky): بالأرض ماكو بسطة ولا خيمة
+    S.vq.camp = { summit: false, rot: 0, base: -9999, x: 1e7, z: 1e7 }; S.vq.merW = { x: 1e7, z: 1e7 }; S.vq.zoneW = { x: 1e7, z: 1e7 }; S.vq.penW = { x: 1e7, z: 1e7 }; campColl = [];
+    Object.assign(merchant, { x: 1e7, z: 1e7, y: -1e4, face: 0, hidden: true });
   }
   function startFlee(g) { g.state = 'flee'; g.t = 0; g.stuck = 0; const h = S.hero, d = Math.hypot(g.x - h.x, g.z - h.z) || 1; g.fx = (g.x - h.x) / d; g.fz = (g.z - h.z) / d; emit('snort'); }
   /** مكان الغزال بصندوق البكي (ورا المقاعد، مكان التاير الاحتياط) */
@@ -780,8 +778,9 @@ export function createSim(G, opts = {}) {
     if (S.contract && !S.contract.delivered) S.contract.items.forEach((it, i) => { if (it.taken || S.contract.got[it.order] >= S.contract.c.orders.find((q) => q.id === it.order).need) return; const d = Math.hypot(h.x - it.x, h.z - it.z); if (d < 2.6 && d < bd && Math.abs(h.y - it.y) < 2.2) { bd = d; const o = ORD[it.order]; best = { id: 'cpick:' + i, label: `${HOW[o.how].label} ${o.icon}`, r: 2.6 }; } });
     if (!S.match && S.flare && S.flare.st === 'wait') { const d = Math.hypot(h.x - S.flare.x, h.z - S.flare.z); if (d < 3.2 && Math.abs(h.y - S.flare.gy) < 2.5 && d < bd) { bd = d; best = { id: 'basket', label: '🧺 اركب السلّة وارجع للسما', r: 3.2 }; } }
     if (!best && !S.match && S.flare && S.flare.st === 'ready') best = { id: 'flare', label: '🎆 أطلق الشعلة الذهبية', r: 0 };
+    if (M.plaza && M.plaza.inter && Math.hypot(h.x - M.plaza.x, h.z - M.plaza.z) < M.plaza.r + 4 && Math.abs(h.y - M.plaza.y) < 3) for (const it of M.plaza.inter) { const d = Math.hypot(h.x - it.x, h.z - it.z); if (d < it.r && d < bd) { bd = d; best = it; } } // 🌳 ساحة الچنار
     if (S.summit && S.summit.phase === 'wait') {
-      for (const it of M.plaza.inter) { const d = Math.hypot(h.x - it.x, h.z - it.z); if (d < it.r && d < bd) { bd = d; best = it; } }
+      for (const it of []) { const d = Math.hypot(h.x - it.x, h.z - it.z); if (d < it.r && d < bd) { bd = d; best = it; } }
       for (const z of G.zips) { const d = Math.hypot(h.x - z.stand.x, h.z - z.stand.z); if (d < 2.4 && d < bd) { bd = d; best = { id: 'zip:' + z.i, label: `🚡 ${z.name} ${z.icon}`, r: 2.4 }; } }
       if (S.vq.met) { const d = Math.hypot(h.x - S.vq.merW.x, h.z - S.vq.merW.z); if (d < 3.2 && d < bd && !(S.vq.caught && !S.vq.delivered)) { bd = d; best = { id: 'shop', label: '🛒 دكان أبو جاسم', r: 3.2 }; } } // الدكان بيه زر «📜 طلبات أبو جاسم»
     }

@@ -564,3 +564,11 @@ export function makeMan(o = {}) {
   return { root, head, arms, mouth, yaw: 0 };
 }
 
+
+/** 🍃 بطاقات الورق (وجهين): الوجه الخلفي ما يغمق (نستعمل نفس الطبيعي المنحني لبرّه) — بلا هذا الشجر يبين أسود من بعض الزوايا */
+export function noBackDark(m) {
+  const prev = m.onBeforeCompile, pk = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#if defined( DOUBLE_SIDED ) && !defined( FLAT_SHADED )\n  normal = normalize( vNormal );\n#endif'); };
+  m.customProgramCacheKey = () => (prev ? prev.toString().length + ':' : '') + '|nbd';
+  return m;
+}

@@ -13,7 +13,7 @@ import { TAU, rng, paint, tf, merge, mix } from '../lib3d.js';
 import { cherryTree } from './cherryTree.js';
 import { orangeTree } from './orangeTree.js';
 import { pomegranateTree } from './pomegranateTree.js';
-import { midTree } from './realTrees.js';
+import { midTree, chenarTree } from './realTrees.js';
 
 export const DENSITY = 1;
 
@@ -48,6 +48,13 @@ export const SPECIES = {
     near: (seed) => pomegranateTree(seed === 202 ? 23 : 11, 0), hi: (seed) => pomegranateTree(seed === 202 ? 23 : 11, 1),
     mid: () => midTree({ trunk: 1.3, tr: [0.1, 0.16], bark: '#A89880', cy: 2.7, rx: 2.0, ry: 1.5, rz: 2.0, reg: 'clumpS', leaf: '#2E6424', fruit: '#C9762A' }, 59),
     far: [2.2, 2.1, 2.4, '#3F7428'],
+  },
+  chenar: { // 🍁 (Platanus orientalis) شجرة الظل الكبيرة بكردستان: ~18–20 م طول و~22 م عرض، قشرة مبقّعة، ورق كفّي — يم الأنهار وبساحة الچنار
+    name: 'چنار', icon: '🍁', coll: 0.75, scale: 1, sway: [0.0009, 7], atlas: true, hiCap: 2,
+    zones: {}, wild: 0,
+    near: (seed) => chenarTree(seed === 202 ? 23 : 11, 0), hi: (seed) => chenarTree(seed === 202 ? 23 : 11, 1),
+    mid: () => midTree({ trunk: 3.6, tr: [0.35, 0.6], bark: '#B8AE94', cy: 11.5, rx: 10.5, ry: 6.2, rz: 10.5, reg: 'clumpC', leaf: '#2F5A22', n: 18, limbs: 5 }, 61),
+    far: [21, 12, 5, '#36622A'],
   },
 };
 export const SPECIES_IDS = Object.keys(SPECIES);
