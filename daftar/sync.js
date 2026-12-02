@@ -210,6 +210,7 @@
     }, 0);
     /* استقبال التغييرات من الأجهزة الثانية */
     if (TA && EV) EV.listen('docs-changed', function () { pull().catch(function () {}); });
+    if (TA) updWatch();
     if (LAN) live();
     var every = TA ? 30000 : LAN ? 15000 : 4000;
     setInterval(function () { if (!document.hidden || TA) { pull().catch(function () {}); flush(); } }, every);
@@ -255,6 +256,28 @@
     }
   };
 
+  /* ===== التحديث التلقائي لبرنامج الحاسبة ===== */
+  function updWatch() {
+    if (EV) EV.listen('update-available', function (e) { updBanner(e.payload); });
+    setTimeout(function () { TA.invoke('update_info').then(function (i) { if (i && i.available) updBanner(i); }, function () {}); }, 12000);
+  }
+  function updBanner(i) {
+    if (!i || !i.available || document.getElementById('updb')) return;
+    try { if (sessionStorage.getItem('daftar:updLater') === i.latest) return; } catch (e) {}
+    if (!document.getElementById('updcss')) { var c = document.createElement('style'); c.id = 'updcss'; c.textContent = '.updb{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 16px);background:var(--card);color:var(--tx);border:1px solid var(--pri);border-radius:14px;padding:8px 12px;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:14px}.updb .btn{width:auto;margin:0;padding:8px 14px}'; document.head.appendChild(c); }
+    var d = document.createElement('div'); d.id = 'updb'; d.className = 'updb';
+    d.innerHTML = '<span>⬆️ تحديث جديد لبرنامج الحاسبة <b dir="ltr">' + he(i.latest) + '</b></span><button class="btn" id="updgo">تحديث الآن</button><button class="pb" id="updlt">لاحقاً</button>';
+    document.body.appendChild(d);
+    d.querySelector('#updgo').onclick = function () { updNow(this); };
+    d.querySelector('#updlt').onclick = function () { try { sessionStorage.setItem('daftar:updLater', i.latest); } catch (e) {} d.remove(); };
+  }
+  function updNow(b) {
+    try { if (typeof drPut === 'function') drPut(tab); } catch (e) {}
+    if (b) { b.disabled = true; b.textContent = 'جاري التنزيل…'; }
+    toast('⬆️ جاري تنزيل التحديث… البرنامج راح يسد ويرجع ينفتح وحده');
+    TA.invoke('update_now').catch(function (e) { toast(String(e), 1); if (b) { b.disabled = false; b.textContent = 'تحديث الآن'; } });
+  }
+
   /* ===== رمز الشبكة المحلية ===== */
   var asked = false;
   function needKey() {
@@ -272,7 +295,7 @@
     if (document.body) show(); else addEventListener('DOMContentLoaded', show);
   }
 
-  window.DSYNC = { mode: MODE, st: st, card: card, fill: fill, cloudSave: cloudSave, pull: pull, flush: flush, pending: function () { return outbox.length; }, dbg: function () { var o = { seq: seq, pulling: pulling, again: again, delivered: delivered, subs: Object.keys(subs).map(function (k) { return k + ':' + subs[k].length; }) }; COLS.forEach(function (c) { o[c] = C[c].size; }); return o; } };
+  window.DSYNC = { mode: MODE, st: st, card: card, fill: fill, cloudSave: cloudSave, pull: pull, flush: flush, pending: function () { return outbox.length; }, updNow: updNow, updCard: updCard, dbg: function () { var o = { seq: seq, pulling: pulling, again: again, delivered: delivered, subs: Object.keys(subs).map(function (k) { return k + ':' + subs[k].length; }) }; COLS.forEach(function (c) { o[c] = C[c].size; }); return o; } };
 
   /* ===== بطاقة «الربط» بالإعدادات ===== */
   function paint() { var e = document.getElementById('dsyst'); if (e) e.innerHTML = stTxt(); }
@@ -305,6 +328,13 @@
     setTimeout(fill, 0);
     return '<section class="card"><h2>🔗 الربط: الحاسبة والشبكة والسحابة</h2>' + body + '</section>';
   }
+  function updCard(i) {
+    var e = document.getElementById('updc'); if (!e || !i) return;
+    e.innerHTML = '<p class="mut" style="font-size:13px;margin:0 0 6px">النسخة <b dir="ltr">' + he(i.current) + '</b>' + (i.available ? ' · <b style="color:var(--pri)">أكو تحديث: ' + he(i.latest) + '</b>' : i.latest ? ' · هاي آخر نسخة ✓' : '') + (i.err ? ' · ' + he(i.err) : '') + '</p>'
+      + (!i.supported ? '<p class="mut" style="font-size:12px;margin:0">التحديث التلقائي لويندوز. بالماك نزّل النسخة الجديدة من صفحة الإصدار.</p>'
+        : i.available ? '<button class="btn" onclick="DSYNC.updNow(this)">⬆️ تحديث الآن</button><p class="mut" style="font-size:12px;margin:6px 0 0">البرنامج يسد ويرجع ينفتح وحده، والبيانات ما تتأثر (وتنحفظ نسخة قبل التحديث).</p>'
+        : '<button class="btn g" onclick="this.disabled=true;this.textContent=\'جاري الفحص…\';__TAURI__.core.invoke(\'update_check\').then(DSYNC.updCard,e=>T(String(e),1))">🔄 فحص التحديث</button>');
+  }
   function fill() {
     var el = document.getElementById('dsy'); if (!el) return;
     if (MODE === 'local') {
@@ -333,7 +363,8 @@
         + '<div class="row"><button class="btn' + (lan.on ? ' g' : '') + '" onclick="__TAURI__.core.invoke(\'lan_set\',{on:' + (!lan.on) + ',regen:false}).then(()=>DSYNC.fill(),e=>T(String(e),1))">' + (lan.on ? 'إطفاء الشبكة' : 'تشغيل الشبكة') + '</button>' + (lan.on ? '<button class="btn g" onclick="__TAURI__.core.invoke(\'lan_set\',{on:true,regen:true}).then(()=>DSYNC.fill())">رمز جديد</button>' : '') + '</div></div></details>'
         + cloudForm(cl, !!cl.on)
         + (cl.on ? '<p class="mut" style="font-size:13px;margin:8px 0 0">' + (cs.ok ? '<b style="color:var(--grn)">● السحابة متصلة</b>' : '<b style="color:var(--red)">● السحابة ما متصلة</b>' + (cs.err ? ' · ' + he(cs.err) : '')) + (cs.at ? ' · ' + new Date(cs.at).toLocaleTimeString('ar-IQ', { hour: 'numeric', minute: '2-digit' }) : '') + (cs.pending ? ' · بانتظار الإرسال: ' + cs.pending : '') + ' <button class="pb" onclick="__TAURI__.core.invoke(\'cloud_sync_now\').then(()=>setTimeout(DSYNC.fill,1500))">مزامنة الآن</button></p>' : '')
-        + '<p class="mut" style="font-size:12px;margin:10px 0 0">النسخة ' + he(s.version || '') + '</p>';
+        + '<div id="updc" style="margin-top:10px"><p class="mut" style="font-size:12px;margin:0">النسخة ' + he(s.version || '') + '</p></div>';
+      TA.invoke('update_info').then(updCard, function () {});
     }, function (e) { el.innerHTML = '<p style="color:var(--red)">' + he(e) + '</p>'; });
   }
 })();

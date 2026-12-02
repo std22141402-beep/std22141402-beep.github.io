@@ -8,6 +8,7 @@
 mod cloud;
 mod db;
 mod lan;
+mod updater;
 
 use base64::Engine;
 use serde_json::{json, Value};
@@ -202,6 +203,21 @@ fn save_file(st: State<Ctx>, name: String, b64: String) -> R<String> {
 }
 
 #[tauri::command]
+fn update_info(st: State<updater::Upd>) -> updater::Info {
+    st.0.lock().unwrap().clone()
+}
+
+#[tauri::command]
+async fn update_check(app: AppHandle) -> R<updater::Info> {
+    Ok(updater::check(&app).await)
+}
+
+#[tauri::command]
+async fn update_now(app: AppHandle) -> R<()> {
+    updater::install(app).await
+}
+
+#[tauri::command]
 fn print_page(window: tauri::WebviewWindow) -> R<()> {
     window.print().map_err(es)
 }
@@ -268,10 +284,12 @@ fn main() {
             }
 
             app.manage(Ctx { db, lan, kick, docs });
+            app.manage(updater::Upd(std::sync::Mutex::new(updater::Info { current: h.package_info().version.to_string(), supported: cfg!(target_os = "windows"), ..Default::default() })));
+            tauri::async_runtime::spawn(updater::run(h.clone()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            docs_pull, docs_push, docs_reset, sys_info, lan_set, cloud_set, cloud_sync_now, backup_now, open_dir, save_file, print_page
+            docs_pull, docs_push, docs_reset, sys_info, lan_set, cloud_set, cloud_sync_now, backup_now, open_dir, save_file, print_page, update_info, update_check, update_now
         ])
         .on_window_event(|w, e| {
             if let tauri::WindowEvent::CloseRequested { .. } = e {
