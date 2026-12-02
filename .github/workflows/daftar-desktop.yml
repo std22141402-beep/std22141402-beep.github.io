@@ -132,7 +132,7 @@ jobs:
 
           ### التنزيل
           - **ويندوز:** \`Daftar-${APP_VERSION}-Windows-Setup.exe\` (أو ملف \`.msi\`)
-          - **ماك:** \`Daftar-${APP_VERSION}-macOS.dmg\` (يشتغل على أجهزة Intel و Apple Silicon)
+          $(ls out | grep -q dmg && echo "- **ماك:** \`Daftar-${APP_VERSION}-macOS.dmg\` (Intel و Apple Silicon)" || echo "- **ماك:** ينبني على جهاز ماك بالأمر \`npm run build\` داخل \`daftar-desktop\` (حساب GitHub الحالي ما بيه أجهزة ماك للبناء التلقائي)")
 
           ### شنو بيه
           - قاعدة بيانات SQLite على الجهاز، ونسخة احتياطية تلقائية كل يوم بمجلد المستندات/Daftar.

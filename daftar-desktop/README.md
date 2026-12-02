@@ -40,6 +40,11 @@
 2. SQL Editor ← الصق `supabase/schema.sql` ← Run.
 3. بالبرنامج: الإعدادات ← 🔗 الربط ← السحابة: رابط المشروع، المفتاح العام (anon)، رمز المحل، ورمز سري (أول مرة ينسجل المحل بيه).
 
+## ماك
+البناء التلقائي على GitHub يطلع ملفات ويندوز. حساب GitHub الحالي ما بيه أجهزة ماك للبناء، فالـ `.dmg` إما:
+- تشغّل الـ workflow يدوياً ويا خيار **mac** (إذا صار الحساب يدعم أجهزة ماك)، أو
+- على أي جهاز ماك: `cd daftar-desktop && npm install && npm run icons && npm run build` (يحتاج Rust و Xcode Command Line Tools).
+
 ## التطوير
 ```bash
 cd daftar-desktop
