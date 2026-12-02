@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<script src="sync.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>دفتر – برنامج المحاسبة</title>
 <meta name="description" content="دفتر: بيع وشراء، مخازن وباركود، عملاء وديون، سندات ومصروفات وتقارير. يشتغل بدون انترنت.">
@@ -309,7 +310,7 @@ rep(){
  +card('تصدير إلى Excel',`<div class="row"><button class="btn g" onclick="exp1('inv')">الفواتير</button><button class="btn g" onclick="exp1('items')">المواد</button><button class="btn g" onclick="exp1('parties')">الأرصدة</button></div>`)+card('آخر الفواتير',recent(20))},
 usr(){return card('بيانات الشركة (تظهر في الفاتورة)',`${inp('co','الاسم','text','value="'+S.co+'"')}<button class="btn" onclick="S.co=$('co').value;save();T('تم الحفظ')">حفظ</button>`)
  +card('إضافة مستخدم',`${inp('un','الاسم')}${inp('uph','رقم الهاتف','tel')}${inp('up','الرمز السري (أرقام)','text','inputmode="numeric"')}${sel('ur','الصلاحية','<option value="admin">مدير: كل الصلاحيات</option><option value="sub">مساعد المدير: كل البيانات عدا الإعدادات وإضافة المستخدمين</option><option value="cashier">كاشير: بيع ومواد وعملاء فقط (ما يشوف سعر الشراء)</option>')}${imPick('u','صورة المستخدم')}<button class="btn" onclick="addUser()">إضافة</button><p class="mut">أول مستخدم يكون مديراً. بعده يُطلب تسجيل الدخول عند فتح البرنامج، وكل واحد يدخل باسمه أو برقم هاتفه.</p>`)
- +card('النسخ الاحتياطي',bkCard())+card('حذف البيانات',`<p class="mut">الحذف نهائي وينطبق على كل أجهزتك. يُطلب تأكيدان قبل التنفيذ.</p><div class="row"><button class="btn g" style="color:var(--red)" onclick="wipe('tx')">حذف الفواتير والسندات والمصروفات والشيكات</button><button class="btn g" style="color:var(--red)" onclick="wipe('all')">حذف كل البيانات</button></div>`)+card('المستخدمون',tbl(['الاسم','الهاتف','الرمز','الصلاحية',''],S.users.map((u,i)=>[`<div class="inm">${imI(u,1)}<input style="width:120px;margin:0;padding:6px" value="${esc(u.name)}" onchange="su(${i},'name',this)"></div>`,`<input dir="ltr" style="width:120px;margin:0;padding:6px" value="${u.phone||''}" onchange="su(${i},'phone',this)">`,`<input dir="ltr" style="width:80px;margin:0;padding:6px" value="${esc(u.pin)}" onchange="su(${i},'pin',this)">`,`<select style="margin:0;padding:6px" onchange="su(${i},'role',this)">${opt([['admin','مدير'],['sub','مساعد المدير'],['cashier','كاشير']],u.role)}</select>`,`<button class="x" onclick="delUser(${i})">حذف</button>`]),'لا يوجد مستخدمون: البرنامج مفتوح للجميع')+(me?'<button class="btn g" style="margin-top:10px" onclick="logout()">تسجيل الخروج</button>':''))}
+ +(window.DSYNC?DSYNC.card():'')+card('النسخ الاحتياطي',bkCard())+card('حذف البيانات',`<p class="mut">الحذف نهائي وينطبق على كل أجهزتك. يُطلب تأكيدان قبل التنفيذ.</p><div class="row"><button class="btn g" style="color:var(--red)" onclick="wipe('tx')">حذف الفواتير والسندات والمصروفات والشيكات</button><button class="btn g" style="color:var(--red)" onclick="wipe('all')">حذف كل البيانات</button></div>`)+card('المستخدمون',tbl(['الاسم','الهاتف','الرمز','الصلاحية',''],S.users.map((u,i)=>[`<div class="inm">${imI(u,1)}<input style="width:120px;margin:0;padding:6px" value="${esc(u.name)}" onchange="su(${i},'name',this)"></div>`,`<input dir="ltr" style="width:120px;margin:0;padding:6px" value="${u.phone||''}" onchange="su(${i},'phone',this)">`,`<input dir="ltr" style="width:80px;margin:0;padding:6px" value="${esc(u.pin)}" onchange="su(${i},'pin',this)">`,`<select style="margin:0;padding:6px" onchange="su(${i},'role',this)">${opt([['admin','مدير'],['sub','مساعد المدير'],['cashier','كاشير']],u.role)}</select>`,`<button class="x" onclick="delUser(${i})">حذف</button>`]),'لا يوجد مستخدمون: البرنامج مفتوح للجميع')+(me?'<button class="btn g" style="margin-top:10px" onclick="logout()">تسجيل الخروج</button>':''))}
 };
 const val=x=>{try{const r=calc(x);return typeof r=='number'&&isFinite(r)?r:null}catch(e){return null}};
 const fx=e=>{const r=val(e.value);if(r!==null)e.value=+r.toFixed(4)};
@@ -1011,7 +1012,7 @@ const IOSPWA=IOS&&STANDALONE;
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 /* حفظ ملف: بالآيفون يطلع خيار المشاركة (حفظ بالملفات، واتساب...)، وبالباقي ينزل مباشرة */
 function saveFile(name,blob,done){const ok=()=>{if(done)done()};
- if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{if(!d)return T('التصدير غير متاح هنا',1);return d.save({filename:name,data:blob}).then(ok)}).catch(()=>{});return}
+ if(window.claude&&window.claude.use&&window.claude.files!==false){window.claude.use('downloads').then(d=>{if(!d)return T('التصدير غير متاح هنا',1);return d.save({filename:name,data:blob}).then(ok)}).catch(()=>{});return}
  let file=null;try{file=new File([blob],name,{type:blob.type})}catch(e){}
  if(IOS&&file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).then(ok).catch(e=>{if(!e||e.name!='AbortError')dl()});return}
  dl();function dl(){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);ok()}}
@@ -1041,7 +1042,7 @@ function rsDlg(R,name,size){const d=R.data,c=bkCounts(d),at=R.meta.at?new Date(R
 async function rsApply(R){T('جاري الاسترجاع…');try{if(S.items.length+S.inv.length+S.parties.length)await snapPut('قبل الاسترجاع',1)}catch(e){}
  try{localStorage.setItem('daftar:acc',JSON.stringify(R.data))}catch(e){return T('تعذّر الحفظ: مساحة الجهاز ممتلئة؟',1)}
  if(R.im&&Object.keys(R.im).length){try{await imRestore(R.im,(n,t)=>T('جاري استرجاع الصور '+n+' من '+t+'…'))}catch(e){}}
- try{sessionStorage.setItem('daftar:msg','تم استرجاع النسخة الاحتياطية ✓')}catch(e){}LS.set('daftar:snap','');location.reload()}
+ try{sessionStorage.setItem('daftar:msg','تم استرجاع النسخة الاحتياطية ✓');sessionStorage.setItem('daftar:syncReset','1')}catch(e){}LS.set('daftar:snap','');location.reload()}
 /* تنبيهات الواجهة: تثبيت التطبيق بالآيفون + تذكير النسخة الاحتياطية */
 function appNotes(){let h='';
  if(IOS&&!STANDALONE&&LS.get('daftar:ih')!='1')h+=`<div class="note"><p><b>ثبّت دفتر كتطبيق:</b> اضغط زر المشاركة <b>⎋</b> بسفاري ثم «إضافة إلى الشاشة الرئيسية». سجّل بياناتك بعد التثبيت، لأن بيانات سفاري ما تنتقل للتطبيق.</p><button class="nx" onclick="LS.set('daftar:ih','1');render()" title="إخفاء">×</button></div>`;

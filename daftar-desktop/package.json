@@ -1,0 +1,18 @@
+{
+  "name": "daftar-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "دفتر للحاسبة: Tauri 2 + SQLite + LAN + Supabase",
+  "scripts": {
+    "prepare-web": "node scripts/prepare.mjs",
+    "icons": "tauri icon ../daftar/icon-512.png",
+    "dev": "npm run prepare-web && tauri dev",
+    "build": "npm run prepare-web && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "@zxing/library": "0.21.3",
+    "@fontsource/ibm-plex-sans-arabic": "^5",
+    "@fontsource/reem-kufi": "^5"
+  }
+}

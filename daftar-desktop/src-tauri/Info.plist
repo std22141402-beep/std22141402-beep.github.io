@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSCameraUsageDescription</key>
+  <string>دفتر يستعمل الكاميرا لقراءة الباركود وتصوير المواد.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>دفتر يستعمل المايكروفون للكتابة بالصوت.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>دفتر يحوّل كلامك لكتابة بالحقول.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>دفتر يخدم أجهزة المحل (موبايلات ولابتوبات) على الشبكة المحلية.</string>
+</dict>
+</plist>

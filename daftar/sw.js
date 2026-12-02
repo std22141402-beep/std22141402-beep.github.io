@@ -6,7 +6,7 @@
    ===================================================================== */
 const V = 'daftar-v1';            // ملفات التطبيق
 const LIBS = 'daftar-libs-v1';    // الخطوط ومكتبة قارئ الكاميرا
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png',
+const SHELL = ['./', './index.html', './sync.js', './manifest.webmanifest', './icon.svg', './icon-192.png',
   './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png'];
 const OPTIONAL = ['https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'];
 
@@ -70,6 +70,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || req.cache === 'no-store') return;   // فحص التحديثات يروح للموقع مباشرة
   const url = new URL(req.url);
   const sc = new URL(scope());
+  if (url.origin === sc.origin && /\/api\//.test(url.pathname)) return;   // مزامنة الحاسبة (الشبكة المحلية) تروح مباشرة
 
   if (url.origin === sc.origin && url.pathname.startsWith(sc.pathname)) {
     const isPage = req.mode === 'navigate' && (url.pathname === sc.pathname || url.pathname === sc.pathname + 'index.html');
