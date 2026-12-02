@@ -126,9 +126,9 @@ jobs:
           if [ -z "$(ls -A out 2>/dev/null)" ]; then echo 'ماكو ملفات تنصيب'; exit 1; fi
           gh release delete daftar-desktop --yes --cleanup-tag 2>/dev/null || true
           cat > notes.md <<EOF
-          ## دفتر للحاسبة ${APP_VERSION}
+          ## أبو الأكبر للحاسبة ${APP_VERSION}
 
-          نفس تطبيق دفتر بكل ميزاته، كبرنامج للحاسبة يشتغل بدون إنترنت.
+          نفس تطبيق «أبو الأكبر» بكل ميزاته، كبرنامج للحاسبة يشتغل بدون إنترنت.
 
           ### التنزيل
           - **ويندوز:** \`Daftar-${APP_VERSION}-Windows-Setup.exe\` (أو ملف \`.msi\`)
@@ -145,4 +145,4 @@ jobs:
 
           الإصدار من الكود: ${GITHUB_SHA}
           EOF
-          gh release create daftar-desktop out/* --title "دفتر للحاسبة ${APP_VERSION}" --notes-file notes.md --target "${GITHUB_SHA}" --latest=false
+          gh release create daftar-desktop out/* --title "أبو الأكبر للحاسبة ${APP_VERSION}" --notes-file notes.md --target "${GITHUB_SHA}" --latest=false

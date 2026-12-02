@@ -12,7 +12,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "دفتر – برنامج المحاسبة",
+        "title": "أبو الأكبر – برنامج المحاسبة",
         "width": 1280,
         "height": 840,
         "minWidth": 380,
@@ -30,8 +30,8 @@
     "targets": "all",
     "publisher": "Daftar",
     "category": "Business",
-    "shortDescription": "دفتر: محاسبة ومخازن ونقاط بيع",
-    "longDescription": "دفتر: بيع وشراء، مخازن وباركود، عملاء وديون، سندات ومصروفات وتقارير. يشتغل بدون إنترنت بقاعدة SQLite، ويخدم أجهزة المحل على الشبكة المحلية، ويتزامن ويا السحابة.",
+    "shortDescription": "أبو الأكبر: محاسبة ومخازن ونقاط بيع",
+    "longDescription": "أبو الأكبر: بيع وشراء، مخازن وباركود، عملاء وديون، سندات ومصروفات وتقارير. يشتغل بدون إنترنت بقاعدة SQLite، ويخدم أجهزة المحل على الشبكة المحلية، ويتزامن ويا السحابة.",
     "copyright": "Daftar",
     "icon": [
       "icons/32x32.png",
@@ -41,9 +41,14 @@
       "icons/icon.ico"
     ],
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
       "nsis": {
-        "languages": ["Arabic", "English"],
+        "languages": [
+          "Arabic",
+          "English"
+        ],
         "displayLanguageSelector": false,
         "installMode": "currentUser"
       }
