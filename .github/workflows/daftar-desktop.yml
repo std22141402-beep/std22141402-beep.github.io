@@ -30,7 +30,7 @@ jobs:
           - os: windows-latest
             name: windows
             args: ''
-          - os: macos-latest
+          - os: macos-14
             name: macos
             args: '--target universal-apple-darwin'
     runs-on: ${{ matrix.os }}
@@ -90,11 +90,13 @@ jobs:
 
   release:
     needs: build
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           path: out
           merge-multiple: true
@@ -103,7 +105,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ls -la out
+          ls -la out || true
+          if [ -z "$(ls -A out 2>/dev/null)" ]; then echo 'ماكو ملفات تنصيب'; exit 1; fi
           gh release delete daftar-desktop --yes --cleanup-tag 2>/dev/null || true
           cat > notes.md <<EOF
           ## دفتر للحاسبة ${APP_VERSION}
