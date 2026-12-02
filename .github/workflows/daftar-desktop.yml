@@ -9,7 +9,12 @@ on:
       - 'daftar/**'
       - 'daftar-desktop/**'
       - '.github/workflows/daftar-desktop.yml'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: 'Build macOS too (needs macOS runners on this account)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -26,16 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            name: windows
-            args: ''
-          - os: macos-13
-            name: macos
-            args: '--target universal-apple-darwin'
-          - os: ubuntu-22.04
-            name: linux-smoke
-            args: '--no-bundle'
+        include: ${{ fromJSON(inputs.mac && '[{"os":"windows-latest","name":"windows","args":""},{"os":"ubuntu-22.04","name":"linux-smoke","args":"--no-bundle"},{"os":"macos-latest","name":"macos","args":"--target universal-apple-darwin"}]' || '[{"os":"windows-latest","name":"windows","args":""},{"os":"ubuntu-22.04","name":"linux-smoke","args":"--no-bundle"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:

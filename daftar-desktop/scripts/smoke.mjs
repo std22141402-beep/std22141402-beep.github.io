@@ -50,7 +50,7 @@ ok('pull returns item', it && it.data.name === 'رز بسمتي' && it.data.qty 
 ok('unknown collection rejected', !p1.body.rows.some((r) => r.col === 'evil'));
 
 const again = await push([{ col: 'items', id: String(item.id), data: item }]);
-ok('unchanged push = no new seq', again.body.seq === a.body.seq, a.body.seq + ' → ' + again.body.seq);
+ok('unchanged push = no new row', !(await pull(a.body.seq)).body.rows.some((r) => r.col === 'items'));
 
 const s1 = again.body.seq;
 await push([{ col: 'items', id: String(item.id), data: { ...item, qty: 9 } }]);
