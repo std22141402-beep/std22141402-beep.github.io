@@ -271,6 +271,7 @@
     },
     gust(S) { S.D.rev = 0.4; S.noise({ f: 2600, f1: 200, dur: 1.8, vol: 0.42, attack: 0.04, q: 0.7 }); S.noise({ type: 'highpass', f: 3200, f1: 800, dur: 1.2, vol: 0.15, attack: 0.02 }); S.voice({ f: 60, f1: 35, dur: 1.2, vol: 0.2 }); },
     chute(S) { S.D.rev = 0.2; S.noise({ type: 'bandpass', f: 900, q: 1, dur: 0.18, vol: 0.3, attack: 0.003 }); S.noise({ type: 'bandpass', f: 600, q: 1, t: 0.08, dur: 0.25, vol: 0.2, attack: 0.003 }); S.voice({ f: 90, f1: 60, dur: 0.25, vol: 0.2 }); },
+    creak(S, v = 1) { S.D.rev = 0.2; S.voice({ type: 'sawtooth', f: 210, f1: 140, dur: 0.38, vol: 0.06 * v }); S.voice({ type: 'triangle', f: 330, f1: 260, dur: 0.3, vol: 0.05 * v }); S.noise({ f: 1400, f1: 600, dur: 0.12, vol: 0.05 * v }); }, // 🚪 صرير الباب
     thud(S) { S.D.rev = 0.15; S.voice({ f: 120, f1: 50, dur: 0.25, vol: 0.3 }); S.noise({ f: 800, f1: 200, dur: 0.2, vol: 0.15 }); },
     step(S, k = 0) { S.D.rev = 0.05; S.noise({ type: 'bandpass', f: 700 + k * 300, q: 0.8, dur: 0.07, vol: 0.22 + k * 0.1, attack: 0.004 }); S.voice({ f: 130, f1: 70, dur: 0.05, vol: 0.08 + k * 0.04, attack: 0.003 }); },
     snort(S) { S.D.rev = 0.2; S.noise({ type: 'bandpass', f: 1500, f1: 600, q: 1.2, dur: 0.2, vol: 0.55, attack: 0.012 }); S.noise({ type: 'bandpass', f: 900, f1: 500, q: 1.2, t: 0.22, dur: 0.14, vol: 0.35, attack: 0.01 }); },
@@ -377,7 +378,7 @@
       warn() { if (ok()) FXS.warn(plain()); }, event(danger) { if (ok()) FXS.event(plain(), danger ? 1 : 0); },
       revive() { if (ok()) FXS.revive(plain()); }, mission() { if (ok()) FXS.mission(plain()); }, count(n) { if (ok()) FXS.count(plain(), n); },
       flag() { if (ok()) FXS.flag(plain()); }, wind(d) { if (ok()) FXS.wind(plain(), d); }, gust() { if (ok()) FXS.gust(plain()); },
-      chute() { if (ok()) FXS.chute(plain()); }, thud() { if (ok()) FXS.thud(plain()); }, step(k) { if (ok()) FXS.step(plain(), k); },
+      chute() { if (ok()) FXS.chute(plain()); }, thud() { if (ok()) FXS.thud(plain()); }, creak(v) { if (ok()) FXS.creak(plain(), v); }, step(k) { if (ok()) FXS.step(plain(), k); },
       snort() { if (ok()) FXS.snort(plain()); }, catchIt() { if (ok()) FXS.catchIt(plain()); }, talk() { if (ok()) FXS.talk(plain()); }, splash() { if (ok()) FXS.splash(plain()); }, reward() { if (ok()) FXS.reward(plain()); },
       whoosh() { if (ok()) FXS.whoosh(plain()); },
       howl() { if (ok()) FXS.howl(plain()); }, growl() { if (ok()) FXS.growl(plain()); }, grunt() { if (ok()) FXS.grunt(plain()); }, creak() { if (ok()) FXS.creak(plain()); },
@@ -1294,6 +1295,8 @@
       case 'mFlareBad': toast('🎆 هنا ما يصلح للشعلة (ماي أو جرف) — روح لأرض مستوية', 2200); break;
       case 'mBeamWind': toast('🌬️ ريح الشعاع تدفعك بعيد — ما تنزل يم شعاع شغّال', 2000); break;
       case 'mBagChan': Sfx.whoosh(); break;
+      case 'mDoor': { const h = WD && WD.S.hero, d = h ? Math.hypot(h.x - a[1], h.z - a[2]) : 99; if (d < 30) Sfx.creak(Math.max(0.15, 1 - d / 30)); break; } // 🚪 تسمع الصرير إذا قريب
+      case 'mDoorBlocked': toast('🚪 أكو أحد بالباب', 1200); break;
       case 'mTool': { const T = self.NattaWorld3D.TOOLS[a[0]]; toast(`🧰 أخذت ${T.icon} ${T.name}`, 1800); Sfx.coin(); break; }
       case 'mLocked': toast(`🎆 الشعلات تنفتح بالدقيقة ${self.NattaWorld3D.MT.FLARES / 60} (باقي ${Math.ceil(a[0] / 60)} د)`, 2000); break;
       case 'mDockHint': toast('⛰️ الجزيرة راسية فوك القمة — اطلع ووگف بالشعاع ✨', 2200); break;

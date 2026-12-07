@@ -42,7 +42,7 @@ export function houseLayout(st) {
     wall('u', v1 - T / 2, u0 + T, u1 - T, []);
     plats.push({ u: 0, v: 0, w: W, d: D, y: H, roof: true });
     for (const [u, v, w, d] of [[0, v0 + 0.12, W, 0.25], [0, v1 - 0.12, W, 0.25], [u0 + 0.12, 0, 0.25, D], [u1 - 0.12, 0, 0.25, D]]) B(u, v, w, d, H, PARA_H, 'para');
-    doors.push({ u: u1, v: 0, nu: 1, nv: 0 }); rooms.push({ u: 0, v: 0, w: W - 2 * T, d: D - 2 * T, name: 'الغرفة' });
+    doors.push({ u: u1, v: 0, nu: 1, nv: 0, lu: u1 - T / 2, lv: 0, w: DOOR_W, top: DOOR_H }); rooms.push({ u: 0, v: 0, w: W - 2 * T, d: D - 2 * T, name: 'الغرفة' });
     B(u0 + 1.2, v1 - 0.8, 1.9, 0.9, 0, 0.45, 'bed'); B(u0 + 0.5, v0 + 1.2, 0.55, 1.3, 0, 1.9, 'cupboard');
     return { boxes, plats, circles, doors, rooms, W, D };
   }
@@ -63,9 +63,9 @@ export function houseLayout(st) {
   const N = Math.round(H / STEP_RISE), uStart = u1 - T - 0.2, uTop0 = uStart - N * STEP_RUN, uTop1 = uTop0 + STEP_RUN;
   const dFree0 = ub + T / 2 + 0.15, dFree1 = uTop0 - 0.15, sDoor = dFree1 - dFree0 >= DOOR_W + 0.1 ? (dFree0 + dFree1) / 2 : null;
   wall('u', vs, ub + T / 2, u1 - T, sDoor != null ? [{ at: sDoor, w: DOOR_W, kind: 'door' }] : []);
-  doors.push({ u: u1, v: gateV, nu: 1, nv: 0, gate: true });
-  doors.push({ u: ub, v: dA - 1.6, nu: 1, nv: 0 }, { u: ub, v: dA + 1.6, nu: 1, nv: 0 });
-  if (sDoor != null) doors.push({ u: sDoor, v: vs, nu: 0, nv: 1 });
+  doors.push({ u: u1, v: gateV, nu: 1, nv: 0, gate: true, lu: u1 - T / 2, lv: gateV, w: 1.5, top: 2.5 });
+  doors.push({ u: ub, v: dA - 1.6, nu: 1, nv: 0, lu: ub, lv: dA - 1.6, w: DOOR_W, top: DOOR_H }, { u: ub, v: dA + 1.6, nu: 1, nv: 0, lu: ub, lv: dA + 1.6, w: DOOR_W, top: DOOR_H });
+  if (sDoor != null) doors.push({ u: sDoor, v: vs, nu: 0, nv: 1, lu: sDoor, lv: vs, w: DOOR_W, top: DOOR_H });
   rooms.push({ u: (u0 + ub) / 2, v: (vs + dA) / 2 - 1.75, w: RB - T, d: dA - v0 - T, name: 'غرفة النوم' });
   rooms.push({ u: (u0 + ub) / 2, v: (dA + v1) / 2, w: RB - T, d: v1 - dA - T, name: 'غرفة الضيوف' });
   rooms.push({ u: (ub + u1) / 2, v: (v0 + vs) / 2, w: u1 - ub - T, d: RS - T, name: 'غرفة الخزن' });
@@ -94,6 +94,9 @@ export function houseLayout(st) {
   circles.push({ u: ub + 0.8, v: v1 - T - 0.6, r: 0.35, y0: 0, h: 1.0, part: 'jar' });
   return { boxes, plats, circles, doors, rooms, W, D, stairs: { u0: uTop0, u1: uStart, v: sv, w: sw } };
 }
+
+/** 🚪 فردة الباب المسدودة (محلي): لوح رقيق بنص فتحة الحايط */
+export function doorLeaf(d) { const th = 0.1, w = d.w - 0.04; return d.nu ? { u: d.lu, v: d.lv, w: th, d: w, h: d.top } : { u: d.lu, v: d.lv, w, d: th, h: d.top }; }
 
 /** محلي ← عالم (نفس دوران التصادم بـ geo.js: x = u·c − v·s، z = u·s + v·c) */
 export function toWorld(st, u, v) { const c = Math.cos(st.rot || 0), s = Math.sin(st.rot || 0); return { x: st.x + u * c - v * s, z: st.z + u * s + v * c }; }

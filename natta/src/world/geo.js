@@ -7,7 +7,7 @@ import { buildIsland, NATTA_ISLAND } from './island.js';
 import { buildMountain } from './mountain.js';
 import { mountainSites } from './mountainSites.js';
 import { SPECIES, SPECIES_IDS } from './trees.js';
-import { houseLayout } from './houses.js';
+import { houseLayout, doorLeaf } from './houses.js';
 
 const D2R = Math.PI / 180;
 const gk = (cx, cz) => cx * 100003 + cz;
@@ -133,6 +133,7 @@ export function buildGeo(map = NATTA_ISLAND) {
       const L = houseLayout(st), c = Math.cos(rot), s = Math.sin(rot), Wd = (u, v) => [st.x + u * c - v * s, st.z + u * s + v * c];
       st.layout = L;
       for (const b of L.boxes) { const [x, z] = Wd(b.u, b.v); addBox({ x, z, hw: b.w / 2, hd: b.d / 2, rot, tall: b.y0 + b.h > 1.6 ? 1 : 0, h: b.h, y0: st.y + b.y0, part: b.part, site: st }); }
+      for (const d of L.doors) { const f = doorLeaf(d), [x, z] = Wd(f.u, f.v); d.open = true; d.coll = addBox({ x, z, hw: f.w / 2, hd: f.d / 2, rot, tall: 1, h: f.h, y0: st.y, part: 'door', door: d, site: st }); } // 🚪 يصد بس لمن مسدود
       for (const q of L.circles) { const [x, z] = Wd(q.u, q.v); addColl({ x, z, r: q.r, tall: 0, h: q.h, y0: st.y + q.y0, part: q.part }); }
       for (const q of L.plats) { const [x, z] = Wd(q.u, q.v), pl = { x, z, c, s, hw: q.w / 2, hd: q.d / 2, y: st.y + q.y, roof: !!q.roof, step: !!q.step, house: st }; plats.push(pl); const ext = Math.hypot(q.w, q.d) / 2 + 1; platGrid.addArea(pl, x - ext, z - ext, x + ext, z + ext); }
     } else if (['hut', 'reedhut', 'mudhif', 'teahouse', 'stall', 'board', 'logs', 'fwall'].includes(k)) addBox({ x: st.x, z: st.z, hw: st.w / 2, hd: st.d / 2, rot, tall: 1, h: st.h, site: st });
@@ -405,6 +406,7 @@ export function buildGeo(map = NATTA_ISLAND) {
         if (c._st === st) return; c._st = st;
         if (c.carOnly && (filter !== CAR_F || c.open)) return; // بوابة طريق القمة: للسيارة بس، ولمن تنفتح ما تصد
         if (filter && filter !== CAR_F && !filter(c)) return;
+        if (c.door && c.door.open) return; // باب مفتوح
         if (y != null && c.y0 != null && (y >= c.y0 + c.h - 0.35 || y + bh <= c.y0)) return; // فوكه (يصعد عليه) أو جوّاه (تحت العتبة)
         if (c.box) { // مستطيل دوّار: نطلع لأقرب وجه
           const dx = x - c.x, dz = z - c.z; let u = dx * c.c + dz * c.s, v = -dx * c.s + dz * c.c;

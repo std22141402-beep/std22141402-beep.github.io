@@ -429,6 +429,16 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     return P;
   }
   const HOUSE_MAT = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  const DOOR_MAT = new MeshLambertMaterial({ color: '#7A4E2A' }), DOOR_GEO = new Map();
+  /** 🚪 فردات الأبواب (تنبني أول ما تقرب من البيت) وتلف بنعومة: مفتوحة لجوّه الغرفة/الحوش */
+  function houseDoors(s, dt) {
+    if (!s.doors) { s.doors = []; const L = s.st.layout; if (!L) return;
+      for (const d of L.doors) { const key = d.w.toFixed(2) + '_' + d.top; let g = DOOR_GEO.get(key); if (!g) { g = new BoxGeometry(0.08, d.top - 0.02, d.w - 0.06); DOOR_GEO.set(key, g); }
+        const piv = new Group(), m = new Mesh(g, DOOR_MAT); m.castShadow = true; m.position.y = d.top / 2;
+        if (d.nu) { piv.position.set(d.lu, 0, d.lv - d.w / 2 + 0.02); m.position.z = (d.w - 0.04) / 2; } else { piv.position.set(d.lu - d.w / 2 + 0.02, 0, d.lv); m.rotation.y = Math.PI / 2; m.position.x = (d.w - 0.04) / 2; }
+        piv.add(m); s.grp.add(piv); const openA = d.nu ? -Math.PI / 2 : Math.PI / 2; piv.rotation.y = d.open ? openA : 0; s.doors.push({ d, piv, openA }); } }
+    for (const q of s.doors) { const tgt = q.d.open ? q.openA : 0, cur = q.piv.rotation.y; if (Math.abs(tgt - cur) > 1e-3) q.piv.rotation.y = cur + (tgt - cur) * Math.min(1, dt * 7); }
+  }
   const siteObjs = [], lamps = [], fires = [], npcs = [], boardLamps = []; let boardTex = null, boardKey = '';
   for (const st of I.sites) {
     const P = siteParts(st), grp = new Group();
@@ -621,7 +631,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     if (mapRow < MAPN && !left) mapRows(budget * 0.15);
     waterT += dt; for (const m of waters) { m.normalMap.offset.set(waterT * 0.01, waterT * 0.006); }
     fires.forEach((f, fi) => { const k = 0.85 + Math.sin(t * 13 + fi * 1.7) * 0.1 + Math.sin(t * 23 + fi) * 0.06; f.children.slice(0, 3).forEach((c, i) => { c.scale.set(1, k + i * 0.05, 1); c.rotation.y = t * (1 + i); }); });
-    for (const s of siteObjs) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); s.grp.visible = d < (s.st.kind === 'lighthouse' ? 4000 : s.st.kind === 'house' ? 1200 : s.st.kind === 'mudhif' ? 1600 : 700); if (s.near && s.grp.visible) { const n = d < 200; if (s.near.visible !== n) { s.near.visible = n; s.far.visible = !n; } } }
+    for (const s of siteObjs) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); s.grp.visible = d < (s.st.kind === 'lighthouse' ? 4000 : s.st.kind === 'house' ? 1200 : s.st.kind === 'mudhif' ? 1600 : 700); if (s.near && s.grp.visible) { const n = d < 200; if (s.near.visible !== n) { s.near.visible = n; s.far.visible = !n; } if (n) houseDoors(s, dt); } }
     for (const n of npcs) { n.head.rotation.y = Math.sin(t * 0.6 + n.root.position.x) * 0.35; }
     for (const f of fallsFx) f.m.material.map.offset.y = -t * 0.9;
     const snap = (26000 / 1400) * 11; sea.position.x = Math.round(cam.x / snap) * snap; sea.position.z = Math.round(cam.z / snap) * snap;

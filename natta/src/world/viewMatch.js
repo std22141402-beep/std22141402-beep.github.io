@@ -125,7 +125,7 @@ export function createMatchView({ scene, G, sim }) {
     let ic = 0;
     bagMeshes.forEach((g, k) => { const b = X.bags[k]; g.visible = !!b; if (!b) return; g.position.set(b.x, b.y, b.z); const legend = Object.keys(b.items).some((id) => ORD[id].tier === 3), d = Math.hypot(b.x - cx, b.z - cz); g.children[1].visible = legend || d < 60; g.children[1].scale.setScalar((legend ? 2.4 : 1.2) * (0.8 + Math.sin(t * 4 + k) * 0.2)); if (d < 30) { const s = getIcon(ic++); s.visible = true; s.material = icon('🎒'); s.position.set(b.x, b.y + 1.6, b.z); } });
     // صناديق الأدوات
-    let nC = 0; for (const c of X.crates) { if (c.taken) continue; const d = Math.hypot(c.x - cx, c.z - cz); if (d > 220) continue; o3.position.set(c.x, c.y, c.z); o3.rotation.set(0, (c.x * 0.37) % TAU, 0); o3.scale.setScalar(1); o3.updateMatrix(); crates.setMatrixAt(nC++, o3.matrix); if (d < 28) { const s = getIcon(ic++); s.visible = true; s.material = icon(TOOLS[c.tool].icon); s.position.set(c.x, c.y + 1.5, c.z); } }
+    let nC = 0; for (const c of X.crates) { if (c.taken || c.house) continue; const d = Math.hypot(c.x - cx, c.z - cz); if (d > 220) continue; o3.position.set(c.x, c.y, c.z); o3.rotation.set(0, (c.x * 0.37) % TAU, 0); o3.scale.setScalar(1); o3.updateMatrix(); crates.setMatrixAt(nC++, o3.matrix); if (d < 28) { const s = getIcon(ic++); s.visible = true; s.material = icon(TOOLS[c.tool].icon); s.position.set(c.x, c.y + 1.5, c.z); } }
     crates.count = nC; crates.instanceMatrix.needsUpdate = true;
     // أغراض الطلب الخاص
     const SP = X.special;

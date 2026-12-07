@@ -370,6 +370,7 @@ export function createView(cfg, G, sim) {
   }
 
   // ================================================================ الكاميرا (وراك وتلفها بإصبعك، ما تدخل بالجبل ولا بالشجر)
+  const HOUSEF = (o) => o.y0 != null;
   const cam = { yaw: 0, pitch: 0.26, dist: 5.6, init: false, tgt: new Vector3(), pos: new Vector3(), look: new Vector3(), scopeYaw: 0, scopePitch: -0.38, effPitch: null, effDist: null };
   const _ct = new Vector3(), _cp = new Vector3();
   function updateCamera(dt) {
@@ -406,6 +407,7 @@ export function createView(cfg, G, sim) {
         if (_cp.y < gy + 0.4 - (pt < 0 ? 0.06 : 0) || (pt >= 0 && _cp.y - 0.85 * (1 - kk) < gy + 0.2)) { bType = 'terr'; return kk; }
         if (i >= 2 && skyHit()) { bType = 'sky'; return kk; }
         if (SKYP) continue;
+        if (G.houseAt && G.houseAt(_cp.x, _cp.z, 0.4)) { const [qx, qz] = G.collide(_cp.x, _cp.z, 0.22, HOUSEF, _cp.y - 0.3, 0.6); if (Math.hypot(qx - _cp.x, qz - _cp.z) > 0.005) { bType = 'wall'; return kk; } } // 🏠 الكاميرا ما تعبر حيطان البيت (تقرب)
         bType = 'canopy';
         if (!story && G.tallNear(_cp.x, _cp.z, (c) => { const dx = _cp.x - c.x, dz = _cp.z - c.z, d2 = dx * dx + dz * dz; const rr = c.r * (c.tree ? 3.4 : 1.2); return i >= 2 && !S.summit && d2 < rr * rr && _cp.y > gy + 1.9 && _cp.y < gy + 9; })) return kk;
       }
