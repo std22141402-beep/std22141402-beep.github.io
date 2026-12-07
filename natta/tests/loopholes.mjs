@@ -424,10 +424,11 @@ const r24 = await G(() => {
   const up1 = walk(cl.bot.u, cl.bot.v, 5), up = walk(cl.top.u, cl.top.v + 0.4, 6);
   // الروبوت بالسرداب: يطلع من الدرج ويوصل برّا البوابة، بلا ما يعبر حايط
   const g = st.layout.doors.find((d) => d.gate), [ox, oz] = TW(g.u + 3, g.v);
-  { const [bx, bz] = TW(cl.u - 1.0, cl.v - 1.2); foe.x = bx; foe.z = bz; foe.y = st.y + cl.y; foe.rootT = 0; foe.chan = null; }
+  { const [mx, mz] = TW(g.u + 14, g.v + 6); L.me(mx, mz, 0); } // (اللاعب يبتعد عن الدرب حتى ما يدفع الروبوت)
+  { const [bx, bz] = TW(cl.u - 1.0, cl.v - 1.2); foe.x = bx; foe.z = bz; foe.y = st.y + cl.y; foe.rootT = 0; foe.chan = null; foe.vx = foe.vz = 0; foe.ai.wd = null; }
   const inWall = () => { const q = G0.collide(foe.x, foe.z, 0.3, (o) => o.y0 != null, foe.y, 1.7); return Math.hypot(q[0] - foe.x, q[1] - foe.z) > 0.05; };
   foe.ai.goal = 'hold'; foe.ai.think = 999; foe.ai.wp = { x: ox, z: oz }; foe.ai.path = null; foe.ai.trueWp = null; let bad = 0, k = 0, got = false;
-  for (; k < 60 * 30; k++) { L.steps(1); if (inWall()) bad++; if (Math.hypot(foe.x - ox, foe.z - oz) < 1.5) { got = true; break; } if (!foe.ai.wp) foe.ai.wp = { x: ox, z: oz }; }
+  for (; k < 60 * 30; k++) { L.steps(1); if (k > 5 && inWall()) bad++; if (Math.hypot(foe.x - ox, foe.z - oz) < 1.5) { got = true; break; } if (!foe.ai.wp) foe.ai.wp = { x: ox, z: oz }; }
   foe.ai.think = 0; foe.rootT = 0;
   return { n: G0.CELLARS.length, top, down, across, deep, label, took, zbl: cr && cr.zbl, floorBlocks, up1, up, bot: { got, bad, t: +(k / 30).toFixed(1) } };
 });

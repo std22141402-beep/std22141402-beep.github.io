@@ -1873,5 +1873,38 @@
   setTimeout(want3D, 60); // نحمّل الرسم ثلاثي الأبعاد من البداية (اللوبي والجولة)
   requestAnimationFrame((t) => { lastT = t; frame(t); });
   try { if (sessionStorage.getItem('natta.resume')) sessionStorage.removeItem('natta.resume'); } catch (e) { /* خاص */ }
+
+  // ⏱️ قياس السرعة على جهازك: افتح الرابط وبآخره ?bench — يبدي سباق، يقدّم الوقت لحد ما البوتات تنزل وتلعب،
+  // ويمر على 8 أماكن (6 ث بكل مكان، الكاميرا تدور) ويطلع جدول: الفريمات بالثانية، أسوأ فريمات، الرسمات والمثلثات
+  if (/[?&]bench\b/.test(location.search)) (async () => {
+    const box = document.createElement('div'); box.id = 'benchBox';
+    box.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:9999;background:rgba(10,14,20,.92);color:#fff;font:600 13px/1.5 -apple-system,system-ui,sans-serif;padding:10px 12px;border-radius:14px;direction:rtl;pointer-events:auto;max-height:80vh;overflow:auto';
+    document.body.appendChild(box); const say = (t) => { box.innerHTML = t; };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (f) => { while (!f()) await sleep(200); };
+    say('⏱️ قياس السرعة: ننتظر الرسم ثلاثي الأبعاد…'); want3D(); await until(() => r3State === 'ready');
+    MP.mode = 'squad'; startMatch(); await until(() => state === 'world' && WD && WD.S.match);
+    const X = () => WD.match.X, hero = () => WD.S.hero, put = (x, z) => { const h = hero(), p = X().P[0]; Object.assign(h, { mode: 'walk', x, z, y: WD.G.H(x, z) + 0.05, air: false, vx: 0, vz: 0, vy: 0 }); Object.assign(p, { mode: 'walk', x, z, y: h.y, landT: 9999 }); };
+    const G = WD.G, I = G.I, zone = (id) => I.zones.find((q) => q.id === id) || I.fajr;
+    put(I.fajr.x + 10, I.fajr.z + 10);
+    for (let k = 0; X().t < 300 && k < 400; k++) { for (let i = 0; i < 25; i++) WD.step(0.1, {}); put(I.fajr.x + 10, I.fajr.z + 10); say(`⏱️ تجهيز الجولة (البوتات تنزل وتلعب)… ${Math.round(X().t / 3)}٪`); await sleep(0); }
+    const spots = [['ساحة الفجر', I.fajr.x + 10, I.fajr.z + 10], ['قرية الطين', zone('village').x, zone('village').z], ['البحيرة', zone('lake').x + zone('lake').r + 20, zone('lake').z], ['الحنطة', zone('wheat').x, zone('wheat').z], ['غابة البلوط', zone('oaks').x, zone('oaks').z], ['ساحة الچنار', G.M.plaza.x, G.M.plaza.z], ['القمة', G.M.x - 6, G.M.z + 4]];
+    if (G.CABLE) spots.push(['محطة التلفريك', G.CABLE.stations[0].x + 12, G.CABLE.stations[0].z + 8]);
+    const rows = [], R = WD.view.renderer;
+    for (const [name, x, z] of spots) {
+      put(x, z); WD.cam.pitch = 0.25; say(`⏱️ ${name}: ننتظر يرسم…`); await sleep(2500);
+      const ft = [], calls = [], tris = []; let last = performance.now(), on = true; const t0 = last;
+      const tick = (now) => { if (!on) return; ft.push(now - last); last = now; calls.push(R.info.render.calls); tris.push(R.info.render.triangles); WD.cam.yaw += 0.008; put(x, z); requestAnimationFrame(tick); };
+      requestAnimationFrame(tick); say(`⏱️ ${name}: نقيس (6 ث)…`); await sleep(6000); on = false;
+      const secs = (last - t0) / 1000, sorted = ft.slice(1).sort((a, b) => a - b), med = (a) => a.slice().sort((p, q) => p - q)[Math.floor(a.length / 2)] || 0;
+      rows.push({ name, fps: Math.round(ft.length / secs), low: Math.round(1000 / (sorted[Math.floor(sorted.length * 0.95)] || 16)), calls: med(calls), ktri: Math.round(med(tris) / 1000) });
+    }
+    const avg = Math.round(rows.reduce((a, r) => a + r.fps, 0) / rows.length), low = Math.min(...rows.map((r) => r.low));
+    const dev = `${(navigator.userAgent.match(/OS (\d+[_\d]*)/) || [])[1] || ''}`.replace(/_/g, '.'), info = `شاشة ${innerWidth}×${innerHeight} · DPR ${devicePixelRatio} · دقة الرسم ${WD.view.pr.toFixed(2)}${dev ? ' · iOS ' + dev : ''}`;
+    const txt = rows.map((r) => `${r.name}: ${r.fps} فريم/ث (أسوأ ${r.low}) · ${r.calls} رسمة · ${r.ktri}k مثلث`).join('\n') + `\nالمعدل ${avg} فريم/ث · أسوأ ${low}\n${info}`;
+    say(`<b>⏱️ نتيجة قياس السرعة</b><br>${rows.map((r) => `${r.fps >= 50 ? '🟢' : r.fps >= 30 ? '🟡' : '🔴'} ${r.name}: <b>${r.fps}</b> فريم/ث <span style="opacity:.7">(أسوأ ${r.low} · ${r.calls} رسمة · ${r.ktri}k مثلث)</span>`).join('<br>')}<br><b>المعدل ${avg} فريم/ث</b><br><span style="opacity:.7">${info}</span><br><button id="benchCopy" style="margin-top:8px;font:700 14px system-ui;padding:6px 14px;border-radius:10px;border:0;background:#C9A13B;color:#111">📋 انسخ النتيجة</button> <button id="benchX" style="margin-top:8px;font:700 14px system-ui;padding:6px 14px;border-radius:10px;border:0;background:#444;color:#fff">✕</button>`);
+    document.getElementById('benchCopy').onclick = () => { try { navigator.clipboard.writeText(txt); toast('📋 انسخت', 1200); } catch (e) { /* */ } };
+    document.getElementById('benchX').onclick = () => box.remove();
+    window.__bench = { rows, avg, low, info };
+  })();
   window.__natta = { get state() { return state; }, save, goHome, startMatch, Sfx, Music, renderSounds, renderMusic, SKINS, MP, want3D, get r3State() { return r3State; }, openMap, closeMap, get J() { return J; }, startWorld, leaveWorld, worldEvent: (t, a) => onWorldEvent(t, a || []), get WD() { return WD; }, get WS() { return WS; }, get LB() { return LB; }, mtJump, mtAction, drawMap: () => drawFullMap(), refreshLobby, pause, resume };
 })();

@@ -3,7 +3,7 @@
 import {
   Mesh, Group, InstancedMesh, Object3D, Vector3, Color, BufferGeometry, BufferAttribute, PlaneGeometry, CircleGeometry, RingGeometry, CylinderGeometry, ConeGeometry,
   IcosahedronGeometry, DodecahedronGeometry, BoxGeometry, SphereGeometry, TubeGeometry, TorusGeometry, CatmullRomCurve3, MeshLambertMaterial, MeshPhongMaterial, MeshBasicMaterial, Sprite, SpriteMaterial,
-  AdditiveBlending, DoubleSide, RepeatWrapping, MeshDepthMaterial, RGBADepthPacking, Vector4,
+  AdditiveBlending, DoubleSide, RepeatWrapping, MeshDepthMaterial, RGBADepthPacking, Vector4, Matrix4,
 } from 'three';
 import { TAU, clamp, lerp, smooth, rng, hash2, vnoise, fbm, paint, tf, merge, mix, canvasTex, swayMat, seeThroughMat, noBackDark, palmGeo, bushGeo, rockGeo, reedGeo, tuftGeo, makeMan } from '../lib3d.js';
 import { SPECIES } from './trees.js';
@@ -548,13 +548,21 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   const HOUSE_MAT = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
   const DOOR_MAT = new MeshLambertMaterial({ color: '#7A4E2A' }), SHUT_MAT = new MeshLambertMaterial({ color: '#3E6E8E' }), KEP_MAT = new MeshLambertMaterial({ color: '#8A9096' }), DOOR_GEO = new Map();
   /** 🚪 فردات الأبواب (تنبني أول ما تقرب من البيت) وتلف بنعومة: مفتوحة لجوّه الغرفة/الحوش */
+  // 🚪 فرد الأبواب والكبنك: نسخ (instances) بثلاث رسمات بس (باب، كبنك شباك، كبنك دكان) بدل رسمة لكل فردة — أخف على الآيفون
+  const LEAF_GEO = new BoxGeometry(1, 1, 1), LEAF_N = 1500, LEAVES = [DOOR_MAT, SHUT_MAT, KEP_MAT].map((mat) => { const m = new InstancedMesh(LEAF_GEO, mat, LEAF_N); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; });
+  const _lm = new Matrix4(), _lt = new Matrix4();
   function houseDoors(s, dt) {
-    if (!s.doors) { s.doors = []; const L = s.st.layout; if (!L) return;
-      for (const d of L.doors) { const key = d.w.toFixed(2) + '_' + d.top; let g = DOOR_GEO.get(key); if (!g) { g = new BoxGeometry(0.08, d.top - 0.02, d.w - 0.06); DOOR_GEO.set(key, g); }
-        const piv = new Group(), m = new Mesh(g, d.win ? SHUT_MAT : d.kep ? KEP_MAT : DOOR_MAT); m.castShadow = true; m.position.y = d.top / 2;
-        if (d.nu) { piv.position.set(d.lu, d.y || 0, d.lv - d.w / 2 + 0.02); m.position.z = (d.w - 0.04) / 2; } else { piv.position.set(d.lu - d.w / 2 + 0.02, d.y || 0, d.lv); m.rotation.y = Math.PI / 2; m.position.x = (d.w - 0.04) / 2; }
-        piv.add(m); s.grp.add(piv); const openA = d.kep ? 0 : d.win ? (d.nu ? Math.sign(d.u || 1) : -Math.sign(d.v || 1)) * Math.PI / 2 : d.nu ? -Math.PI / 2 : Math.PI / 2; /* (الكبنك ينفتح لبرّا: صوب جهة الحايط؛ كبنك الدكان ينرفع) */ piv.rotation.y = d.open ? openA : 0; if (d.kep) { const k2 = d.open ? 0.06 : 1; piv.scale.y = k2; piv.position.y = (d.y || 0) + d.top * (1 - k2); } s.doors.push({ d, piv, openA }); } }
-    for (const q of s.doors) { if (q.d.kep) { const tk = q.d.open ? 0.06 : 1, ck = q.piv.scale.y; if (Math.abs(tk - ck) > 1e-3) { q.piv.scale.y = ck + (tk - ck) * Math.min(1, dt * 4); q.piv.position.y = (q.d.y || 0) + q.d.top * (1 - q.piv.scale.y); } continue; } /* 🏪 الكبنك يتلف لفوك */ const tgt = q.d.open ? q.openA : 0, cur = q.piv.rotation.y; if (Math.abs(tgt - cur) > 1e-3) q.piv.rotation.y = cur + (tgt - cur) * Math.min(1, dt * 7); }
+    if (!s.doors) { s.doors = []; const L = s.st.layout; if (!L) return; s.grp.updateMatrixWorld(true);
+      for (const d of L.doors) { if (d.noLeaf) continue; const openA = d.kep ? 0 : d.win ? (d.nu ? Math.sign(d.u || 1) : -Math.sign(d.v || 1)) * Math.PI / 2 : d.nu ? -Math.PI / 2 : Math.PI / 2; // (الكبنك ينفتح لبرّا: صوب جهة الحايط؛ كبنك الدكان ينرفع)
+        s.doors.push({ d, openA, a: d.open ? openA : 0, k: d.kep && d.open ? 0.06 : 1, pool: d.win ? 1 : d.kep ? 2 : 0 }); } }
+    const W = s.grp.matrixWorld;
+    for (const q of s.doors) { const d = q.d;
+      if (d.kep) { const tk = d.open ? 0.06 : 1; q.k += (tk - q.k) * Math.min(1, dt * 4); } else { const tg = d.open ? q.openA : 0; q.a += (tg - q.a) * Math.min(1, dt * 7); }
+      const P = LEAVES[q.pool]; if (P.count >= LEAF_N) continue; const y = (d.y || 0) + d.top * (1 - q.k);
+      _lm.copy(W); if (d.nu) _lm.multiply(_lt.makeTranslation(d.lu, y, d.lv - d.w / 2 + 0.02)); else _lm.multiply(_lt.makeTranslation(d.lu - d.w / 2 + 0.02, y, d.lv));
+      _lm.multiply(_lt.makeRotationY(q.a)).multiply(_lt.makeScale(1, q.k, 1));
+      if (d.nu) _lm.multiply(_lt.makeTranslation(0, d.top / 2, (d.w - 0.04) / 2)); else _lm.multiply(_lt.makeTranslation((d.w - 0.04) / 2, d.top / 2, 0)).multiply(_lt.makeRotationY(Math.PI / 2));
+      _lm.multiply(_lt.makeScale(0.08, d.top - 0.02, d.w - 0.06)); P.setMatrixAt(P.count++, _lm); }
   }
   const siteObjs = [], lamps = [], fires = [], npcs = [], boardLamps = []; let boardTex = null, boardKey = '';
   for (const st of I.sites) {
@@ -628,23 +636,22 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     for (const sx of [-1, 1]) P.push(box(0.05, 1.3, 0.9, '#2B3A44', sx * 1.0, 1.25, 0.2)); return merge(P); })();
   const cabinMat = matVC, cabins = [];
   const CB = G.CABLE; let rideCabin = null;
-  if (CB) {
-    const cableM = new MeshLambertMaterial({ color: '#2E2E2E' }), steelP = new MeshLambertMaterial({ color: '#5E6B73' });
+  if (CB) { // كل الأجزاء الثابتة (حبال، أعمدة، محطات، كابينات واكفة) برسمة وحدة
+    const parts = [], o3c = new Object3D(), put = (g, x, y, z, ry) => { o3c.position.set(x, y, z); o3c.rotation.set(0, ry || 0, 0); o3c.scale.set(1, 1, 1); o3c.updateMatrix(); parts.push(g.clone().applyMatrix4(o3c.matrix)); };
     for (const lg of CB.legs) {
       for (let i = 1; i < lg.pts.length; i++) { const a = lg.pts[i - 1], b = lg.pts[i], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
-        for (const sd of [-0.45, 0.45]) { const A = new Vector3(a.x + nx * sd, a.y, a.z + nz * sd), B = new Vector3(b.x + nx * sd, b.y, b.z + nz * sd), len = A.distanceTo(B), c = new Mesh(new CylinderGeometry(0.035, 0.035, len, 4, 1), cableM);
-          c.position.copy(A).add(B).multiplyScalar(0.5); c.lookAt(B); c.rotateX(Math.PI / 2); scene.add(c); } }
+        for (const sd of [-0.45, 0.45]) { const A = new Vector3(a.x + nx * sd, a.y, a.z + nz * sd), B = new Vector3(b.x + nx * sd, b.y, b.z + nz * sd), len = A.distanceTo(B);
+          o3c.position.copy(A).add(B).multiplyScalar(0.5); o3c.scale.set(1, 1, 1); o3c.lookAt(B); o3c.rotateX(Math.PI / 2); o3c.updateMatrix(); parts.push(paint(new CylinderGeometry(0.035, 0.035, len, 4, 1), '#2E2E2E').applyMatrix4(o3c.matrix)); } }
       for (const p of lg.pts) if (p.pylon) { const h = p.y - p.gy + 0.6, yaw = Math.atan2(lg.pts[lg.pts.length - 1].z - lg.pts[0].z, lg.pts[lg.pts.length - 1].x - lg.pts[0].x);
-        const g = merge([box(1.1, h, 1.1, '#5E6B73', 0, h / 2, 0), box(0.4, 0.5, 2.6, '#4A5560', 0, h - 0.2, 0), box(1.6, 0.25, 0.25, '#4A5560', 0, h * 0.35, 0), box(0.25, 0.25, 1.6, '#4A5560', 0, h * 0.7, 0)]);
-        const m = new Mesh(g, matVC); m.position.set(p.x, p.gy - 0.6, p.z); m.rotation.y = -yaw; m.castShadow = true; scene.add(m); }
-      for (const e of lg.ends) { const m = new Mesh(cabinGeo, cabinMat); m.position.set(e.x, e.y + 0.05, e.z); m.rotation.y = -lg.at(0).yaw; m.castShadow = true; scene.add(m); cabins.push(m); }
+        put(merge([box(1.1, h, 1.1, '#5E6B73', 0, h / 2, 0), box(0.4, 0.5, 2.6, '#4A5560', 0, h - 0.2, 0), box(1.6, 0.25, 0.25, '#4A5560', 0, h * 0.35, 0), box(0.25, 0.25, 1.6, '#4A5560', 0, h * 0.7, 0)]), p.x, p.gy - 0.6, p.z, -yaw); }
+      for (const e of lg.ends) put(cabinGeo, e.x, e.y + 0.05, e.z, -lg.at(0).yaw);
     }
-    for (const st of CB.stations) { const c = Math.cos(st.yaw), s2 = Math.sin(st.yaw), g = [];
+    for (const st of CB.stations) { const g = [];
       for (const [u, v] of [[-3.4, -3.2], [3.4, -3.2], [-3.4, 3.2], [3.4, 3.2]]) g.push(box(0.4, 5.6, 0.4, '#8C949A', u, 2.8, v));
-      g.push(box(8.0, 0.3, 7.4, '#D9D4C7', 0, 5.75, 0), box(8.2, 0.2, 7.6, '#C8372D', 0, 6.0, 0), box(7.2, 0.25, 6.6, '#BDB6A6', 0, 0.12, 0));
-      g.push(paint(tf(new CylinderGeometry(1.6, 1.6, 0.2, 18), 0, 5.2, 0), '#3A3A3A'));
-      const m = new Mesh(merge(g), matVC); m.position.set(st.x, st.y, st.z); m.rotation.y = -st.yaw; m.castShadow = true; m.receiveShadow = true; scene.add(m);
+      g.push(box(8.0, 0.3, 7.4, '#D9D4C7', 0, 5.75, 0), box(8.2, 0.2, 7.6, '#C8372D', 0, 6.0, 0), box(7.2, 0.25, 6.6, '#BDB6A6', 0, 0.12, 0), paint(tf(new CylinderGeometry(1.6, 1.6, 0.2, 18), 0, 5.2, 0), '#3A3A3A'));
+      put(merge(g), st.x, st.y, st.z, -st.yaw);
       const sg = new Mesh(new PlaneGeometry(3.6, 0.6), new MeshLambertMaterial({ map: signTex('🚡 ' + st.name, 1024, 150, 80, '#C8372D', '#FFFFFF'), side: DoubleSide })); sg.position.set(st.x, st.y + 6.45, st.z); sg.rotation.y = -st.yaw + Math.PI / 2; scene.add(sg); }
+    const all = new Mesh(merge(parts), matVC); all.castShadow = true; all.receiveShadow = true; scene.add(all);
     rideCabin = new Mesh(cabinGeo, cabinMat); rideCabin.visible = false; rideCabin.castShadow = true; scene.add(rideCabin);
   }
   const ropeM = new MeshLambertMaterial({ color: '#C8A46A' }), flagM = new MeshLambertMaterial({ color: '#E63946', side: DoubleSide });
@@ -777,7 +784,9 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     if (mapRow < MAPN && !left) mapRows(budget * 0.15);
     waterT += dt; for (const m of waters) { m.normalMap.offset.set(waterT * 0.01, waterT * 0.006); }
     fires.forEach((f, fi) => { const k = 0.85 + Math.sin(t * 13 + fi * 1.7) * 0.1 + Math.sin(t * 23 + fi) * 0.06; f.children.slice(0, 3).forEach((c, i) => { c.scale.set(1, k + i * 0.05, 1); c.rotation.y = t * (1 + i); }); });
+    for (const m of LEAVES) m.count = 0;
     for (const s of siteObjs) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); s.grp.visible = d < (s.st.kind === 'lighthouse' ? 4000 : s.st.kind === 'house' || s.st.kind === 'stone' || s.st.kind === 'stable' ? 1200 : s.st.kind === 'khan' || s.st.silo || s.st.falcon ? 2500 : s.st.kind === 'mudhif' || s.st.kind === 'shan' ? 1600 : s.st.kind === 'stilt' || s.st.kind === 'shop' || s.st.kind === 'saw' ? 1000 : 700); if (s.near && s.grp.visible) { const n = d < 200; if (s.near.visible !== n) { s.near.visible = n; s.far.visible = !n; } if (n) houseDoors(s, dt); } else if (s.st.layout && s.grp.visible && d < 200) houseDoors(s, dt); }
+    for (const m of LEAVES) if (m.count) m.instanceMatrix.needsUpdate = true;
     for (const n of npcs) { n.head.rotation.y = Math.sin(t * 0.6 + n.root.position.x) * 0.35; }
     for (const f of fallsFx) f.m.material.map.offset.y = -t * 0.9;
     const snap = (26000 / 1400) * 11; sea.position.x = Math.round(cam.x / snap) * snap; sea.position.z = Math.round(cam.z / snap) * snap;
