@@ -1,13 +1,13 @@
 // 🎨 نطّة — رسم الجزيرة: أرض تتحمّل حوالين الكاميرا (32 م ← 8 م ← 2 م)، شجر بمقاسات حقيقية بثلث درجات تفاصيل،
 // البحر والبحيرة والهور والأنهار والشلالات، المباني (بيوت طين، أكواخ، مضيف قصب، منارة، حصن)، ساحة الفجر، نيران الاستراحة، وصورة الخريطة.
 import {
-  Mesh, Group, InstancedMesh, Object3D, Vector3, Color, BufferGeometry, BufferAttribute, PlaneGeometry, CircleGeometry, CylinderGeometry, ConeGeometry,
+  Mesh, Group, InstancedMesh, Object3D, Vector3, Color, BufferGeometry, BufferAttribute, PlaneGeometry, CircleGeometry, RingGeometry, CylinderGeometry, ConeGeometry,
   IcosahedronGeometry, DodecahedronGeometry, BoxGeometry, SphereGeometry, TubeGeometry, TorusGeometry, CatmullRomCurve3, MeshLambertMaterial, MeshPhongMaterial, MeshBasicMaterial, Sprite, SpriteMaterial,
   AdditiveBlending, DoubleSide, RepeatWrapping, MeshDepthMaterial, RGBADepthPacking,
 } from 'three';
 import { TAU, clamp, lerp, smooth, rng, hash2, vnoise, fbm, paint, tf, merge, mix, canvasTex, swayMat, seeThroughMat, noBackDark, palmGeo, bushGeo, rockGeo, reedGeo, tuftGeo, makeMan } from '../lib3d.js';
 import { SPECIES } from './trees.js';
-import { houseLayout } from './houses.js';
+import { houseLayout, siteLayout, LH } from './houses.js';
 import { oakTree, oliveTree, pineTree, bushTree, midTree, midPine, farCards, leafAtlas } from './realTrees.js';
 import { reedPatchGeo, reedPatchMat } from './reedGrass.js';
 import { createMeadowView } from './viewMeadow.js';
@@ -312,16 +312,24 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
       for (const d of L.doors) { const along = d.nu ? 'v' : 'u', w0 = d.gate ? 1.7 : 1.2, top = d.gate ? 2.5 : 2.1; P.push(along === 'v' ? box(0.36, 0.16, w0, '#5B3A1F', d.u - d.nu * 0.0, top + 0.08, d.v) : box(w0, 0.16, 0.36, '#5B3A1F', d.u, top + 0.08, d.v)); }
       P.push(paint(tf(new BoxGeometry(L.W - 0.6, 0.04, L.D - 0.6), 0, 0.02, 0), (c) => c.set('#A88964'))); // أرضية طين مرصوص
         } else if (k === 'hut') {
-      const w = st.w, d = st.d;
-      P.push(paint(tf(new BoxGeometry(w, 2.4, d), 0, 1.2, 0), (c, x, y) => mix(c, '#7A5434', '#9C7048', ((y + 1.2) * 3.3) % 1)));
+      const w = st.w, d = st.d, L = st.layout || siteLayout(st), plank = (c, x, y) => mix(c, '#7A5434', '#9C7048', ((y + 1.2) * 3.3) % 1);
+      const COL = { bed: '#8E5A36', chest: '#6B4A2E', table: '#7B5534' };
+      for (const b of L.boxes) P.push(paint(tf(new BoxGeometry(b.w, b.h, b.d), b.u, b.y0 + b.h / 2, b.v), COL[b.part] || plank)); // حيطان خشب بفتحات (الباب فردته تتحرك)
+      for (const q of L.circles) P.push(cyl(q.r * 0.9, q.r, q.h, '#3A3A3A', q.u, q.h / 2, q.v, 10), cyl(0.05, 0.05, 1.7, '#2E2E2E', q.u, q.h + 0.85, q.v, 5)); // صوبة وبوري
+      P.push(paint(tf(new BoxGeometry(w - 0.3, 0.04, d - 0.3), 0, 0.02, 0), '#6E5038')); // أرضية خشب
       const roof = new CylinderGeometry(0.01, w * 0.78, d + 0.6, 3, 1); P.push(paint(tf(roof, 0, 2.4 + 0.75, 0, Math.PI / 2, 0, 0, 1, 1, 1), '#5C3F27'));
-      P.push(box(0.1, 1.9, 0.9, '#3E2A18', w / 2 + 0.03, 0.95, 0));
     } else if (k === 'reedhut' || k === 'mudhif') {
       const w = st.w, d = st.d, hh = st.h, n = Math.round(d / 0.9);
       const arch = new CylinderGeometry(w / 2, w / 2, d, 18, 1, true, -Math.PI / 2, Math.PI);
-      P.push(paint(tf(arch, 0, 0, 0, Math.PI / 2, 0, 0, 1, 1, hh / (w / 2)), (c, x, y, z) => mix(c, '#BFA35E', '#E0C98A', 0.5 + Math.sin(z * 9) * 0.25 + (hash2(x * 4, z * 4) - 0.5) * 0.2)));
-      for (let i = 0; i <= n; i++) { const z = -d / 2 + (i / n) * d; P.push(paint(tf(new CylinderGeometry(w / 2 + 0.06, w / 2 + 0.06, 0.16, 18, 1, true, -Math.PI / 2, Math.PI), 0, 0, z, Math.PI / 2, 0, 0, 1, 1, hh / (w / 2)), '#8C7038')); }
+      P.push(paint(tf(arch, 0, 0, 0, -Math.PI / 2, 0, 0, 1, 1, hh / (w / 2)), (c, x, y, z) => mix(c, '#BFA35E', '#E0C98A', 0.5 + Math.sin(z * 9) * 0.25 + (hash2(x * 4, z * 4) - 0.5) * 0.2)));
+      for (let i = 0; i <= n; i++) { const z = -d / 2 + (i / n) * d; P.push(paint(tf(new CylinderGeometry(w / 2 + 0.06, w / 2 + 0.06, 0.16, 18, 1, true, -Math.PI / 2, Math.PI), 0, 0, z, -Math.PI / 2, 0, 0, 1, 1, hh / (w / 2)), '#8C7038')); }
       if (k === 'mudhif') for (const sx of [-1, 1]) P.push(cyl(0.35, 0.42, hh + 0.8, '#A88A4C', sx * (w / 2 - 0.5), (hh + 0.8) / 2, d / 2 + 0.2, 8));
+      const L = st.layout || siteLayout(st), reed = (c, x, y, z) => mix(c, '#BFA35E', '#E0C98A', 0.5 + Math.sin(x * 9 + z * 9) * 0.25);
+      P.push(paint(tf(new BoxGeometry(w - 0.4, 0.04, d), 0, 0.02, 0), k === 'mudhif' ? (c, x, y, z) => c.set(Math.floor((z + 20) / 1.6) % 2 ? '#8E2B2B' : '#B5462F') : '#A98E5A')); // زوالي المضيف / حصيرة
+      if (k === 'reedhut') P.push(paint(tf(new CircleGeometry(w / 2, 16, 0, Math.PI), 0, 0, -d / 2 + 0.05, 0, 0, 0, 1, hh / (w / 2), 1), reed)); // ظهر الصريفة
+      for (const b of L.boxes) if (b.part !== 'reed') P.push(paint(tf(new BoxGeometry(b.w, b.h, b.d), b.u, b.y0 + b.h / 2, b.v), b.part === 'cushion' ? '#7A2E3A' : '#6B4A2E'));
+      for (const q of L.circles) P.push(q.part === 'hearth' ? cyl(q.r, q.r, q.h, '#5A4A3A', q.u, q.h / 2, q.v, 10) : cyl(q.r * 0.7, q.r, q.h, '#9C5B3A', q.u, q.h / 2, q.v, 10));
+      if (k === 'mudhif') for (let i = 0; i < 3; i++) P.push(cyl(0.07, 0.1, 0.28, '#C9A13B', -0.3 + i * 0.3, 0.54, -d / 2 + 3.2, 8)); // دلال القهوة
     } else if (k === 'teahouse') {
       const w = st.w, d = st.d;
       // چايخانة: مفتوحة لقدّام (+X)، حايط ورا وجانبين، سقف خشب، تخوت وطاولات وسماور
@@ -412,9 +420,23 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
       for (const sx of [-1, 1]) P.push(cyl(0.06, 0.06, 2.2, '#5B3A1F', sx * 0.9, 1.1, 0, 5));
       P.push(paint(tf(new CylinderGeometry(0.01, 1.2, 0.6, 4), 0, 2.4, 0, 0, Math.PI / 4, 0), '#7B5534'));
     } else if (k === 'lighthouse') {
-      P.push(paint(tf(new CylinderGeometry(2.0, 3.0, 17, 16), 0, 8.5, 0), (c, x, y) => c.set(Math.floor((y + 8.5) / 3) % 2 ? '#D62828' : '#FBF7EF')));
-      P.push(cyl(2.6, 2.6, 0.4, '#2E2E2E', 0, 17.2, 0, 16), cyl(1.6, 1.6, 1.8, '#9FD8FF', 0, 18.3, 0, 12), paint(tf(new ConeGeometry(1.9, 1.4, 16), 0, 19.9, 0), '#D62828'));
-      P.push(box(0.15, 2.2, 1.0, '#5B3A1F', 3.0, 1.1, 0));
+      // 🗼 برج مخطط بباب حقيقي (فتحة 1 م على +x)، جوّه درج لولبي حوالين عمود، وفوك غرفة فانوس مفتوحة وشرفة بمحجر
+      const stripe = (c, x, y) => c.set(Math.floor(y / 3) % 2 ? '#D62828' : '#FBF7EF'), gap = 0.4, r0 = 3.0, r1 = 3.0 - 2.2 / 17;
+      P.push(paint(tf(new CylinderGeometry(r1, r0, 2.2, 24, 1, true, Math.PI / 2 + gap / 2, 2 * Math.PI - gap), 0, 1.1, 0), stripe));
+      P.push(paint(tf(new CylinderGeometry(2.0, r1, 17 - 2.2, 24, 1, true), 0, 2.2 + (17 - 2.2) / 2, 0), stripe));
+      P.push(box(0.35, 0.12, 1.2, '#5B3A1F', 2.95, 2.25, 0)); // عتبة الباب
+      P.push(paint(tf(new CircleGeometry(2.9, 24), 0, 0.03, 0, -Math.PI / 2, 0, 0), '#B9AE9A')); // أرضية
+      P.push(cyl(LH.R_IN, LH.R_IN, LH.TOP, '#E9E2D3', 0, LH.TOP / 2, 0, 12)); // العمود
+      for (let k2 = 1; k2 <= LH.N; k2++) { const a = ((LH.A0 + LH.DA * k2) * Math.PI) / 180, y = k2 * LH.RISE; P.push(paint(tf(new BoxGeometry(LH.R_OUT - LH.R_IN, 0.25, 0.46), LH.RC * Math.cos(a), y - 0.125, LH.RC * Math.sin(a), 0, -a, 0), k2 % 2 ? '#8A6A4A' : '#7A5C3E')); }
+      const T0 = LH.TOP;
+      P.push(paint(tf(new RingGeometry(LH.HATCH, LH.GAL + 0.1, 32), 0, T0, 0, -Math.PI / 2, 0, 0), '#3A3A3A')); // الشرفة
+      P.push(paint(tf(new CircleGeometry(LH.HATCH, 24, 0, Math.PI * 1.5), 0, T0, 0, -Math.PI / 2, 0, 0), '#4A4A4A')); // أرضية غرفة الفانوس (ناقص فتحة الدرج)
+      P.push(paint(tf(new CylinderGeometry(LH.GAL + 0.1, LH.GAL + 0.1, 0.4, 32, 1, true), 0, T0 - 0.2, 0), '#2E2E2E')); // حافة الشرفة
+      P.push(paint(tf(new CylinderGeometry(LH.GAL, LH.GAL, 0.08, 32, 1, true), 0, T0 + 1.0, 0), '#2E2E2E')); // محجر حديد
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; P.push(box(0.05, 1.0, 0.05, '#2E2E2E', LH.GAL * Math.cos(a), T0 + 0.5, LH.GAL * Math.sin(a))); }
+      for (let i = 0; i < 16; i++) { if (i === 7 || i === 8) continue; const a = ((11.25 + 22.5 * i) * Math.PI) / 180; P.push(cyl(0.05, 0.05, 1.8, '#2E2E2E', 1.62 * Math.cos(a), T0 + 0.9, 1.62 * Math.sin(a), 6)); } // أعمدة غرفة الفانوس (الفتحة صوب -x)
+      P.push(cyl(0.35, 0.45, 1.3, '#FFE08A', 0, T0 + 0.65, 0, 12), cyl(1.6, 1.6, 0.12, '#2E2E2E', 0, T0 + 1.86, 0, 16), paint(tf(new ConeGeometry(1.9, 1.4, 16), 0, T0 + 2.6, 0), '#D62828'));
+      P.push(box(0.8, 0.55, 0.5, '#6B4A2E', 0, T0 + 0.275, -2.0)); // صندوق
     } else if (k === 'fwall') {
       const n = Math.max(2, Math.round(st.w / 2));
       for (let i = 0; i < n; i++) { const hh = st.h * (0.6 + 0.4 * hash2(st.x + i, st.z)); P.push(paint(tf(new BoxGeometry(st.w / n + 0.05, hh, st.d), -st.w / 2 + (i + 0.5) * st.w / n, hh / 2, 0), (c, x, y, z) => mix(c, '#8E8576', '#B8AE9B', 0.4 + hash2(Math.round(x * 2 + st.x), Math.round(y * 2)) * 0.5))); }
@@ -452,6 +474,8 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
       far = new Mesh(merge(F), HOUSE_MAT); far.visible = false; grp.add(far);
     } else if (P.length) { const m = new Mesh(merge(P), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })); m.castShadow = true; m.receiveShadow = true; grp.add(m); }
     if (st.kind === 'palm') { const m = new Mesh(NEAR.palm[0], nearMat.palm); m.scale.setScalar(2.4 * (st.s || 1)); m.castShadow = true; grp.add(m); }
+    if (st.kind === 'lighthouse') { // 🗼 زجاج غرفة الفانوس (شفاف)، بفتحة الباب صوب الشرفة
+      const g = new Mesh(new CylinderGeometry(1.6, 1.6, 1.8, 16, 1, true, (303.75 * Math.PI) / 180, (292.5 * Math.PI) / 180), new MeshLambertMaterial({ color: '#BFE6FF', transparent: true, opacity: 0.3, side: DoubleSide, depthWrite: false })); g.position.y = LH.TOP + 0.9; grp.add(g); }
     if (st.kind === 'garage') { // لافتة وضوية جوّه
       const sg = new Mesh(new PlaneGeometry(4.2, 0.6), new MeshLambertMaterial({ map: signTex('🔧 كراج الفجر · 🚙', 1024, 150, 92, '#1F3B57', '#FFE7A8'), emissive: '#0E1E2E', emissiveIntensity: 0.4 })); sg.position.set(st.w / 2 + 0.005, 3.88, 0); sg.rotation.y = Math.PI / 2; grp.add(sg);
       const lampM = new MeshLambertMaterial({ color: '#FFFFFF', emissive: '#FFF4D6', emissiveIntensity: 1 });
@@ -631,7 +655,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     if (mapRow < MAPN && !left) mapRows(budget * 0.15);
     waterT += dt; for (const m of waters) { m.normalMap.offset.set(waterT * 0.01, waterT * 0.006); }
     fires.forEach((f, fi) => { const k = 0.85 + Math.sin(t * 13 + fi * 1.7) * 0.1 + Math.sin(t * 23 + fi) * 0.06; f.children.slice(0, 3).forEach((c, i) => { c.scale.set(1, k + i * 0.05, 1); c.rotation.y = t * (1 + i); }); });
-    for (const s of siteObjs) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); s.grp.visible = d < (s.st.kind === 'lighthouse' ? 4000 : s.st.kind === 'house' ? 1200 : s.st.kind === 'mudhif' ? 1600 : 700); if (s.near && s.grp.visible) { const n = d < 200; if (s.near.visible !== n) { s.near.visible = n; s.far.visible = !n; } if (n) houseDoors(s, dt); } }
+    for (const s of siteObjs) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); s.grp.visible = d < (s.st.kind === 'lighthouse' ? 4000 : s.st.kind === 'house' ? 1200 : s.st.kind === 'mudhif' ? 1600 : 700); if (s.near && s.grp.visible) { const n = d < 200; if (s.near.visible !== n) { s.near.visible = n; s.far.visible = !n; } if (n) houseDoors(s, dt); } else if (s.st.layout && s.grp.visible && d < 200) houseDoors(s, dt); }
     for (const n of npcs) { n.head.rotation.y = Math.sin(t * 0.6 + n.root.position.x) * 0.35; }
     for (const f of fallsFx) f.m.material.map.offset.y = -t * 0.9;
     const snap = (26000 / 1400) * 11; sea.position.x = Math.round(cam.x / snap) * snap; sea.position.z = Math.round(cam.z / snap) * snap;

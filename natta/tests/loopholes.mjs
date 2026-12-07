@@ -252,11 +252,14 @@ const r16 = await G(() => {
     L.place(foe, yx, yz); const outB = run(ax, az, 30);
     const gr = st.layout.rooms[1], [rx, rz] = TW(gr.u, gr.v); L.place(foe, rx, rz); const fromRoom = run(bx, bz, 40); // من غرفة الضيوف: بابها ← الحوش ← البوابة
     L.place(foe, bx, bz); const toRoom = run(rx, rz, 40);
-    foe.ai.think = 0; return { around, into, outB, fromRoom, toRoom };
+    // هدف بعيد (300 م ورا البيت) وهو جوّه الغرفة: لازم يطلع من الباب (كان يعلگ لأن ترجيح الباب ينضرب بالمسافة)
+    L.place(foe, rx, rz); { const [fx, fz] = TW(-300, 20); foe.ai.goal = 'hold'; foe.ai.think = 999; foe.ai.wp = { x: fx, z: fz }; foe.ai.path = null; foe.ai.trueWp = null; for (let k = 0; k < 20 * 30; k++) L.steps(1); }
+    const farOut = Math.hypot(foe.x - st.x, foe.z - st.z) > Math.hypot(st.w, st.d);
+    foe.ai.think = 0; return { around, into, outB, fromRoom, toRoom, farOut };
   }
   return { skip: true };
 });
-ok(!r16.skip && r16.around.got && !r16.around.bad && r16.into.got && !r16.into.bad && r16.outB.got && !r16.outB.bad && r16.fromRoom.got && !r16.fromRoom.bad && r16.toRoom.got && !r16.toRoom.bad, `(16) الآلي يلف حول البيت، يدخل/يطلع من البوابة، ومن/لـ الغرفة من بابها، بلا ما يعبر حايط ${JSON.stringify(r16)}`);
+ok(!r16.skip && r16.around.got && !r16.around.bad && r16.into.got && !r16.into.bad && r16.outB.got && !r16.outB.bad && r16.fromRoom.got && !r16.fromRoom.bad && r16.toRoom.got && !r16.toRoom.bad && r16.farOut, `(16) الآلي يلف حول البيت، يدخل/يطلع من البوابة، ومن/لـ الغرفة من بابها، بلا ما يعبر حايط ${JSON.stringify(r16)}`);
 
 // (17) 🚪 الأبواب: المسدود يصد اللاعب والروبوت والمقلاع، تفتحه بضغطة، والروبوت يفتحه بنفسه؛ والدولاب بيه عدّة
 const r17 = await G(() => {
@@ -281,6 +284,30 @@ const r17 = await G(() => {
   return { blocked, label, opened, inside, losOpen, losShut, botIn, botOpened: gate.open, houseLoot: hc.length };
 });
 ok(r17.blocked && r17.opened && r17.inside && r17.losOpen && r17.losShut && r17.botIn && r17.botOpened && r17.houseLoot > 60, `(17) الأبواب: يصد ${r17.blocked ? '✓' : '✗'}، «${r17.label}» ${r17.opened ? '✓' : '✗'}، يدخل ${r17.inside ? '✓' : '✗'}، المقلاع (مفتوح يعبر ${r17.losOpen ? '✓' : '✗'}، مسدود يصد ${r17.losShut ? '✓' : '✗'})، الروبوت يفتح ويدخل ${r17.botIn && r17.botOpened ? '✓' : '✗'}، دواليب بيها عدّة: ${r17.houseLoot}`);
+
+// (18) 🛖 كل البنايات تندخل: الكوخ (بابه)، الصريفة، المضيف (من طرف لطرف)، الچايخانة، والمنارة (الدرج اللولبي للشرفة)؛ والروبوت يدخل الكوخ ويطلع
+const r18 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, G0 = W.G, h = W.S.hero;
+  const S = (k) => G0.I.sites.find((s) => s.kind === k);
+  const go = (st, u, v, secs, tol = 0.3) => { const c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), tx = st.x + u * c - v * sn, tz = st.z + u * sn + v * c; for (let k = 0; k < secs * 30; k++) { const d = Math.hypot(tx - h.x, tz - h.z); if (d < tol) break; W.cam.yaw = Math.atan2(tz - h.z, tx - h.x); W.step(1 / 30, { jy: 1, mag: d < 1 ? 0.45 : 0.75 }); }
+    return { u: (h.x - st.x) * c + (h.z - st.z) * sn, v: -(h.x - st.x) * sn + (h.z - st.z) * c, y: h.y - st.y }; };
+  const put = (st, u, v) => { const c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), x = st.x + u * c - v * sn, z = st.z + u * sn + v * c; L.me(x, z, 0); };
+  const res = {};
+  { const st = S('hut'); st.layout.doors[0].open = true; put(st, st.w / 2 + 2, 0); const p = go(st, -0.6, 0, 6); res.hut = p.u < 0; }
+  { const st = S('reedhut'); put(st, 0, st.d / 2 + 2); const p = go(st, 0, -1.5, 6); res.reedhut = p.v < 0; }
+  { const st = S('mudhif'); put(st, 0, st.d / 2 + 2); const p = go(st, 0, -st.d / 2 - 1.5, 12); res.mudhif = p.v < -st.d / 2; }
+  { const st = S('teahouse'); put(st, st.w / 2 + 2, 1.5); const p = go(st, -1.5, 1.5, 6); res.tea = p.u < -1; }
+  { const st = S('lighthouse'); st.layout.doors[0].open = true; put(st, 5, 0); go(st, 2.0, 0, 5); go(st, 1.9, -1.6, 5);
+    for (let k = 1; k <= 57; k++) { const a = ((-52.5 + 15 * k) * Math.PI) / 180; go(st, 0.95 * Math.cos(a), 0.95 * Math.sin(a), 3, 0.25); }
+    go(st, -0.6, 1.0, 3); go(st, -0.9, 0, 3); const p = go(st, -2.1, 0, 4, 0.15); res.light = p.y > 17 && p.u < -1.9; res.lightY = +p.y.toFixed(1); }
+  { // الروبوت: من برّا لجوّه الكوخ (الباب مسدود: يفتحه) ويطلع
+    const st = S('hut'), foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'), c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), TW = (u, v) => [st.x + u * c - v * sn, st.z + u * sn + v * c];
+    st.layout.doors[0].open = false; const [ax, az] = TW(-st.w / 2 - 3, 0.5), [ix, iz] = TW(-0.5, 0.3);
+    const run = (tx, tz, secs) => { foe.ai.goal = 'hold'; foe.ai.think = 999; foe.ai.wp = { x: tx, z: tz }; foe.ai.path = null; foe.ai.trueWp = null; foe.rootT = 0; foe.chan = null; let k = 0; for (; k < secs * 30; k++) { L.steps(1); if (Math.hypot(foe.x - tx, foe.z - tz) < 1.0) break; } return Math.hypot(foe.x - tx, foe.z - tz) < 1.3; };
+    L.place(foe, ax, az); res.botIn = run(ix, iz, 30); res.botOut = run(ax, az, 30); foe.ai.think = 0; }
+  return res;
+});
+ok(r18.hut && r18.reedhut && r18.mudhif && r18.tea && r18.light && r18.botIn && r18.botOut, `(18) البنايات تندخل: كوخ ${r18.hut ? '✓' : '✗'}، صريفة ${r18.reedhut ? '✓' : '✗'}، مضيف من طرف لطرف ${r18.mudhif ? '✓' : '✗'}، چايخانة ${r18.tea ? '✓' : '✗'}، المنارة للشرفة ${r18.light ? '✓' : '✗'} (${r18.lightY} م)، الروبوت يدخل الكوخ ${r18.botIn ? '✓' : '✗'} ويطلع ${r18.botOut ? '✓' : '✗'}`);
 
 // (14) حماية الهبوط: 5 ث ما تنضرب
 const r14 = await G(() => {

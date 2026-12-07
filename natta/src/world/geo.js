@@ -7,7 +7,7 @@ import { buildIsland, NATTA_ISLAND } from './island.js';
 import { buildMountain } from './mountain.js';
 import { mountainSites } from './mountainSites.js';
 import { SPECIES, SPECIES_IDS } from './trees.js';
-import { houseLayout, doorLeaf } from './houses.js';
+import { siteLayout, doorLeaf, ENTER } from './houses.js';
 
 const D2R = Math.PI / 180;
 const gk = (cx, cz) => cx * 100003 + cz;
@@ -122,27 +122,26 @@ export function buildGeo(map = NATTA_ISLAND) {
   // ---------------- 🏠 المباني: عوائق مستطيلة (تدور ويه البناية) ودائرية، والأرصفة سطوح تمشي عليها
   const plats = [], platGrid = makeGrid(16);
   /** 🏠 البيوت (للشجر والحشيش: ما ينبتون جوّه البيت، وصوت الخطوة جوّه طين مرصوص) */
-  const HOUSES = I.sites.filter((st) => st.kind === 'house'), hGrid = makeGrid(32);
+  const HOUSES = I.sites.filter((st) => ENTER.has(st.kind)), hGrid = makeGrid(32); // كل بناية تندخل (بيوت، أكواخ، صرايف، مضيف، چايخانة، منارة)
   for (const st of HOUSES) { const e = Math.hypot(st.w, st.d) / 2 + 2; hGrid.addArea(st, st.x - e, st.z - e, st.x + e, st.z + e); }
   function houseAt(x, z, pad = 0) { let hit = null; hGrid.each(x, z, 0, (st) => { const c = Math.cos(st.rot || 0), s = Math.sin(st.rot || 0), dx = x - st.x, dz = z - st.z; if (Math.abs(dx * c + dz * s) < st.w / 2 + pad && Math.abs(-dx * s + dz * c) < st.d / 2 + pad) hit = st; }); return hit; }
   const addBox = (b) => { b.box = true; b.c = Math.cos(b.rot || 0); b.s = Math.sin(b.rot || 0); const rr = Math.hypot(b.hw, b.hd); colliders.push(b); cgrid.addArea(b, b.x - rr, b.z - rr, b.x + rr, b.z + rr); return b; };
   for (const st of I.sites) {
     st.y = I.H(st.x, st.z);
     const k = st.kind, rot = st.rot || 0;
-    if (k === 'house') { // 🏠 بيت الحوش: حيطان بارتفاعها (الشبابيك والأبواب فتحات)، درج وسطوح تنمشي، وأثاث ساتر
-      const L = houseLayout(st), c = Math.cos(rot), s = Math.sin(rot), Wd = (u, v) => [st.x + u * c - v * s, st.z + u * s + v * c];
+    if (ENTER.has(k)) { // 🏠 بناية تندخل: حيطان بارتفاعها (الشبابيك والأبواب فتحات)، درج وسطوح تنمشي، وأثاث ساتر (houses.js)
+      const L = siteLayout(st), c = Math.cos(rot), s = Math.sin(rot), Wd = (u, v) => [st.x + u * c - v * s, st.z + u * s + v * c];
       st.layout = L;
-      for (const b of L.boxes) { const [x, z] = Wd(b.u, b.v); addBox({ x, z, hw: b.w / 2, hd: b.d / 2, rot, tall: b.y0 + b.h > 1.6 ? 1 : 0, h: b.h, y0: st.y + b.y0, part: b.part, site: st }); }
-      for (const d of L.doors) { const f = doorLeaf(d), [x, z] = Wd(f.u, f.v); d.open = true; d.coll = addBox({ x, z, hw: f.w / 2, hd: f.d / 2, rot, tall: 1, h: f.h, y0: st.y, part: 'door', door: d, site: st }); } // 🚪 يصد بس لمن مسدود
+      for (const b of L.boxes) { const [x, z] = Wd(b.u, b.v); addBox({ x, z, hw: b.w / 2, hd: b.d / 2, rot: rot + (b.r || 0), tall: b.y0 + b.h > 1.6 ? 1 : 0, h: b.h, y0: st.y + b.y0, part: b.part, site: st }); }
+      for (const d of L.doors) { d.open = true; if (d.noLeaf) continue; const f = doorLeaf(d), [x, z] = Wd(f.u, f.v); d.coll = addBox({ x, z, hw: f.w / 2, hd: f.d / 2, rot, tall: 1, h: f.h, y0: st.y, part: 'door', door: d, site: st }); } // 🚪 يصد بس لمن مسدود
       for (const q of L.circles) { const [x, z] = Wd(q.u, q.v); addColl({ x, z, r: q.r, tall: 0, h: q.h, y0: st.y + q.y0, part: q.part }); }
-      for (const q of L.plats) { const [x, z] = Wd(q.u, q.v), pl = { x, z, c, s, hw: q.w / 2, hd: q.d / 2, y: st.y + q.y, roof: !!q.roof, step: !!q.step, house: st }; plats.push(pl); const ext = Math.hypot(q.w, q.d) / 2 + 1; platGrid.addArea(pl, x - ext, z - ext, x + ext, z + ext); }
-    } else if (['hut', 'reedhut', 'mudhif', 'teahouse', 'stall', 'board', 'logs', 'fwall'].includes(k)) addBox({ x: st.x, z: st.z, hw: st.w / 2, hd: st.d / 2, rot, tall: 1, h: st.h, site: st });
+      for (const q of L.plats) { const [x, z] = Wd(q.u, q.v), pl = { x, z, c: Math.cos(rot + (q.r || 0)), s: Math.sin(rot + (q.r || 0)), hw: q.w / 2, hd: q.d / 2, y: st.y + q.y, roof: !!q.roof, step: !!q.step, house: st }; plats.push(pl); const ext = Math.hypot(q.w, q.d) / 2 + 1; platGrid.addArea(pl, x - ext, z - ext, x + ext, z + ext); }
+    } else if (['stall', 'board', 'logs', 'fwall'].includes(k)) addBox({ x: st.x, z: st.z, hw: st.w / 2, hd: st.d / 2, rot, tall: 1, h: st.h, site: st });
     else if (k === 'garage') { // حيطان من ثلاث جهات (الباب مفتوح صوب الساحة)، والمنضدة والتايرات لاصگة بالحيط
       const c = Math.cos(rot), s = Math.sin(rot), W = (u, v, hw, hd) => addBox({ x: st.x + u * c - v * s, z: st.z + u * s + v * c, hw, hd, rot, tall: 1, h: st.h, site: st });
       W(-st.w / 2 + 0.14, 0, 0.14, st.d / 2); W(0, -st.d / 2 + 0.14, st.w / 2, 0.14); W(0, st.d / 2 - 0.14, st.w / 2, 0.14);
       W(-1.2, -st.d / 2 + 0.55, 2.3, 0.42); W(-3.9, st.d / 2 - 0.62, 0.7, 0.5); W(2.6, st.d / 2 - 0.45, 0.9, 0.3);
     } else if (k === 'fuel') addBox({ x: st.x, z: st.z, hw: st.w / 2, hd: st.d / 2, rot, tall: 1, h: st.h, site: st });
-    else if (k === 'lighthouse') addColl({ x: st.x, z: st.z, r: 3.1, tall: 1 });
     else if (k === 'fountain') addColl({ x: st.x, z: st.z, r: st.r });
     else if (k === 'well' || k === 'ftower') addColl({ x: st.x, z: st.z, r: st.r, tall: k === 'ftower' ? 1 : 0 });
     else if (k === 'lamp' || k === 'signpost') addColl({ x: st.x, z: st.z, r: 0.14 });
