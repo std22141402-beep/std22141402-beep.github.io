@@ -22,6 +22,7 @@ export function createWorld(canvas, cfg = {}) {
     view.IV.warm(S.hero.x, S.hero.z, S.hero.y + 3);
     return info;
   }
+  let mAcc = 0;
   function step(dt, inp = {}) {
     if (S.scope) { cam.scopeYaw = clamp(cam.scopeYaw + (inp.dyaw || 0) * 0.35, -0.9, 0.9); cam.scopePitch = clamp(cam.scopePitch + (inp.dpitch || 0) * -0.3, -0.75, 0.2); }
     else { cam.yaw += inp.dyaw || 0; cam.pitch = clamp(cam.pitch + (inp.dpitch || 0), -1.0, 1.15); if (inp.dyaw) cam.dragT = 1.6; } // تكدر ترفع راسك وتباوع للسما (الكاميرا تنزل وتقرب وراك)؛ بالسيارة الكاميرا ترجع وراك بعد ثانية ونص
@@ -29,7 +30,7 @@ export function createWorld(canvas, cfg = {}) {
     const cmd = { mx: cy * jy - sy * jx, mz: sy * jy + cy * jx, cp: cam.pitch, mag: inp.mag || 0, jump: !!inp.jump, sneak: !!inp.sneak, pose: inp.pose || 'stand', lean: inp.lean || 0, jx, jy, kx: inp.kx, ky: inp.ky, hand: !!inp.hand, brake: !!inp.brake }; // jx/jy الخام للسواقة
     if (inp.dyaw || inp.dpitch || inp.mag || inp.jump || inp.sneak || inp.hand || inp.kx || inp.ky) S.inputT = S.t; // (9) اللاعب حاضر: يلمس الشاشة حتى لو واكف بمكانه
     const ev = sim.step(dt, cmd);
-    if (S.match) for (const e of match.step(dt)) ev.push(e);
+    if (S.match) { mAcc += dt; if (mAcc >= 1 / 30 - 1e-6) { const md = Math.min(mAcc, 0.1); mAcc = 0; for (const e of match.step(md)) ev.push(e); } else match.sync(); } // ⚡ السباق (100 لاعب) بـ30 مرة/ث بالكثير (مكانك يتحدّث كل خطوة)
     for (const e of ev) if (Array.isArray(e) && e[0] === 'respawn') { cam.yaw = S.hero.face; cam.init = false; view.IV.warm(S.hero.x, S.hero.z, S.hero.y + 3); }
     return ev;
   }

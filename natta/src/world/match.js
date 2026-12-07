@@ -625,8 +625,8 @@ export function createMatch(G, sim) {
     let bd = 1e9, pick = list[0]; for (const id of list) { const z = ZONE(ORD[id].zones[0]); const d = z ? Math.hypot(z.x - p.x, z.z - p.z) : 0; if (d < bd) { bd = d; pick = id; } } return pick;
   }
   /** 🕳️ گاع الآلي: مثل G.H، بس فوك السرداب يمشي على أرضية الغرفة، وبالفتحة على الدرج */
-  // ⚡ ارتفاع الگاع للآلي من شبكة 0.5 م محفوظة (G.H غالي؛ 100 آلي × 3 مرات بكل خطوة) — بالبيوت اللي بيها سرداب نحسبه بالضبط
-  const HQ = new Map(), HQS = 0.5;
+  // ⚡ ارتفاع الگاع للآلي من شبكة 1 م محفوظة (G.H غالي؛ 100 آلي × 3 مرات بكل خطوة) — بالبيوت اللي بيها سرداب نحسبه بالضبط
+  const HQ = new Map(), HQS = 1.0;
   function Hq(x, z) { const fx = x / HQS, fz = z / HQS, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
     const c = (a, b) => { const k = (a + 40000) * 80000 + (b + 40000); let h = HQ.get(k); if (h === undefined) { if (HQ.size > 400000) HQ.clear(); h = G.H(a * HQS, b * HQS); HQ.set(k, h); } return h; };
     const h00 = c(i, j), h10 = c(i + 1, j), h01 = c(i, j + 1), h11 = c(i + 1, j + 1); return (h00 * (1 - u) + h10 * u) * (1 - v) + (h01 * (1 - u) + h11 * u) * v; }
@@ -1044,7 +1044,7 @@ export function createMatch(G, sim) {
     return `🔎 ناقصكم: ${miss.map((q) => ORD[q.id].icon + (q.need - have[q.id] > 1 ? '×' + (q.need - have[q.id]) : '')).join(' ')}`;
   }
   const api = {
-    get X() { return X; }, start, step, near, interact, doorNear: (p) => doorNear(p, 1.7), objective, attack: () => X && attack(X.P[0]), useTool: () => X && useTool(X.P[0]),
+    get X() { return X; }, start, step, sync: () => { if (X && !X.over) syncPlayer(); }, near, interact, doorNear: (p) => doorNear(p, 1.7), objective, attack: () => X && attack(X.P[0]), useTool: () => X && useTool(X.P[0]),
     ping, nextTool: () => { if (!X) return; const p = X.P[0]; if (p.tools.length) p.tool = (p.tool + 1) % p.tools.length; },
     fire: () => X && fire(X.P[0]), board: () => X && board(X.P[0]),
     playerTeamReady: () => !!X && teamComplete(0) && !X.teams[0].won,

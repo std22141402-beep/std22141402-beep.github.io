@@ -586,6 +586,14 @@ export function createView(cfg, G, sim) {
     for (let k = 0; k < 10; k++) { const m = (t0 + hit) / 2, x = o.x + _ad.x * m, y = o.y + _ad.y * m, z = o.z + _ad.z * m; if (y < Math.max(G.H(x, z), G.SEA)) hit = m; else t0 = m; }
     const x = o.x + _ad.x * hit, z = o.z + _ad.z * hit; aim.position.set(x, Math.max(G.H(x, z), G.SEA) + 0.4, z); aim.scale.setScalar(Math.max(3, hit * 0.018)); aim.rotation.y += 0.02; aim.visible = true;
   }
+  // ⚡ النسخ (InstancedMesh) الفاضية (عددها 0) جانت تنرسم هم — رسمة لون ورسمة ظل لكل وحدة (~90 رسمة ضايعة بالغابة). نخفيها بس وقت الرسم
+  let IMS = null, imsAt = 0; const hidIM = [];
+  function drawScene() {
+    if (!IMS || frames - imsAt > 90) { IMS = []; imsAt = frames; scene.traverse((o) => { if (o.isInstancedMesh) IMS.push(o); }); }
+    hidIM.length = 0; for (const m of IMS) if (m.visible && m.count === 0) { m.visible = false; hidIM.push(m); }
+    renderer.render(scene, camera);
+    for (const m of hidIM) m.visible = true;
+  }
   function render(t, opts = {}) {
     const now = performance.now(), rdt = lastNow ? clamp((now - lastNow) / 1000, 0, 0.1) : 1 / 60; lastNow = now;
     const dt = lastT >= 0 ? clamp(t - lastT, 0, 0.1) : 1 / 60; lastT = t;
@@ -645,7 +653,7 @@ export function createView(cfg, G, sim) {
     { const alt = Math.max(0, camera.position.y - Math.max(G.H(camera.position.x, camera.position.z), G.SEA)), clear = e.mode === 'sky' ? camera.position.y - G.SKY.now(S.t).y : 1e9, nr = S.scope ? 0.25 : clamp(Math.min(0.25 + (alt - 60) * 0.0012, clear * 0.75), 0.25, 0.9);
       const fr = lerp(7500, 16000, smooth(250, 900, alt)); if (Math.abs(camera.near - nr) > 0.01 || Math.abs(camera.far - fr) > 50) { camera.near = nr; camera.far = fr; camera.updateProjectionMatrix(); } }
     updateSee(e);
-    updateAim(S.hero); renderer.render(scene, camera);
+    updateAim(S.hero); drawScene();
   }
   const _sv = new Vector3(), _sb = new Vector2();
   function updateSee(e) { // مكان البطل على الشاشة وعمقه، للفتحة بالشجر

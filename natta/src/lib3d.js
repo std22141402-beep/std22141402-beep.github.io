@@ -6,7 +6,7 @@ import {
   ExtrudeGeometry, TubeGeometry, Shape, Vector2, BufferGeometry, BufferAttribute, MeshLambertMaterial, MeshPhongMaterial,
   MeshBasicMaterial, ShaderMaterial, PointsMaterial, LineBasicMaterial, Points, LineSegments, CanvasTexture, RepeatWrapping,
   SRGBColorSpace, DoubleSide, BackSide, AdditiveBlending, ACESFilmicToneMapping, PCFShadowMap, QuadraticBezierCurve3,
-  CatmullRomCurve3, Sprite, SpriteMaterial, OrthographicCamera,
+  CatmullRomCurve3, Sprite, SpriteMaterial, OrthographicCamera, SkinnedMesh, Skeleton,
 } from 'three';
 
 export const TAU = Math.PI * 2;
@@ -470,10 +470,48 @@ export function makeHuman(sk, glowTex) {
   rod.add(add(phong('#2E2E2E'), cyl(0.024, 0.024, 0.05, 10), 0.03, 0.12, 0));
   const tip = new Object3D(); tip.position.y = 2.2; rod.add(tip);
   compactRig(root, new Set([torso, smile, ooh, ...flames, ...(star ? [star] : [])]));
+  skinRig(root, new Set([torso, ...flames, ...(star ? [star] : [])]), false); // 🦴 كل القطع برسمة وحدة (القميص يتوهج بشخصية النار: يبقى لحاله)
   shadowAll(root);
   // المظلة والحبل (مشتركة ويّا الشكل القديم)
   const ex = heroExtras();
   return { id: sk.id, human: true, root, body, rig, pelvis, spine, neck, head, torso, arms, legs, eyes, smile, ooh, acc, flames, fire, cape, star, pack, rod, rodTip: tip, bodyMat: shirtM, ...ex, turn: 0, blink: 0, nextBlink: 2 };
+}
+/**
+ * 🦴 كل قطع الشخصية برسمة وحدة (SkinnedMesh صلب): كل قطعة تصير «عظمة» نفسها، فتدويرها وتكبيرها وإخفاؤها (هي أو مفصلها)
+ * يشتغل مثل قبل — بس الرسم صار رسمتين (لون + ظل) بدل 2 × عدد القطع. القطع بنقشة/شفافية/توهّج تبقى لحالها.
+ */
+const skinMat = new MeshPhongMaterial({ color: '#FFFFFF', vertexColors: true, shininess: 14, specular: '#2A2A2A' });
+class RigidSkeleton extends Skeleton {
+  constructor(bones, root) { super(bones, bones.map(() => new Matrix4())); this.rigRoot = root; }
+  update() { super.update(); const bm = this.boneMatrices, B = this.bones; // القطعة المخفية (أو مفصلها) تنطوي لنقطة
+    for (let i = 0; i < B.length; i++) { let o = B[i], vis = true; while (o) { if (!o.visible) { vis = false; break; } if (o === this.rigRoot) break; o = o.parent; } if (!vis) bm.fill(0, i * 16, i * 16 + 16); } }
+}
+export function skinRig(root, keep = new Set(), cull = true) {
+  root.updateMatrixWorld(true);
+  const parts = []; root.traverse((o) => { if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || keep.has(o)) return; const m = o.material;
+    if (!m || Array.isArray(m) || m.map || m.transparent || (m.emissive && m.emissive.getHex()) || !(m.isMeshPhongMaterial || m.isMeshLambertMaterial || m.isMeshBasicMaterial)) return; parts.push(o); });
+  if (parts.length < 2) return null;
+  const list = [], _c = new Color();
+  parts.forEach((m, bi) => {
+    let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'color' && m.material.vertexColors)) g.deleteAttribute(k);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const n = g.attributes.position.count; _c.copy(m.material.color || _c.set('#FFFFFF'));
+    if (!g.attributes.color) { const c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = _c.r; c[i * 3 + 1] = _c.g; c[i * 3 + 2] = _c.b; } g.setAttribute('color', new BufferAttribute(c, 3)); }
+    else { const c = g.attributes.color.array; for (let i = 0; i < n; i++) { c[i * 3] *= _c.r; c[i * 3 + 1] *= _c.g; c[i * 3 + 2] *= _c.b; } }
+    if (m.material.side === DoubleSide) { // وجهين: نضيف نسخة مقلوبة
+      const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, P2 = new Float32Array(P.length), N2 = new Float32Array(N.length), C2 = new Float32Array(C.length);
+      for (let t = 0; t < n; t += 3) for (const [a, b] of [[0, 0], [1, 2], [2, 1]]) for (let k = 0; k < 3; k++) { P2[(t + a) * 3 + k] = P[(t + b) * 3 + k]; N2[(t + a) * 3 + k] = -N[(t + b) * 3 + k]; C2[(t + a) * 3 + k] = C[(t + b) * 3 + k]; }
+      const g2 = new BufferGeometry(); g2.setAttribute('position', new BufferAttribute(P2, 3)); g2.setAttribute('normal', new BufferAttribute(N2, 3)); g2.setAttribute('color', new BufferAttribute(C2, 3)); g2.userData.bone = bi; list.push(g2); }
+    g.userData.bone = bi; list.push(g);
+  });
+  const geo = merge(list), total = geo.attributes.position.count, si = new Uint16Array(total * 4), sw = new Float32Array(total * 4); let o = 0;
+  for (const g of list) { const n = g.attributes.position.count, b = g.userData.bone; for (let i = 0; i < n; i++) { si[(o + i) * 4] = b; sw[(o + i) * 4] = 1; } o += n; g.dispose(); }
+  geo.setAttribute('skinIndex', new BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new BufferAttribute(sw, 4));
+  const sm = new SkinnedMesh(geo, skinMat), sk = new RigidSkeleton(parts, root); sm.bind(sk, new Matrix4()); sm.castShadow = true;
+  if (cull) { sk.update(); sm.computeBoundingSphere(); sm.boundingSphere.radius *= 1.6; } else sm.frustumCulled = false;
+  for (const m of parts) m.layers.disableAll(); // القطع الأصلية تبقى بس عظام (ما تنرسم)
+  root.add(sm); return sm;
 }
 /** يدمج قطع كل مفصل (نفس اللون والمادة) بقطعة وحدة: ~75 قطعة ← ~20 (أخف على الآيفون) */
 const rigMat = new MeshPhongMaterial({ color: '#FFFFFF', vertexColors: true, shininess: 14, specular: '#2A2A2A' });
@@ -560,7 +598,7 @@ export function makeMan(o = {}) {
   const tailF = new Mesh(new PlaneGeometry(0.2, 0.36), shM); tailF.position.set(0.17, -0.25, 0.1); tailF.rotation.set(-0.15, 0.6, -0.08); head.add(tailF);
   const agalM = phong(C.agal, { shininess: 40 });
   for (const [d, r] of [[0.07, 0.154], [0.097, 0.139]]) { const a = new Mesh(new TorusGeometry(r, 0.015, 8, 36), agalM); a.position.set(0, d * 0.913, -d * 0.408); a.rotation.x = Math.PI / 2 - 0.42; head.add(a); }
-  shadowAll(root);
+  shadowAll(root); skinRig(root);
   return { root, head, arms, mouth, yaw: 0 };
 }
 
