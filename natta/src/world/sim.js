@@ -44,7 +44,7 @@ export function createSim(G, opts = {}) {
     e.vx = damp(e.vx, wx * tg + px, ctrl, dt); e.vz = damp(e.vz, wz * tg + pz, ctrl, dt);
     const ox = e.x, oz = e.z;
     let nx = e.x + e.vx * dt, nz = e.z + e.vz * dt;
-    [nx, nz] = G.collide(nx, nz, e.r, o.collFilter);
+    [nx, nz] = G.collide(nx, nz, e.r, o.collFilter, e.y); // العوائق بارتفاعها: تمر من باب، وتمشي فوك سطح
     if (!e.air) {
       if (e.surf === 'bridge') { // حبال الجسر: ما توكع من الجنب
         const b = G.bridgeAt(nx, nz);

@@ -213,6 +213,8 @@ export function buildIsland(def, M, valleyDef) {
     WELCOME.push(...ROAD_NET.welcome.map((w) => ({ ...w, px: w.x - w.dz * (w.hw + 2.2), pz: w.z + w.dx * (w.hw + 2.2) }))); // يمين الشارع، قبال الجاي
   }
   const inBridge = (x, z, extra = 0) => BRIDGES.find((b) => { const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.c + dz * b.s) < b.half + extra && Math.abs(-dx * b.s + dz * b.c) < b.hw + 3; });
+  /** تحت الجسر: طول الفتحة (بلا 3 م من كل طرف) وعرض يغطي كتف الردم كله — حتى ما تصير حفرة جدرانها عمودية تحبس الماشي */
+  const underBridge = (x, z) => BRIDGES.find((b) => { const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.c + dz * b.s) < b.half - 3 && Math.abs(-dx * b.s + dz * b.c) < b.hw + 22; });
   const _pq2 = { d: 0, t: 0 };
   /** أقرب طريق معبّد: المسافة، ارتفاع السطح، نص العرض، النوع */
   function nearPaved(x, z) {
@@ -235,7 +237,7 @@ export function buildIsland(def, M, valleyDef) {
       const c = 1 - smooth(band, band + 2.2, d); if (c <= 0) continue; // سطح الطريق + حافة ناعمة 2.2 م
       const rk = RANK[r.cls] || 1; cs[rk] += c * near; ca[rk] += c * near * lv; if (c > cm[rk]) cm[rk] = c;
     }
-    if (!wsum || inBridge(x, z, -3)) return a; // تحت الجسر: النهر يبقى (والردم يدخل 3 م تحت أطراف الجسر: بلا فجوة)
+    if (!wsum || underBridge(x, z)) return a; // تحت الجسر: النهر يبقى، والردم يدخل 3 م تحت أطراف الجسر (بلا فجوة)، وعلى الجنبين مفتوح (مو حفرة)
     let h = lerp(a, asum / wsum, wmax);
     for (let rk = 1; rk <= 3; rk++) if (cs[rk]) h = lerp(h, ca[rk] / cs[rk], cm[rk]); // الأعلى درجة آخر واحد = يحكم بسطحه (التقاطع ما يتخسّف)
     return h;
@@ -355,10 +357,10 @@ export function buildIsland(def, M, valleyDef) {
     const V0 = VILLAGE;
     for (let tries = 0, n = 0; n < 22 && tries < 900; tries++) {
       const a = R() * Math.PI * 2, r = Math.sqrt(R()) * (V0.r - 25), x = V0.x + Math.cos(a) * r, z = V0.z + Math.sin(a) * r;
-      if (!freeOf(x, z, 8)) continue;
+      if (!freeOf(x, z, 9)) continue;
       const g = (dx, dz) => preAll(x + dx, z + dz), sx = g(4, 0) - g(-4, 0), sz = g(0, 4) - g(0, -4), rot = Math.atan2(-sz, -sx) + Math.round(R() * 2 - 1) * 0.05;
-      const two = R() < 0.3;
-      addSite({ kind: 'house', x, z, rot, w: two ? 7 : 8 + R() * 2, d: two ? 9 : 9 + R() * 2.5, h: two ? 6.4 : 3.2, floors: two ? 2 : 1, tint: R() }); n++;
+      // 🏠 بيت حوش عراقي (houses.js): غرف ورا وجنب، حوش بالنص، درج للسطح — بوابته صوب الوادي
+      addSite({ kind: 'house', x, z, rot, w: 12.8 + R() * 1.4, d: 12 + R() * 1.5, h: 3.2, floors: 1, tint: R() }); n++;
     }
     addSite({ kind: 'well', x: V0.x + 6, z: V0.z + 4, r: 1.1 }, false);
   }

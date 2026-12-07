@@ -198,22 +198,65 @@ const r12 = await G(() => {
 });
 ok(r12.skip || (r12.has && r12.gone), `(12) حامل الأسطوري الزايد: مكشوف ${r12.has ? '✓' : '✗'}، ولمن يرجع لحاجته ينطفي ${r12.gone ? '✓' : '✗'}`);
 
-// (13) خط النظر: المقلاع ما يعبر الجدار (بيت بالقرية)، ويضرب لمن ينكشف
+// (13) خط النظر: المقلاع ما يعبر حيطان بيت الحوش، يعبر من الشباك، ويضرب لمن ينكشف
 const r13 = await G(() => {
   const W = window.__natta.WD, X = W.match.X, L = window.__lh, G0 = W.G, me = X.P[0];
-  const hs = G0.I.sites.filter((s) => s.kind === 'house');
-  for (const hsx of hs) {
-    const w = (hsx.w || 6) / 2 + 2.2; const ax = hsx.x - w, bx = hsx.x + w, z = hsx.z;
-    const [c1x, c1z] = G0.collide(ax, z, 0.4), [c2x, c2z] = G0.collide(bx, z, 0.4); if (Math.hypot(c1x - ax, c1z - z) > 0.01 || Math.hypot(c2x - bx, c2z - z) > 0.01) continue;
-    const [cmx, cmz] = G0.collide(hsx.x, z, 0.05); if (Math.hypot(cmx - hsx.x, cmz - z) < 0.01) continue; // نتأكد إن البيت صلب بالنص
-    const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); L.place(foe, bx, z); foe.rootT = 99; foe.landT = 0; foe.bal = 100;
-    L.me(ax, z, 0); me.tools = ['sling']; me.tool = 0; W.match.useTool(); const blocked = foe.bal === 100;
-    L.place(foe, ax - 12, z - 14); foe.rootT = 99; L.me(ax, z, Math.atan2(-14, -12)); me.tools = ['sling']; me.tool = 0; me.cd = 0; W.match.useTool(); const open = foe.bal < 100;
-    foe.rootT = 0; return { blocked, open, d: Math.round(2 * w), fb: foe.bal };
+  const hs = G0.I.sites.filter((s) => s.kind === 'house' && s.layout && s.layout.stairs);
+  const TW = (st, u, v) => { const c = Math.cos(st.rot), s = Math.sin(st.rot); return [st.x + u * c - v * s, st.z + u * s + v * c]; };
+  const free = (x, z) => { const [cx, cz] = G0.collide(x, z, 0.4); return Math.hypot(cx - x, cz - z) < 0.01; };
+  const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk');
+  const shoot = (ax, az, bx, bz) => { L.place(foe, bx, bz); foe.rootT = 99; foe.landT = 0; foe.bal = 100; L.me(ax, az, Math.atan2(bz - az, bx - ax)); me.tools = ['sling']; me.tool = 0; me.cd = 0; W.match.useTool(); return foe.bal < 100; };
+  for (const st of hs) {
+    const Wd = st.w, Dd = st.d, dA = (-Dd / 2 + 3.5 + Dd / 2) / 2;
+    const [ax, az] = TW(st, -Wd / 2 - 2.5, dA), [bx, bz] = TW(st, Wd / 2 + 2.5, dA); if (!free(ax, az) || !free(bx, bz)) continue;
+    const [wx, wz] = TW(st, -Wd / 2 - 3, -Dd / 4), [ix, iz] = TW(st, -Wd / 2 + 2.5, -Dd / 4); if (!free(wx, wz)) continue;
+    const blocked = !shoot(ax, az, bx, bz); // من ورا البيت لگدامه: ثلاث حيطان
+    const window = shoot(wx, wz, ix, iz); // من الشباك لغرفة النوم
+    const open = shoot(ax, az, ax - 12, az - 14); // مكشوف
+    foe.rootT = 0; return { blocked, window, open, d: Math.round(Wd + 5) };
   }
   return { skip: true };
 });
-ok(!r13.skip && r13.blocked && r13.open, `(13) المقلاع ما يعبر جدار البيت (${r13.d} م)، ويضرب لمن الهدف مكشوف ${JSON.stringify(r13)}`);
+ok(!r13.skip && r13.blocked && r13.window && r13.open, `(13) المقلاع ما يعبر حيطان البيت (${r13.d} م)، يعبر من الشباك، ويضرب لمن الهدف مكشوف ${JSON.stringify(r13)}`);
+
+// (15) 🏠 بيت الحوش يندخل: البوابة ← الحوش ← الدرج ← السطح، والحايط والمحجر يصدّون
+const r15 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, G0 = W.G, h = W.S.hero;
+  const st = G0.I.sites.find((s) => s.kind === 'house' && s.layout && s.layout.stairs), Lh = st.layout, c = Math.cos(st.rot), sn = Math.sin(st.rot);
+  const TW = (u, v) => [st.x + u * c - v * sn, st.z + u * sn + v * c], loc = () => [(h.x - st.x) * c + (h.z - st.z) * sn, -(h.x - st.x) * sn + (h.z - st.z) * c];
+  const walk = (u, v, secs) => { const [tx, tz] = TW(u, v); for (let k = 0; k < secs * 30; k++) { const d = Math.hypot(tx - h.x, tz - h.z); if (d < 0.35) break; W.cam.yaw = Math.atan2(tz - h.z, tx - h.x); W.step(1 / 30, { jy: 1, jx: 0, mag: d < 2 ? 0.5 : 0.8 }); } const [lu, lv] = loc(); return { u: lu, v: lv, y: h.y - st.y, surf: h.surf }; };
+  const gate = Lh.doors.find((d) => d.gate), S = Lh.stairs, vs = -st.d / 2 + 3.5;
+  { const [x, z] = TW(st.w / 2 + 3, gate.v); L.me(x, z, 0); }
+  const inYard = walk(st.w / 2 - 2.5, gate.v, 6);
+  walk(S.u1 + 0.3, S.v, 6); const top = walk(S.u0 + 0.3, S.v, 10);
+  const roof = walk(S.u0 + 0.3, vs - 1.6, 5);
+  const edge = walk(-st.w / 2 - 3, vs - 1.6, 5); // المحجر يصد (ما يوگع)
+  { const [x, z] = TW(st.w / 2 + 3, -st.d / 2 + 1.75); L.me(x, z, 0); } const wallB = walk(0, -st.d / 2 + 1.75, 5); // الحايط يصد
+  return { inYard: inYard.u < st.w / 2 - 1.5 && Math.abs(inYard.y) < 0.5, top: top.y > 3.0, roof: roof.surf === 'roof' && roof.y > 3.0, edge: edge.u > -st.w / 2 && edge.y > 3.0, wall: wallB.u > st.w / 2 + 0.2, dbg: { inYard, top, roof, edge, wallB } };
+});
+ok(r15.inYard && r15.top && r15.roof && r15.edge && r15.wall, `(15) بيت الحوش: يدخل من البوابة ${r15.inYard ? '✓' : '✗'}، يصعد الدرج ${r15.top ? '✓' : '✗'}، يمشي عالسطح ${r15.roof ? '✓' : '✗'}، المحجر يصد ${r15.edge ? '✓' : '✗'}، الحايط يصد ${r15.wall ? '✓' : '✗'}`);
+
+// (16) 🤖 الآلي ما يعبر حيطان البيت: يلف من الزاوية، ويدخل الحوش من البوابة
+const r16 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, G0 = W.G;
+  const free = (x, z) => { const [cx, cz] = G0.collide(x, z, 0.4); return Math.hypot(cx - x, cz - z) < 0.01 && G0.slope(x, z) < 0.5; };
+  const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk');
+  const inWall = (st) => { const c = Math.cos(st.rot), sn = Math.sin(st.rot), u = (foe.x - st.x) * c + (foe.z - st.z) * sn, v = -(foe.x - st.x) * sn + (foe.z - st.z) * c; return st.layout.boxes.some((b) => b.h > 1.6 && b.y0 < 0.5 && Math.abs(u - b.u) < b.w / 2 - 0.05 && Math.abs(v - b.v) < b.d / 2 - 0.05); };
+  for (const st of G0.I.sites.filter((s) => s.kind === 'house' && s.layout && s.layout.stairs)) {
+    const c = Math.cos(st.rot), sn = Math.sin(st.rot), TW = (u, v) => [st.x + u * c - v * sn, st.z + u * sn + v * c];
+    const [ax, az] = TW(-st.w / 2 - 3, 1), [bx, bz] = TW(st.w / 2 + 4, 1); if (!free(ax, az) || !free(bx, bz)) continue;
+    const run = (tx, tz, secs) => { foe.ai.goal = 'hold'; foe.ai.think = 999; foe.ai.wp = { x: tx, z: tz }; foe.ai.path = null; foe.ai.trueWp = null; foe.rootT = 0; foe.chan = null; let bad = 0, k = 0; for (; k < secs * 30; k++) { L.steps(1); if (inWall(st)) bad++; if (Math.hypot(foe.x - tx, foe.z - tz) < 1.2) break; } return { bad, got: Math.hypot(foe.x - tx, foe.z - tz) < 1.5, t: +(k / 30).toFixed(1) }; };
+    L.place(foe, ax, az); const around = run(bx, bz, 30);
+    const g = st.layout.doors.find((d) => d.gate), [yx, yz] = TW(st.w / 2 - 3, g.v);
+    L.place(foe, ax, az); const into = run(yx, yz, 30);
+    L.place(foe, yx, yz); const outB = run(ax, az, 30);
+    const gr = st.layout.rooms[1], [rx, rz] = TW(gr.u, gr.v); L.place(foe, rx, rz); const fromRoom = run(bx, bz, 40); // من غرفة الضيوف: بابها ← الحوش ← البوابة
+    L.place(foe, bx, bz); const toRoom = run(rx, rz, 40);
+    foe.ai.think = 0; return { around, into, outB, fromRoom, toRoom };
+  }
+  return { skip: true };
+});
+ok(!r16.skip && r16.around.got && !r16.around.bad && r16.into.got && !r16.into.bad && r16.outB.got && !r16.outB.bad && r16.fromRoom.got && !r16.fromRoom.bad && r16.toRoom.got && !r16.toRoom.bad, `(16) الآلي يلف حول البيت، يدخل/يطلع من البوابة، ومن/لـ الغرفة من بابها، بلا ما يعبر حايط ${JSON.stringify(r16)}`);
 
 // (14) حماية الهبوط: 5 ث ما تنضرب
 const r14 = await G(() => {

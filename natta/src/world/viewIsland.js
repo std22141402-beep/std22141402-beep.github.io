@@ -7,6 +7,7 @@ import {
 } from 'three';
 import { TAU, clamp, lerp, smooth, rng, hash2, vnoise, fbm, paint, tf, merge, mix, canvasTex, swayMat, seeThroughMat, noBackDark, palmGeo, bushGeo, rockGeo, reedGeo, tuftGeo, makeMan } from '../lib3d.js';
 import { SPECIES } from './trees.js';
+import { houseLayout } from './houses.js';
 import { oakTree, oliveTree, pineTree, bushTree, midTree, midPine, farCards, leafAtlas } from './realTrees.js';
 import { reedPatchGeo, reedPatchMat } from './reedGrass.js';
 import { createMeadowView } from './viewMeadow.js';
@@ -301,15 +302,16 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   const mud = (t) => (c, x, y, z) => mix(c, t > 0.5 ? '#C79E72' : '#B98D62', t > 0.5 ? '#DDBB8E' : '#D1AE80', 0.45 + (hash2(Math.round(x * 3), Math.round(y * 3 + z * 3)) - 0.5) * 0.35);
   function siteParts(st) {
     const P = [], k = st.kind;
-    if (k === 'house') {
-      const w = st.w, d = st.d, h = st.h, wall = st.white ? (c) => c.set('#F1ECE2') : mud(st.tint);
-      P.push(paint(tf(new BoxGeometry(w, h, d), 0, h / 2, 0), wall));
-      for (const [px, pz, pw, pd] of [[0, d / 2 - 0.15, w, 0.3], [0, -d / 2 + 0.15, w, 0.3], [w / 2 - 0.15, 0, 0.3, d], [-w / 2 + 0.15, 0, 0.3, d]]) P.push(paint(tf(new BoxGeometry(pw, 0.55, pd), px, h + 0.27, pz), wall));
-      P.push(box(0.12, 2.1, 1.0, '#5B3A1F', w / 2 + 0.03, 1.05, 0));
-      for (const fl of st.floors === 2 ? [1.6, 4.8] : [1.6]) for (const sz of [-1, 1]) P.push(box(0.1, 0.8, 0.9, '#3A2A1E', w / 2 + 0.03, fl, sz * d * 0.28));
-      if (st.floors === 2) P.push(paint(tf(new BoxGeometry(w + 0.1, 0.18, d + 0.1), 0, 3.25, 0), '#A9825A'));
-      P.push(box(1.4, 0.12, 1.4, '#8B6B44', w / 2 + 0.7, 2.3, 0));
-    } else if (k === 'hut') {
+    if (k === 'house') { // 🏠 بيت الحوش: نفس مخطط التصادم (houses.js) — حيطان بفتحات، درج، سطوح ومحجر، وأثاث
+      const L = st.layout || houseLayout(st), wall = st.white ? (c) => c.set('#F1ECE2') : mud(st.tint);
+      const COL = { step: '#B48A5E', para: null, bed: '#8E5A36', chest: '#6B4A2E', cupboard: '#5B3A1F', sack: '#CDB68C' };
+      for (const b of L.boxes) { const g = tf(new BoxGeometry(b.w, b.h, b.d), b.u, b.y0 + b.h / 2, b.v); P.push(COL[b.part] ? paint(g, COL[b.part]) : paint(g, wall)); }
+      for (const q of L.plats) if (q.roof) P.push(paint(tf(new BoxGeometry(q.w, 0.22, q.d), q.u, q.y - 0.11, q.v), wall)); // سقف الغرف (تمشي فوكه)
+      for (const q of L.circles) P.push(q.part === 'tannour' ? cyl(q.r * 0.7, q.r, q.h, '#B5835A', q.u, q.h / 2, q.v, 12) : cyl(q.r * 0.8, q.r, q.h, '#9C5B3A', q.u, q.h / 2, q.v, 10));
+      // إطارات خشب للأبواب والشبابيك (فوك الفتحة)
+      for (const d of L.doors) { const along = d.nu ? 'v' : 'u', w0 = d.gate ? 1.7 : 1.2, top = d.gate ? 2.5 : 2.1; P.push(along === 'v' ? box(0.36, 0.16, w0, '#5B3A1F', d.u - d.nu * 0.0, top + 0.08, d.v) : box(w0, 0.16, 0.36, '#5B3A1F', d.u, top + 0.08, d.v)); }
+      P.push(paint(tf(new BoxGeometry(L.W - 0.6, 0.04, L.D - 0.6), 0, 0.02, 0), (c) => c.set('#A88964'))); // أرضية طين مرصوص
+        } else if (k === 'hut') {
       const w = st.w, d = st.d;
       P.push(paint(tf(new BoxGeometry(w, 2.4, d), 0, 1.2, 0), (c, x, y) => mix(c, '#7A5434', '#9C7048', ((y + 1.2) * 3.3) % 1)));
       const roof = new CylinderGeometry(0.01, w * 0.78, d + 0.6, 3, 1); P.push(paint(tf(roof, 0, 2.4 + 0.75, 0, Math.PI / 2, 0, 0, 1, 1, 1), '#5C3F27'));
