@@ -7,6 +7,7 @@ import { segIndex, segDist, mkSeg, resample } from './geom2d.js';
 import { createSafari } from './safari.js';
 import { ROAD_NET } from './roadNet.js';
 import { SPECIES, SPECIES_IDS, DENSITY as TREE_DENSITY } from './trees.js';
+import { cellarRect } from './houses.js';
 
 export const NATTA_ISLAND = {
   id: 'natta-island', name: 'جزيرة نطّة', half: 4330, seed: 7531, sea: -300,
@@ -482,22 +483,56 @@ export function buildIsland(def, M, valleyDef) {
       }
     }
   }
+  { // 🏗️ بنايات المناطق (المرحلة 2): شناشيل ودكاكين بكبنك بالفجر، إسطبل وبيت السايس بالهضبة، بيت فلاح وبيادر وسايلو بالحنطة،
+    // بيوت صيادين ومخزن شباك وكوخ على ركائز بالشاطئ والبحيرة، منشرة عند الحطّابين، وبرج الصقّار بجبل الصقور
+    const fit = (cx, cz, r0, r1, w, d, o = {}) => { const tol = o.tol ?? 1.4, ph = o.ph || 0;
+      for (let k = 0; k < 1800; k++) { const a = ph + k * 2.39996, r = r0 + (r1 - r0) * ((k * 0.618034) % 1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+        if (!freeOf(x, z, Math.hypot(w, d) / 2 + (o.gap ?? 3))) continue; if (o.ok && !o.ok(x, z)) continue;
+        const tx = o.tx ?? cx, tz = o.tz ?? cz, rot = Math.atan2(tz - z, tx - x) + (o.away ? Math.PI : 0), c = Math.cos(rot), sn = Math.sin(rot);
+        let lo = 1e9, hi = -1e9, wet = false; for (const [u, v] of [[0, 0], [w / 2, d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [-w / 2, -d / 2], [w / 2, 0], [-w / 2, 0], [0, d / 2], [0, -d / 2]]) { const px = x + u * c - v * sn, pz = z + u * sn + v * c, q = preAll(px, pz); lo = Math.min(lo, q); hi = Math.max(hi, q); if (water(px, pz, SEA + q + 0.05)) wet = true; }
+        if (wet || lo < (o.minA ?? 1.2) || hi - lo > tol) continue;
+        return { x, z, rot }; }
+      return null; };
+    const put = (q, s2) => q ? addSite({ ...s2, x: q.x, z: q.z, rot: q.rot }) : null;
+    // 🌅 الفجر: 5 بيوت شناشيل و4 دكاكين حوالين الساحة، وجهها للنافورة
+    for (let i = 0; i < 5; i++) put(fit(FAJR.x, FAJR.z, 60, 86, 7, 9, { tol: 1.8, ph: i * 1.3 }), { kind: 'shan', w: 7, d: 9, h: 6.2, tint: i / 5 });
+    for (let i = 0; i < 4; i++) put(fit(FAJR.x, FAJR.z, 56, 82, 4, 5, { tol: 1.4, ph: 0.6 + i * 1.1 }), { kind: 'shop', w: 4, d: 5, h: 3, tint: i });
+    // 🐎 الهضبة: إسطبل وبيت السايس يمّه
+    { const q = put(fit(PLATEAU.x, PLATEAU.z, 30, 200, 14, 7, { tol: 1.6 }), { kind: 'stable', w: 14, d: 7, h: 3 });
+      if (q) put(fit(q.x, q.z, 14, 30, 7.5, 6.5, { tol: 1.4 }), { kind: 'house', w: 7.5, d: 6.5, h: 3.2, tint: 0.3, groom: true }); }
+    // 🌾 الحنطة: بيت الفلاح (حوش)، سايلو، وبيادر
+    { const q = put(fit(WHEAT.x, WHEAT.z, 30, 260, 13, 12.5, { tol: 1.4 }), { kind: 'house', w: 13, d: 12.5, h: 3.2, tint: 0.6, farmer: true });
+      if (q) { put(fit(q.x, q.z, 15, 32, 6.4, 6.4, { tol: 1.2 }), { kind: 'ftower', silo: true, r: 3.2, w: 6.4, d: 6.4, h: 12 });
+        for (let i = 0; i < 5; i++) put(fit(q.x, q.z, 14, 46, 3.4, 3.4, { tol: 0.9, gap: 2, ph: i }), { kind: 'heap', w: 3.4, d: 3.4, h: 1.8 }); } }
+    // 🐚 الشاطئ والبحيرة: بيوت صيادين، مخزن شباك، وكوخ على ركائز
+    for (let i = 0; i < 3; i++) put(fit(PEARL.x, PEARL.z, 30, 170, 7.5, 6.5, { tol: 1.4, ph: i * 2 }), { kind: 'house', w: 7.5, d: 6.5, h: 3.2, tint: 0.8, fisher: true });
+    put(fit(PEARL.x, PEARL.z, 25, 120, 4, 5, { tol: 1.2, ph: 0.7 }), { kind: 'hut', w: 4, d: 5, h: 2.4, nets: true });
+    for (let i = 0; i < 2; i++) put(fit(LAKE.x, LAKE.z, LAKE.r + 18, LAKE.r + 70, 7.5, 6.5, { tol: 1.4, ph: i * 2.5 }), { kind: 'house', w: 7.5, d: 6.5, h: 3.2, tint: 0.8, fisher: true });
+    put(fit(LAKE.x, LAKE.z, LAKE.r + 6, LAKE.r + 30, 9.5, 6, { tol: 1.6, ph: 1.0 }), { kind: 'stilt', w: 9.5, d: 6, h: 4.4 });
+    // 🪚 الحطّابين: منشرة
+    put(fit(HUTS.x, HUTS.z, 36, 75, 9, 6, { tol: 1.4 }), { kind: 'saw', w: 9, d: 6, h: 3.4 });
+    // 🦅 جبل الصقور: برج الصقّار (يطل على السفوح)
+    put(fit(1900, 1900, 40, 520, 6.4, 6.4, { tol: 2.6, gap: 4, minA: 20 }), { kind: 'ftower', falcon: true, r: 3.2, w: 6.4, d: 6.4, h: 9 });
+  }
   // ارتفاع كل تسوية = ارتفاع الأرض بنصها
   for (const p of pads) p.a = preAll(p.x, p.z);
+  // 🕳️ السرداب: ~30% من بيوت الحوش (ثابت بالمكان)، الگاع تنحفر تحت غرفة النوم (الفيزياء بس؛ الرسم يبقى مسطّح ويخرم الفتحة)
+  for (const st of sites) if (st.kind === 'house' && st.w >= 10 && st.d >= 10 && st.pad) { const h = Math.abs(Math.sin(st.x * 12.9898 + st.z * 78.233) * 43758.5453) % 1; if (h < 0.3) { st.cellar = true; st.pad.pit = cellarRect(st); } }
   { const gp = sites.find((st) => st.kind === 'garage').pad; for (const st of sites) if (st.kind === 'apron' || st.kind === 'fuel') st.pad.a = gp.a; } // الكراج وساحته بمستوى واحد (بلا عتبة للسيارة)
   const _pq = { d: 0, t: 0 };
-  function padA(x, z, a) {
+  function padA(x, z, a, raw) {
     const l = pIdx.at(x, z); if (!l) return a;
     for (const sg of l) {
-      const p = sg.a, dx = x - p.x, dz = z - p.z, u = Math.abs(dx * p.c + dz * p.s), v = Math.abs(-dx * p.s + dz * p.c);
+      const p = sg.a, dx = x - p.x, dz = z - p.z, su = dx * p.c + dz * p.s, sv = -dx * p.s + dz * p.c, u = Math.abs(su), v = Math.abs(sv);
       const e = Math.max(u - p.hw, v - p.hd, 0); if (e < 4) a = lerp(p.a, a, smooth(0, 4, e));
+      if (!raw && p.pit && e === 0 && Math.abs(su - p.pit.u) < p.pit.hw && Math.abs(sv - p.pit.v) < p.pit.hd) return p.a - p.pit.depth; // 🕳️ گاع السرداب
     }
     return a;
   }
 
   // ================================================================ الارتفاع النهائي (y بالعالم)
-  function A(x, z) { return padA(x, z, pavedA(x, z, waterA(x, z, riverA(x, z, roadA(x, z, siteA(x, z, baseA(x, z) + scarpA(x, z))))))); }
-  const H = (x, z) => SEA + A(x, z);
+  function A(x, z, raw) { return padA(x, z, pavedA(x, z, waterA(x, z, riverA(x, z, roadA(x, z, siteA(x, z, baseA(x, z) + scarpA(x, z)))))), raw); }
+  const H = (x, z) => SEA + A(x, z), Hraw = (x, z) => SEA + A(x, z, true); // Hraw: بلا حفرة السرداب (للرسم)
 
   /** الماي بهالمكان: بحر، بحيرة، هور، نهر (y = مستوى السطح بالعالم) */
   function water(x, z, y) {
@@ -630,13 +665,7 @@ export function buildIsland(def, M, valleyDef) {
   function spots(cx, cz, rad, n, gap, ok) { const out = []; for (let k = 0; k < 6000 && out.length < n; k++) { const a = TR() * TAU2, r = Math.sqrt(TR()) * rad, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (!ok(x, z) || out.some((q) => Math.hypot(q.x - x, q.z - z) < gap)) continue; out.push({ x, z }); } return out; }
   function peakTop(p) { let b = { x: p.x, z: p.z, a: -1e9 }; for (let i = -40; i <= 40; i++) for (let j = -40; j <= 40; j++) { const x = p.x + i * 6, z = p.z + j * 6, a = A(x, z); if (a > b.a) b = { x, z, a }; } return { x: b.x, z: b.z }; }
   const THYME = { x: -1650, z: 1560 };
-  const TASKS = [
-    { id: 'thyme', icon: '🌿', name: 'باقات زعتر بري', need: 5, reward: 150, zone: 'thyme', at: THYME, note: 'تنبت بين صخور تلال الزعتر، جنوب شرق الجبل', items: spots(THYME.x, THYME.z, 330, 5, 55, (x, z) => landOK(x, z) && slopeAt(x, z) < 0.45) },
-    { id: 'pearl', icon: '🦪', name: 'محار بيه لؤلؤ', need: 3, reward: 250, zone: 'pearl', at: PEARL, note: 'على رمل شاطئ اللؤلؤ يم الماي، جنوب الجزيرة', items: spots(PEARL.x, PEARL.z, 420, 3, 45, (x, z) => { const cs = coastS(x, z), a = A(x, z); return cs > 3 && cs < 18 && a > 0.35 && a < 4 && !water(x, z, SEA + a + 0.05) && slopeAt(x, z) < 0.22; }) },
-    { id: 'honey', icon: '🍯', name: 'جرّة عسل بري', need: 1, reward: 200, zone: 'oaks', at: OAKS, note: 'خلية نحل قديمة بنص غابة البلوط… وانتبه من الخنازير 🐗', items: spots(OAKS.x - 60, OAKS.z - 80, 180, 1, 0, (x, z) => landOK(x, z) && slopeAt(x, z) < 0.3) },
-    { id: 'feather', icon: '🪶', name: 'ريشة صقر', need: 1, reward: 300, zone: 'falcons', at: { x: PEAKS[0].x, z: PEAKS[0].z }, note: 'بعش الصقر فوك قمة جبل الصقور، شمال شرق الجزيرة', items: [peakTop(PEAKS[0])] },
-    { id: 'fish', icon: '🐟', name: 'سمچتين', need: 2, reward: 300, zone: 'lake', at: { x: LAKE.x, z: LAKE.z }, note: 'من رصيف الخليج أو بحيرة القمر… تحتاج سنارة من دكاني', items: [] },
-  ];
+  const TASKS = []; // (طلبات القصة انشالت: اللعبة بس عقد اليوم)
   for (const t of TASKS) for (const it of t.items) it.y = H(it.x, it.z);
   const taskNear = (x, z, r) => TASKS.some((t) => t.items.some((it) => Math.hypot(x - it.x, z - it.z) < r));
   const gs = sites.find((st) => st.kind === 'garage'), ap = sites.find((st) => st.kind === 'apron');
@@ -650,7 +679,7 @@ export function buildIsland(def, M, valleyDef) {
   ];
   return {
     areas: { HILLS, WHEAT, SHADOWS, OAKS, GROVES, VILLAGE, THYME, MARSH, LAKE }, // 🌿 للحشيش والزهور
-    SEA, HALF, SHOULDER, beasts: BEASTS, H, A, baseA, coastS, Rc, rivers, falls, lakes: LAKES, marsh: { ...MARSH, lv: MARSH_LV }, roads, sites, zones: ZONES, zoneAt, rest,
+    SEA, HALF, SHOULDER, beasts: BEASTS, H, Hraw, A, baseA, coastS, Rc, rivers, falls, lakes: LAKES, marsh: { ...MARSH, lv: MARSH_LV }, roads, sites, zones: ZONES, zoneAt, rest,
     safari: SAFARI, pavedCarve: pavedA, pavedRoads: PAVED, bridges: BRIDGES, culverts: CULVERTS, signs: SIGNS, welcome: WELCOME, nearPaved, nearDirt, inBridge, nearRoad, nearRiver, water, flora, reserved, tasks: TASKS, garage: GARAGE, paved, peaks: PEAKS, plateau: PLATEAU, islet: ISLET, fajr: FAJR, shBay, valley: VAL, scarp: SCARP, fallsAt: FALLS,
   };
 }

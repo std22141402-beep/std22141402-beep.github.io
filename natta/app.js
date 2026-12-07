@@ -757,7 +757,9 @@
   // منع الزوم والسحب بسفاري
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
-  document.addEventListener('touchmove', (e) => { if (!e.target.closest || !e.target.closest('.grid')) e.preventDefault(); }, { passive: false });
+  // (القوائم اللي تنزل — لوحة الطلبات، الإعدادات، النتائج، الخزانة — لازم تتحرك بالإصبع؛ الباقي ثابت حتى الصفحة ما تهتز)
+  const SCROLLS = '.grid,.bwrap,.sh-box,.mbox,#over .card,.lb-panel';
+  document.addEventListener('touchmove', (e) => { if (!e.target.closest || !e.target.closest(SCROLLS)) e.preventDefault(); }, { passive: false });
 
   // ---------------------------------------------------------------- الحالة والشاشات
   let state = 'lobby';
@@ -933,7 +935,7 @@
     WS.resumed = !!(sn && WD.restore(sn));
     if (save.safariBest && !WD.S.lap.best) WD.S.lap.best = save.safariBest; // 🏆 أحسن لفّة سفاري
     WS.match = opts.match || null; WS.resShown = false; WS.resPending = false; WS.spec = null; showMatchHud(!!opts.match); $('clipBtn').hidden = true;
-    if (opts.match) { WD.match.start({ ...opts.match, live: LIVE }); WD.match.setRide(opts.match.ride); WD.cam.yaw = WD.S.hero.face; WD.cam.init = false; }
+    if (opts.match) { WD.match.start({ ...opts.match, live: LIVE }); WD.cam.yaw = WD.S.hero.face; WD.cam.init = false; }
     if (WS.resumed) { WS.paid = WD.S.coinsGot; WS.trail = (sn.trail || []).slice(); } else if (save.ws) { save.ws = null; persist(); }
     state = 'world'; resumeTo = 'world';
     clearTimeout(toastT); $('toast').classList.remove('show'); // رسالة «نجهّز العالم» تختفي أول ما يبين
@@ -1118,6 +1120,8 @@
       }
       case 'zipStart': Sfx.whoosh(); Sfx.gust(); banner('🚡', a[0], 'تمسّك زين! ' + a[1], 'gold', 2600); break;
       case 'zipEnd': Sfx.thud(); shake = 0.12; toast(`🚡 وصلت! (${a[0]})`, 1800); break;
+      case 'cableStart': Sfx.creak && Sfx.creak(); banner('🚡', a[0], `دقيقة بالهوا (${a[1]} ث) — مكشوف! انتبه للي تحت`, 'gold', 2600); break;
+      case 'cableEnd': Sfx.thud(); toast(`🚡 وصلت ${a[0].replace('التلفريك ← ', '')}`, 1800); break;
       case 'climbStart': Sfx.whoosh(); toast(`🧗 تتسلّق ${a[0]} (${a[1]} م)…`, 2000); break;
       case 'climbEnd': Sfx.step(1); toast('🧗 فوك!', 1400); break;
       case 'needTool': toast(a[0] === 'rope' ? '🧗 تحتاج «حبل التسلّق» من دكان أبو جاسم' : '🎣 تحتاج «سنارة» من دكان أبو جاسم بالقمة', 2800); break;
@@ -1242,11 +1246,10 @@
   }
 
   // ================================================================ ⚔️ سباق أبو جاسم — الواجهة
-  const MP = { mode: 'squad', ride: 'carrier', time: 'rnd', weather: 'rnd' };
+  const MP = { mode: 'squad', time: 'day', weather: 'clear' }; // ☀️ نهار وصافي دائماً (منو يصعد بالشعاع يقرره اللعب نفسه)
   document.querySelectorAll('#mpick .opts').forEach((g) => g.querySelectorAll('button').forEach((b) => { b.onclick = () => { g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); MP[g.dataset.k] = b.dataset.v; Sfx.click(); }; }));
   function startMatch() {
-    const night = MP.time === 'night' || (MP.time === 'rnd' && Math.random() < 0.3), weather = MP.weather === 'rnd' ? ['clear', 'clear', 'rain', 'fog'][Math.floor(Math.random() * 4)] : MP.weather;
-    startWorld({ fresh: true, noSky: true, match: { mode: MP.mode, ride: MP.ride, night, weather, seed: window.__mseed } });
+    startWorld({ fresh: true, noSky: true, match: { mode: MP.mode, night: false, weather: 'clear', seed: window.__mseed } });
   }
   function showMatchHud(on) { for (const id of ['mhud', 'mbtns', 'pingBar']) $(id).hidden = !on; if (!on) { $('mstorm').style.opacity = 0; $('mrain').style.opacity = 0; } }
   const matchApi = () => WD && WD.S.match ? WD.match : null;
@@ -1254,7 +1257,6 @@
   $('toolBtn').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA && !MA.useTool()) { const p = MA.X.P[0]; if (!p.tools.length) toast('🧰 ماعندك أدوات — دوّر على الصناديق الحمرة', 1800); } };
   $('toolNext').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA) { MA.nextTool(); Sfx.click(); } };
   document.querySelectorAll('#pingBar [data-ping]').forEach((b) => { b.onclick = () => { const MA = matchApi(); if (MA) { MA.ping(b.dataset.ping); Sfx.click(); } }; });
-  $('rideBtn').onclick = () => { const MA = matchApi(); if (!MA) return; const T = MA.X.teams[0]; MA.setRide(T.ride === 'all' ? 'carrier' : 'all'); Sfx.click(); toast(T.ride === 'all' ? '✨ كلنا نصعد ويّا الحامل' : '✨ بس الحامل يصعد، والباقين يحمونه', 2200); };
   $('specBtn').onclick = () => { if (!WS) return; WS.spec = (WS.spec == null ? -1 : WS.spec) + 1; Sfx.click(); };
   /** 🎬 إعادة اللقطة: نسجّل الشاشة وقت اللحظات الكبيرة (السلّة، عراك الحبل، الفوز) وتگدر تشاركها */
   const CLIP = { rec: null, chunks: [], url: null, blob: null, stopT: 0 };
@@ -1293,7 +1295,7 @@
       case 'mEnd': setTimeout(showMatchResults, 2600); break;
       case 'mFlare': Sfx.whoosh(); if (a[0] === 0) banner('🎆', 'أطلقتوا الشعلة الذهبية!', 'الجزيرة جاية — احموا الحامل', 'gold', 3200); break;
       case 'mComing': if (a[0] === 0) toast('☁️ الجزيرة العايمة جاية لشعلتكم!', 2400); break;
-      case 'mBasketLand': if (a[0] === 0 || a[0] === -1) { banner('✨', 'الشعاع نزل!', X.teams[0].ride === 'all' ? 'كلكم وگفوا بالشعاع' : 'الحامل يوگف بالشعاع وانتو احموه', 'gold', 2600); clipStart(28); } break;
+      case 'mBasketLand': if (a[0] === 0 || a[0] === -1) { banner('✨', 'الشعاع نزل!', 'اللي يوگف بيه لازم يكون وياهم العقد كامل', 'gold', 2600); clipStart(28); } break;
       case 'mLift': if (a[0].includes(0)) { Sfx.gust(); clipStart(20); } break;
       case 'mGrab': if (a[0] === me) { banner('✨', 'دخلت الشعاع!', 'إذا عقدكم ناقص يطيحك على 25 م', 'gold', 2200); clipStart(16); } break;
       case 'mBoard': toast('✨ دخلت الشعاع… الجزيرة تسحبك', 1600); break;
@@ -1341,7 +1343,6 @@
     const tid = p.tools[p.tool], tb = tid ? TL[tid].icon : '➖'; if (WS.mTool !== tb + p.tools.length) { WS.mTool = tb + p.tools.length; $('toolBtn').innerHTML = `${tb}<small>${p.tools.length ? (p.tool + 1) + '/' + p.tools.length : ''}</small>`; }
     $('atkBtn').textContent = p.tools.includes('stick') ? '🪵' : '👊';
     const canFight = p.mode === 'walk' || p.mode === 'rope'; $('mbtns').hidden = !canFight;
-    $('rideBtn').textContent = T.ride === 'all' ? '✨ كلنا نصعد' : '✨ بس الحامل';
     const spec = T.won || p.mode === 'out' || X.over; $('specBtn').hidden = !spec;
     if (spec && WS.spec != null && WS.spec >= 0) { const list = X.P.filter((q) => q.bot && (q.mode === 'walk' || q.mode === 'rope' || q.mode === 'glide' || q.mode === 'drive')); const q = list.sort((a, b) => (a.team === 0 ? -1 : 0) - (b.team === 0 ? -1 : 0))[WS.spec % Math.max(1, list.length)]; if (q) { WD.S.focus = { t: 0.5, x: q.x, z: q.z, y: q.y, dist: 10 / 0.85, yaw: (WD.S.focus && WD.S.focus.yaw) || q.face + Math.PI }; if (WS.specName !== q.name) { WS.specName = q.name; toast(`👁️ تتفرّج على ${q.name}${q.team === 0 ? ' (زميلك)' : ''}`, 1600); } } }
     if (WS.fireworks > 0) { WS.fireworks -= dt; WS.fwT = (WS.fwT || 0) - dt; if (WS.fwT <= 0) { WS.fwT = 0.35; const hh = WD.S.hero, a = Math.random() * 6.28, r = 6 + Math.random() * 14; sparkleAt(hh.x + Math.cos(a) * r, hh.y + 8 + Math.random() * 10, hh.z + Math.sin(a) * r, [['#FFD23F', '#FF5A5F'], ['#4CC9F0', '#F72585'], ['#B5E48C', '#FFFFFF']][Math.floor(Math.random() * 3)], 'star', 22, 2.2); Sfx.coin(); } }
@@ -1398,7 +1399,6 @@
   }
   function closeBoard() { if (!WS) return; WS.boardOpen = false; $('mboard').hidden = true; }
   let boardTab = 'c';
-  document.querySelectorAll('#mboard .btab').forEach((b) => { b.onclick = () => { boardTab = b.dataset.tab; Sfx.click(); renderBoard(); }; });
   /** 📦 عقد اليوم: 6 أغراض بندرات مختلفة، تلميح بدل التأشير، والبوصلة تدلّك عالمنطقة بس */
   function renderContract() {
     const S3 = WD.S, C = S3.contract, O = self.NattaWorld3D.orders, el = $('mboardC');
@@ -1419,24 +1419,9 @@
       toast(`🧭 البوصلة تدلّك على منطقة ${o.icon} ${o.name} — والباقي عليك 🔎`, 2800); setTimeout(closeBoard, 350);
     }; });
   }
-  function renderBoard() {
-    document.querySelectorAll('#mboard .btab').forEach((b) => b.classList.toggle('on', b.dataset.tab === boardTab));
-    $('mboardC').hidden = boardTab !== 'c'; $('mboardList').hidden = boardTab !== 't';
-    if (boardTab === 'c') { renderContract(); return; }
-    const S3 = WD.S, tg = WD.trackTarget(), pins = ['#E63946', '#2A9D8F', '#457B9D', '#F4A261', '#8E44AD', '#E9C46A'];
-    $('mboardList').innerHTML = S3.tasks.map((t, i) => {
-      const d = t.def, n = WD.have(t), ready = !t.done && n >= d.need, zn = (WD.G.I.zones.find((z) => z.id === d.zone) || {}).name || '';
-      const on = !t.done && (S3.track === t.id || (!S3.track && tg && tg.icon === d.icon));
-      const st = t.done ? '<span class="st" style="color:#2E8C3C">✔ تم</span>' : ready ? '<span class="st" style="color:#D62839">🎒 جاهز</span>' : '';
-      const btn = t.done ? '' : `<button class="btn ${on ? '' : 'primary'} tr" data-track="${t.id}">${on ? '✅ تتبعه هسه' : '🧭 تتبّع'}</button>`;
-      return `<div class="note${on ? ' on' : ''}${t.done ? ' done' : ''}" style="--r:${((i * 37) % 7 - 3) * 0.6}deg;--pin:${pins[i % pins.length]}">${st}<div class="ic">${d.icon}</div><div class="nm">${d.name}</div><div class="zn">📍 ${zn}</div><div class="ds">${d.note}</div>${d.need > 1 ? `<div class="pg"><i style="width:${Math.round((n / d.need) * 100)}%"></i></div><div class="zn">${n}/${d.need}</div>` : ''}<div class="rw">💰 ${d.reward} 🪙${t.id === 'gazelle' ? ' + 🤠' : ''}</div>${btn}</div>`;
-    }).join('');
-    $('mboardList').querySelectorAll('[data-track]').forEach((b) => { b.onclick = () => {
-      const t = S3.tasks.find((q) => q.id === b.dataset.track); WD.setTrack(t.id); Sfx.coin(); renderBoard();
-      toast(`🧭 البوصلة تدلّك على ${t.def.icon} ${t.def.name}`, 2600); setTimeout(closeBoard, 350);
-    }; });
-  }
+  function renderBoard() { renderContract(); } // (طلبات القصة انشالت: بس عقد اليوم)
   $('mboardX').onclick = () => { Sfx.click(); closeBoard(); };
+  $('mboardTopX').onclick = () => { Sfx.click(); closeBoard(); };
 
   // ---------------------------------------------------------------- 🗺️ الخريطة: العالم كله، تنكشف بس اللي مشيت بيه، وإنت تحط العلامات
   const PIN_ICON = { camp: '🏕️', gazelle: '🦌', flag: '📍' };
@@ -1746,8 +1731,6 @@
     $('lbName').textContent = save.name || 'بطل السما';
     document.querySelectorAll('#lbMode button').forEach((b) => b.classList.toggle('on', b.dataset.v === MP.mode));
     document.querySelectorAll('.opts[data-k]').forEach((g) => g.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === MP[g.dataset.k])));
-    const T = { rnd: 'وقت عشوائي', day: 'نهار', night: 'ليل' }, Wt = { rnd: 'طقس عشوائي', clear: 'صافي', rain: 'مطر', fog: 'ضباب' };
-    $('lbOptsTxt').textContent = `${MP.ride === 'all' ? 'كلنا نصعد' : 'بس الحامل يصعد'} · ${T[MP.time]} · ${Wt[MP.weather]}`;
     $('lbModeTxt').textContent = { solo: 'فردي · 100 فريق', duo: 'ثنائي · 50 فريق', squad: 'رباعي · 25 فريق' }[MP.mode];
     $('a2hs').hidden = !(isIOS && !standalone && !save.a2hs);
     $('setA2hs').hidden = !(isIOS && !standalone);
@@ -1789,8 +1772,6 @@
   $('lbStart').onclick = () => { Sfx.init(); Sfx.click(); startMatch(); };
   document.querySelectorAll('#lbMode button').forEach((b) => { b.onclick = () => { MP.mode = b.dataset.v; Sfx.click(); refreshLobby(); }; });
   document.querySelectorAll('.opts[data-k]').forEach((g) => g.querySelectorAll('button').forEach((b) => { b.onclick = () => { MP[g.dataset.k] = b.dataset.v; Sfx.click(); refreshLobby(); }; }));
-  $('lbOpts').onclick = () => { Sfx.click(); $('lbPanel').hidden = !$('lbPanel').hidden; };
-  $('lbPanelX').onclick = () => { Sfx.click(); $('lbPanel').hidden = true; };
   $('lbWard').onclick = () => { Sfx.click(); buildWard(); show('ward'); };
   $('lbHow').onclick = () => { Sfx.click(); show('howto'); };
   $('lbSet').onclick = () => { Sfx.click(); refreshLobby(); show('settings'); };

@@ -14,6 +14,13 @@
  */
 export const WALL_H = 3.2, WALL_T = 0.3, DOOR_W = 1.0, DOOR_H = 2.1, WIN_W = 0.8, SILL = 1.0, WIN_TOP = 2.0, STEP_RISE = 0.32, STEP_RUN = 0.6, PARA_H = 0.9;
 
+export const CELLAR_D = 2.56, RB = 4.0, RS = 3.5; // عمق السرداب (8 درجات)، عمق الغرف الخلفية، وعمق غرفة الخزن
+/** 🕳️ السرداب: تحت غرفة النوم بالضبط (داخل حيطانها). محلي: { u, v, hw, hd, depth } — الجزيرة تحفر الگاع بيه */
+export function cellarRect(st) {
+  const T = WALL_T, u0 = -st.w / 2, v0 = -st.d / 2, ub = u0 + RB, dA = (v0 + RS + st.d / 2) / 2, a0 = u0 + T, a1 = ub - T / 2, b0 = v0 + T, b1 = dA - T / 2;
+  return { u: (a0 + a1) / 2, v: (b0 + b1) / 2, hw: (a1 - a0) / 2, hd: (b1 - b0) / 2, depth: CELLAR_D };
+}
+
 export function houseLayout(st) {
   const W = st.w, D = st.d, H = WALL_H, T = WALL_T, boxes = [], plats = [], circles = [], doors = [], rooms = [];
   const B = (u, v, w, d, y0, h, part) => { if (w > 0.01 && d > 0.01 && h > 0.01) boxes.push({ u, v, w, d, y0, h, part }); };
@@ -28,12 +35,13 @@ export function houseLayout(st) {
     for (const o of ops) {
       const s0 = o.at - o.w / 2, s1 = o.at + o.w / 2;
       seg(cur, s0, 0, h);
-      if (o.kind === 'win') { seg(s0, s1, 0, SILL); seg(s0, s1, WIN_TOP, h - WIN_TOP); }
+      if (o.kind === 'win') { seg(s0, s1, 0, SILL); seg(s0, s1, WIN_TOP, h - WIN_TOP); shutter(axis, fixed, o.at, o.w); }
       else { const top = o.top || DOOR_H; seg(s0, s1, top, h - top); }
       cur = s1;
     }
     seg(cur, b, 0, h);
   }
+  function shutter(axis, fixed, at, w) { const d = axis === 'v' ? { u: fixed, v: at, nu: 1, nv: 0, lu: fixed, lv: at } : { u: at, v: fixed, nu: 0, nv: 1, lu: at, lv: fixed }; doors.push({ ...d, w, top: WIN_TOP - SILL, y: SILL, win: true }); }
   const u0 = -W / 2, u1 = W / 2, v0 = -D / 2, v1 = D / 2;
   if (W < 10 || D < 10) { // بيت صغير (بيت الحارس): غرفة وحدة، باب، شبابيك، سطح بلا درج
     wall('v', u1 - T / 2, v0, v1, [{ at: 0, w: DOOR_W, kind: 'door' }, { at: D * 0.3, w: WIN_W, kind: 'win' }]);
@@ -42,11 +50,10 @@ export function houseLayout(st) {
     wall('u', v1 - T / 2, u0 + T, u1 - T, []);
     plats.push({ u: 0, v: 0, w: W, d: D, y: H, roof: true });
     for (const [u, v, w, d] of [[0, v0 + 0.12, W, 0.25], [0, v1 - 0.12, W, 0.25], [u0 + 0.12, 0, 0.25, D], [u1 - 0.12, 0, 0.25, D]]) B(u, v, w, d, H, PARA_H, 'para');
-    doors.push({ u: u1, v: 0, nu: 1, nv: 0, lu: u1 - T / 2, lv: 0, w: DOOR_W, top: DOOR_H }); rooms.push({ u: 0, v: 0, w: W - 2 * T, d: D - 2 * T, name: 'الغرفة' });
+    doors.push({ u: u1, v: 0, nu: 1, nv: 0, gate: true, lu: u1 - T / 2, lv: 0, w: DOOR_W, top: DOOR_H }); rooms.push({ u: 0, v: 0, w: W - 2 * T, d: D - 2 * T, name: 'الغرفة' });
     B(u0 + 1.2, v1 - 0.8, 1.9, 0.9, 0, 0.45, 'bed'); B(u0 + 0.5, v0 + 1.2, 0.55, 1.3, 0, 1.9, 'cupboard');
     return { boxes, plats, circles, doors, rooms, W, D };
   }
-  const RB = 4.0, RS = 3.5; // عمق الغرف الخلفية، وعمق غرفة الخزن
   const ub = u0 + RB, vs = v0 + RS; // وجه الغرف الخلفية على الحوش، ووجه غرفة الخزن
   // الحيطان الخارجية
   const gateV = D * 0.22;
@@ -92,7 +99,25 @@ export function houseLayout(st) {
   B((ub + u1) / 2 + 0.6, v0 + T + 0.45, 0.8, 0.8, 0, 0.8, 'sack'); B((ub + u1) / 2 + 1.5, v0 + T + 0.45, 0.8, 0.8, 0, 0.8, 'sack');
   circles.push({ u: u1 - T - 1.0, v: v1 - T - 1.0, r: 0.55, y0: 0, h: 0.95, part: 'tannour' });
   circles.push({ u: ub + 0.8, v: v1 - T - 0.6, r: 0.35, y0: 0, h: 1.0, part: 'jar' });
-  return { boxes, plats, circles, doors, rooms, W, D, stairs: { u0: uTop0, u1: uStart, v: sv, w: sw } };
+  const out = { boxes, plats, circles, doors, rooms, W, D, stairs: { u0: uTop0, u1: uStart, v: sv, w: sw } };
+  if (st.cellar) { // 🕳️ السرداب: فتحة بغرفة النوم لاصگة بحايط الحوش، درج 7 درجات ينزل، وگاع محفورة (الجزيرة) بحيطان طين وسقف = أرضية الغرفة
+    const cr = cellarRect(st), a0 = cr.u - cr.hw, a1 = cr.u + cr.hw, b0 = cr.v - cr.hd, b1 = cr.v + cr.hd, CD = CELLAR_D, RISE = CD / 8, RUN = 0.45, SW = 1.0;
+    const h1 = dA - 1.6 - DOOR_W / 2 - 0.15, h0 = h1 - 5 * RUN - 0.1, uc = a1 - SW / 2; // الفتحة فوك أول 5 درجات (الراس ما يدگ بالسقف)
+    for (let k = 1; k <= 7; k++) { const vc = h1 - (k - 0.5) * RUN, top = -k * RISE; B(uc, vc, SW, RUN, -CD, CD + top, 'step'); plats.push({ u: uc, v: vc, w: SW, d: RUN, y: top, step: true }); }
+    // السقف (أرضية غرفة النوم) بكل مكان إلا الفتحة
+    const F = (u0_, u1_, v0_, v1_) => { if (u1_ - u0_ > 0.02 && v1_ - v0_ > 0.02) plats.push({ u: (u0_ + u1_) / 2, v: (v0_ + v1_) / 2, w: u1_ - u0_, d: v1_ - v0_, y: 0, floor: true }); };
+    F(a0 - 0.02, a1 - SW, b0 - 0.02, b1 + 0.02); F(a1 - SW, a1 + 0.02, h1, b1 + 0.02); F(a1 - SW, a1 + 0.02, b0 - 0.02, h0);
+    // محجر خشب على جنب الفتحة ونهايتها (البداية مفتوحة صوب باب الغرفة)
+    B(a1 - SW - 0.04, (h0 + h1) / 2, 0.08, h1 - h0 + 0.08, 0.12, 0.8, 'rail'); B(uc, h0 - 0.04, SW, 0.08, 0.12, 0.8, 'rail'); // (مرفوع 12 سم: راس النازل بالدرج ما يعلگ بيه)
+    // حيطان السرداب (تحت حيطان الغرفة بالضبط)
+    B(a0 - T / 2, cr.v, T, 2 * cr.hd + 2 * T, -CD, CD, 'cwall'); B(a1 + T / 2, cr.v, T, 2 * cr.hd + 2 * T, -CD, CD, 'cwall');
+    B(cr.u, b0 - T / 2, 2 * cr.hw, T, -CD, CD, 'cwall'); B(cr.u, b1 + T / 2, 2 * cr.hw, T, -CD, CD, 'cwall');
+    // بالسرداب: صندوق (عدّة مضمونة) وحِبّ ماي وأكياس — ساتر
+    B(a0 + 0.45, b0 + 0.6, 0.7, 1.0, -CD, 0.7, 'chest'); B(a0 + 0.5, cr.v + 0.6, 0.8, 0.8, -CD, 0.8, 'sack'); B(a0 + 0.5, cr.v - 0.4, 0.8, 0.8, -CD, 0.8, 'sack');
+    circles.push({ u: a1 - 0.45, v: b0 + 0.5, r: 0.35, y0: -CD, h: 1.0, part: 'jar' });
+    out.cellar = { u: cr.u, v: cr.v, w: 2 * cr.hw, d: 2 * cr.hd, y: -CD, hatch: { u: uc, v: (h0 + h1) / 2, hw: SW / 2, hd: (h1 - h0) / 2 }, top: { u: uc, v: h1 + 0.45 }, lane: a1 - SW - 0.55, h1, foot: { u: uc, v: h1 - 7 * RUN - 0.2 }, bot: { u: uc, v: h1 - 7 * RUN - 1.3 } }; // (bot: نقطة گدّام الدرج بالسرداب)
+  }
+  return out;
 }
 
 /** 🚪 فردة الباب المسدودة (محلي): لوح رقيق بنص فتحة الحايط */
@@ -107,9 +132,9 @@ export function toWorld(st, u, v) { const c = Math.cos(st.rot || 0), s = Math.si
 function kit(T) {
   const boxes = [], plats = [], circles = [], doors = [], rooms = [];
   const B = (u, v, w, d, y0, h, part, r) => { if (w > 0.01 && d > 0.01 && h > 0.01) boxes.push(r ? { u, v, w, d, y0, h, part, r } : { u, v, w, d, y0, h, part }); };
-  function wall(axis, fixed, a, b, openings, h, part) {
-    let cur = a; const seg = (s0, s1, y0, hh) => { const c = (s0 + s1) / 2, L = s1 - s0; if (axis === 'v') B(fixed, c, T, L, y0, hh, part); else B(c, fixed, L, T, y0, hh, part); };
-    for (const o of openings.slice().sort((p, q) => p.at - q.at)) { const s0 = o.at - o.w / 2, s1 = o.at + o.w / 2; seg(cur, s0, 0, h); if (o.kind === 'win') { seg(s0, s1, 0, SILL); seg(s0, s1, WIN_TOP, h - WIN_TOP); } else seg(s0, s1, o.top, h - o.top); cur = s1; }
+  function wall(axis, fixed, a, b, openings, h, part, Y = 0) { // Y = أرضية الطابق (الطابق الثاني)
+    let cur = a; const seg = (s0, s1, y0, hh) => { const c = (s0 + s1) / 2, L = s1 - s0; if (axis === 'v') B(fixed, c, T, L, Y + y0, hh, part); else B(c, fixed, L, T, Y + y0, hh, part); };
+    for (const o of openings.slice().sort((p, q) => p.at - q.at)) { const s0 = o.at - o.w / 2, s1 = o.at + o.w / 2; seg(cur, s0, 0, h); if (o.kind === 'win') { seg(s0, s1, 0, SILL); seg(s0, s1, WIN_TOP, h - WIN_TOP); const d = axis === 'v' ? { u: fixed, v: o.at, nu: 1, nv: 0, lu: fixed, lv: o.at } : { u: o.at, v: fixed, nu: 0, nv: 1, lu: o.at, lv: fixed }; doors.push({ ...d, w: o.w, top: WIN_TOP - SILL, y: Y + SILL, win: true }); } else seg(s0, s1, o.top, h - o.top); cur = s1; } // 🪟 كل شباك إله كبنك (يتسجّل بالأبواب: win)
     seg(cur, b, 0, h);
   }
   return { boxes, plats, circles, doors, rooms, B, wall };
@@ -201,7 +226,7 @@ export function ftowerLayout(st) {
   spiralStairs(K, n);
   ring(1.6, 2.4, TOP + 1.0 - 2.4, 'fstone', 0.15, () => true, (i, y0, h) => (i >= 7 && i <= 9 ? [y0, TOP - y0] : [y0, h])); // محجر الدرج (فتحة للسطح صوب -u)
   const G = R, Hh = 1.6; for (const [u, v, w, d] of [[-G / 2, 0, G, 2 * G], [G / 2, -G / 2, G, G], [(Hh + G) / 2, G / 2, G - Hh, G], [Hh / 2, (Hh + G) / 2, Hh, G - Hh]]) K.plats.push({ u, v, w, d, y: TOP, roof: true });
-  ring(R - 0.25, TOP, 1.5, 'merlon', 0.5, () => true, (i, y0) => (i % 2 ? [y0, 0.9] : [y0, 1.6])); // شرّافات: عالية وواطية بالتناوب
+  ring(R - 0.25, TOP, 1.5, 'merlon', 0.5, () => true, (i, y0) => (st.silo ? [y0, 1.1] : i % 2 ? [y0, 0.9] : [y0, 1.6])); // شرّافات: عالية وواطية بالتناوب (السايلو: محجر مستوي)
   K.B(0, -(R - 1.0), 0.8, 0.5, TOP, 0.55, 'chest');
   K.rooms.push({ u: 0, v: 0, w: 2 * Ri - 0.6, d: 2 * Ri - 0.6, name: 'البرج' });
   return { ...K, W: 2 * R, D: 2 * R, H: TOP };
@@ -308,10 +333,100 @@ export function orchardLayout(st) {
 }
 
 /** ساتر صلب بلا داخل (مضخة، عمود): يصد ويستر بارتفاعه، والآلي يلف حواليه */
-export const SOLID = new Set(['mwall', 'pump', 'pillar']);
+// ================================================================ بنايات المناطق (المرحلة 2)
+/** 🏛️ بيت شناشيل (ساحة الفجر): طابقين طابوق، الباب على +u، درج داخلي لاصگ بالجنب -v، وفوك غرفة بشباك الشناشيل (بارز خشب) صوب الساحة */
+export function shanLayout(st) {
+  const W = st.w, D = st.d, T = 0.3, H1 = 3.2, H2 = 3.0, K = kit(T), u0 = -W / 2, u1 = W / 2, v0 = -D / 2, v1 = D / 2, RISE = H1 / 10, RUN = 0.5, SW = 1.0;
+  K.wall('v', u1 - T / 2, v0, v1, [{ at: D / 4, w: 1.1, kind: 'door', top: 2.2 }, { at: -D / 6, w: 0.9, kind: 'win' }], H1, 'brick');
+  K.wall('v', u0 + T / 2, v0, v1, [{ at: D / 6, w: 0.8, kind: 'win' }], H1, 'brick');
+  K.wall('u', v0 + T / 2, u0 + T, u1 - T, [], H1, 'brick');
+  K.wall('u', v1 - T / 2, u0 + T, u1 - T, [{ at: -W / 6, w: 0.8, kind: 'win' }], H1, 'brick');
+  K.doors.push({ u: u1, v: D / 4, nu: 1, nv: 0, gate: true, lu: u1 - T / 2, lv: D / 4, w: 1.1, top: 2.2 });
+  // الدرج: يبدي يم الواجهة ويصعد صوب -u لاصگ بحايط -v
+  const sv = v0 + T + SW / 2, uS = u1 - T - 0.9; let uTop = uS;
+  for (let k = 1; k <= 10; k++) { const uc = uS - (k - 0.5) * RUN; B2(K, uc, sv, RUN, SW, 0, k * RISE, 'step'); if (k < 10) K.plats.push({ u: uc, v: sv, w: RUN, d: SW, y: k * RISE, step: true }); uTop = uS - k * RUN; }
+  // أرضية الطابق الثاني (إلا بير الدرج)
+  K.plats.push({ u: 0, v: (v0 + T + SW + v1) / 2, w: W, d: v1 - v0 - T - SW, y: H1, floor: true });
+  K.plats.push({ u: (u0 + uTop + RUN) / 2, v: sv, w: uTop + RUN - u0, d: SW + 0.02, y: H1, floor: true }); // بسطة رأس الدرج
+  K.B((uTop + RUN + u1 - T) / 2, v0 + T + SW + 0.04, u1 - T - uTop - RUN, 0.08, H1 + 0.12, 0.8, 'rail'); // محجر بير الدرج
+  // الطابق الثاني: شباك الشناشيل الكبير صوب الساحة، وشبابيك جنب
+  K.wall('v', u1 - T / 2, v0, v1, [{ at: 0.6, w: 2.2, kind: 'win' }], H2, 'brick', H1);
+  K.wall('v', u0 + T / 2, v0, v1, [{ at: 0, w: 0.8, kind: 'win' }], H2, 'brick', H1);
+  K.wall('u', v0 + T / 2, u0 + T, u1 - T, [{ at: 0, w: 0.8, kind: 'win' }], H2, 'brick', H1);
+  K.wall('u', v1 - T / 2, u0 + T, u1 - T, [], H2, 'brick', H1);
+  K.plats.push({ u: 0, v: 0, w: W, d: D, y: H1 + H2, roof: true });
+  for (const [u, v, w, d] of [[0, v0 + 0.12, W, 0.25], [0, v1 - 0.12, W, 0.25], [u0 + 0.12, 0, 0.25, D], [u1 - 0.12, 0, 0.25, D]]) K.B(u, v, w, d, H1 + H2, 0.8, 'para');
+  // أثاث: دكة وصندوق تحت، دولاب وتخت فوك
+  K.B(u0 + T + 0.45, v1 - T - 1.2, 0.8, 1.8, 0, 0.5, 'bench'); K.B(u0 + T + 0.35, 0, 0.6, 0.9, 0, 0.7, 'chest');
+  K.B(u0 + T + 0.3, v1 - T - 1.0, 0.5, 1.3, H1, 1.9, 'cupboard'); K.B(-0.4, v1 - T - 0.6, 1.9, 0.9, H1, 0.45, 'bed');
+  K.rooms.push({ u: 0, v: 0, w: W - 2 * T, d: D - 2 * T, name: 'الحوش المسقّف' });
+  return { ...K, W, D, H: H1 + H2, shan: { u: u1, v: 0.6, w: 2.6, y0: H1 + 0.35, h: 2.3 } };
+}
+function B2(K, u, v, w, d, y0, h, part) { K.B(u, v, w, d, y0, h, part); }
+
+/** 🏪 دكان بكبنك (ساحة الفجر): الواجهة كلها كبنك حديد ينرفع (باب kep)، جوّه كاونتر ورف (بيه عدّة) */
+export function shopLayout(st) {
+  const W = st.w, D = st.d, H = 3.0, T = 0.25, K = kit(T), u0 = -W / 2, u1 = W / 2, v0 = -D / 2, v1 = D / 2, OW = D - 1.0;
+  K.wall('v', u1 - T / 2, v0, v1, [{ at: 0, w: OW, kind: 'door', top: 2.5 }], H, 'brick');
+  K.wall('v', u0 + T / 2, v0, v1, [], H, 'brick'); K.wall('u', v0 + T / 2, u0 + T, u1 - T, [], H, 'brick'); K.wall('u', v1 - T / 2, u0 + T, u1 - T, [], H, 'brick');
+  K.doors.push({ u: u1, v: 0, nu: 1, nv: 0, gate: true, kep: true, lu: u1 - T / 2, lv: 0, w: OW, top: 2.5 });
+  K.plats.push({ u: 0, v: 0, w: W, d: D, y: H, roof: true });
+  K.B(0.2, -0.3, 0.6, D - 3.2, 0, 1.0, 'counter'); K.B(u0 + T + 0.25, 0, 0.5, D - 1.0, 0, 2.0, 'cupboard');
+  K.rooms.push({ u: 0, v: 0, w: W - 2 * T, d: D - 2 * T, name: 'الدكان' });
+  return { ...K, W, D, H };
+}
+
+/** 🐎 إسطبل الهضبة: مفتوح من الگدّام (+u) بثلاث فتحات، حيطان من ثلاث جهات، معالف وحواجز واطية بين المرابط (ساتر)، وتبن */
+export function stableLayout(st) {
+  const W = st.w, D = st.d, H = 3.0, T = 0.3, K = kit(T), u0 = -W / 2, u1 = W / 2, v0 = -D / 2, v1 = D / 2, n = 4, sw = (D - 2 * T) / n;
+  const ops = [-1, 0, 1].map((i) => ({ at: i * D / 3, w: D / 3 - 0.8, kind: 'door', top: 2.8 }));
+  K.wall('v', u1 - T / 2, v0, v1, ops, H, 'wood');
+  K.wall('v', u0 + T / 2, v0, v1, [{ at: -sw * 1.5, w: 0.8, kind: 'win' }, { at: sw * 1.5, w: 0.8, kind: 'win' }], H, 'mudw');
+  K.wall('u', v0 + T / 2, u0 + T, u1 - T, [], H, 'mudw'); K.wall('u', v1 - T / 2, u0 + T, u1 - T, [], H, 'mudw');
+  ops.forEach((o, i) => K.doors.push({ u: u1, v: o.at, nu: 1, nv: 0, gate: i === 1, noLeaf: true, lu: u1 - T / 2, lv: o.at, w: o.w, top: 2.8 }));
+  for (let i = 1; i < n; i++) K.B(u0 + T + 1.6, v0 + T + i * sw, 3.2, 0.12, 0, 1.4, 'wood'); // حواجز المرابط
+  for (let i = 0; i < n; i++) K.B(u0 + T + 0.35, v0 + T + (i + 0.5) * sw, 0.5, sw - 0.6, 0, 0.7, 'trough'); // معالف
+  K.B(u1 - T - 1.2, v0 + T + 0.7, 1.4, 1.0, 0, 0.9, 'hay'); K.B(u1 - T - 1.2, v0 + T + 1.8, 1.4, 1.0, 0, 0.9, 'hay'); K.B(u1 - T - 1.2, v0 + T + 1.25, 1.4, 1.0, 0.9, 0.9, 'hay');
+  K.B(u0 + T + 2.7, v1 - T - 0.5, 0.8, 0.6, 0, 0.6, 'chest');
+  K.plats.push({ u: 0, v: 0, w: W, d: D, y: H, roof: true });
+  K.rooms.push({ u: 0, v: 0, w: W - 2 * T, d: D - 2 * T, name: 'الإسطبل' });
+  return { ...K, W, D, H };
+}
+
+/** 🪚 منشرة الحطّابين: سقف على ستّ أعمدة، منضدة المنشار، كوم جذوع وألواح — مفتوحة (أربع فتحات حتى الآلي يدخل من أقرب جهة) */
+export function sawLayout(st) {
+  const W = st.w, D = st.d, H = 3.4, K = kit(0.3), u0 = -W / 2, u1 = W / 2, v0 = -D / 2, v1 = D / 2;
+  for (const u of [u0 + 0.2, 0, u1 - 0.2]) for (const v of [v0 + 0.2, v1 - 0.2]) K.B(u, v, 0.3, 0.3, 0, H, 'post');
+  K.B(0, 0, 3.2, 0.9, 0, 0.9, 'bench'); K.B(-0.2, 0, 0.05, 0.9, 0.9, 0.55, 'blade');
+  K.B(u0 + 1.3, v1 - 1.1, 2.2, 1.4, 0, 1.3, 'logs'); K.B(u1 - 1.3, v1 - 1.0, 2.0, 1.0, 0, 1.1, 'planks'); K.B(u1 - 1.0, v0 + 0.9, 1.0, 0.8, 0, 0.7, 'chest');
+  for (const [u, v, nu, nv] of [[u1, 0, 1, 0], [u0, 0, 1, 0], [0, v1, 0, 1], [0, v0, 0, 1]]) K.doors.push({ u, v, nu, nv, gate: u === u1, noLeaf: true, lu: u, lv: v, w: nu ? D - 1.0 : W - 1.0, top: H - 0.2 });
+  K.plats.push({ u: 0, v: 0, w: W + 0.6, d: D + 0.6, y: H, roof: true });
+  return { ...K, W, D, H, yard: true };
+}
+
+/** 🛶 كوخ على ركائز (البحيرة): سطيحة خشب على أعمدة بارتفاع 2 م، درج من الگاع على جهة +u، وكوخ صغير فوك السطيحة بباب وشباكين */
+export const STILT_H = 2.0;
+export function stiltLayout(st) {
+  const W = st.w, D = st.d, DH = STILT_H, H = 2.4, T = 0.12, K = kit(T), u0 = -W / 2, ud = W / 2 - 3.2, uc = (u0 + ud) / 2, hw = 1.8, hd = 1.6, N = 8, RISE = DH / N, RUN = 0.4, sv = D / 2 - 0.6;
+  for (const u of [u0 + 0.2, uc, ud - 0.2]) for (const v of [-D / 2 + 0.2, D / 2 - 0.2]) K.B(u, v, 0.22, 0.22, 0, DH, 'post');
+  K.plats.push({ u: uc, v: 0, w: ud - u0, d: D, y: DH, floor: true });
+  for (let k = 1; k < N; k++) { const u = ud + (N - k - 0.5) * RUN; K.plats.push({ u, v: sv, w: RUN, d: 1.0, y: k * RISE, step: true }); K.B(u, sv, RUN, 1.0, 0, k * RISE, 'step'); }
+  K.wall('v', uc + hw - T / 2, -hd, hd, [{ at: 0.6, w: 0.85, kind: 'door', top: 1.9 }], H, 'wood', DH);
+  K.wall('v', uc - hw + T / 2, -hd, hd, [{ at: 0.3, w: 0.7, kind: 'win' }], H, 'wood', DH);
+  K.wall('u', -hd + T / 2, uc - hw + T, uc + hw - T, [{ at: uc, w: 0.7, kind: 'win' }], H, 'wood', DH); K.wall('u', hd - T / 2, uc - hw + T, uc + hw - T, [], H, 'wood', DH);
+  K.doors.push({ u: uc + hw, v: 0.6, nu: 1, nv: 0, y: DH, lu: uc + hw - T / 2, lv: 0.6, w: 0.85, top: 1.9 });
+  // محجر السطيحة: كل الحواف إلا رأس الدرج
+  K.B(uc, -D / 2 + 0.04, ud - u0, 0.06, DH + 0.1, 0.85, 'rail'); K.B(uc, D / 2 - 0.04, ud - u0, 0.06, DH + 0.1, 0.85, 'rail'); K.B(u0 + 0.04, 0, 0.06, D, DH + 0.1, 0.85, 'rail');
+  K.B(ud - 0.04, (-D / 2 + sv - 0.55) / 2, 0.06, sv - 0.55 + D / 2, DH + 0.1, 0.85, 'rail');
+  K.B(uc - hw + T + 0.3, hd - T - 0.5, 0.6, 0.8, DH + 0.01, 0.6, 'chest'); K.plats.push({ u: uc, v: 0, w: 2 * hw + 0.3, d: 2 * hd + 0.3, y: DH + H, roof: true });
+  for (const [u, v, nu, nv] of [[W / 2, -1.0, 1, 0], [u0, 0, 1, 0], [uc, D / 2, 0, 1], [uc, -D / 2, 0, 1]]) K.doors.push({ u, v, nu, nv, gate: u === W / 2, noLeaf: true, lu: u, lv: v, w: nu ? 3.0 : 4.0, top: DH - 0.1 }); // تحت السطيحة: ينمشي من كل الجهات
+  return { ...K, W, D, H: DH + H, deck: { u: uc, w: ud - u0 } };
+}
+
+export const SOLID = new Set(['mwall', 'pump', 'pillar', 'heap']);
 
 /** البنايات اللي تندخل، ومخطط كل وحدة */
-export const ENTER = new Set(['house', 'hut', 'reedhut', 'mudhif', 'teahouse', 'lighthouse', 'ftower', 'khan', 'stone', 'station', 'orchard']);
+export const ENTER = new Set(['house', 'hut', 'reedhut', 'mudhif', 'teahouse', 'lighthouse', 'ftower', 'khan', 'stone', 'station', 'orchard', 'shan', 'shop', 'stable', 'saw', 'stilt']);
 /** مكان مفتوح بسور (البستان): الشجر والحشيش ينبتون جوّه، والصوت گاع عادية */
 export const YARDS = new Set(['orchard']);
 export function siteLayout(st) {
@@ -326,6 +441,11 @@ export function siteLayout(st) {
     case 'stone': return stoneLayout(st);
     case 'station': return stationLayout(st);
     case 'orchard': return orchardLayout(st);
+    case 'shan': return shanLayout(st);
+    case 'shop': return shopLayout(st);
+    case 'stable': return stableLayout(st);
+    case 'saw': return sawLayout(st);
+    case 'stilt': return stiltLayout(st);
     default: return null;
   }
 }

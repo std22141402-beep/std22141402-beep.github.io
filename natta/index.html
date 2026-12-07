@@ -177,7 +177,6 @@ body{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 30%,#2237
 #mbtns #toolNext{width:34px;height:34px;font-size:14px;background:rgba(36,48,94,.5)}
 #pingBar{position:absolute;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:6px}
 #pingBar button{border:0;border-radius:999px;padding:7px 10px;font:800 12px inherit;font-family:inherit;background:rgba(20,26,54,.7);color:#fff}
-#pingBar #rideBtn{background:rgba(212,175,55,.85);color:#24305e}
 #mres table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}#mres td,#mres th{padding:4px 3px;border-bottom:1px solid rgba(255,255,255,.12);text-align:center}
 #mres .big{text-align:center;font-size:38px;margin:4px 0}#mres .rk{text-align:center;font-weight:900;font-size:18px;color:#FFE7A8}
 #mstorm{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at center,rgba(200,140,70,.15),rgba(170,110,50,.55));opacity:0;transition:opacity .6s}
@@ -185,7 +184,8 @@ body{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 30%,#2237
 #mrain{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;background:repeating-linear-gradient(100deg,rgba(255,255,255,.0) 0 9px,rgba(200,220,255,.28) 9px 10px);background-size:40px 60px;animation:rain .35s linear infinite}
 @keyframes rain{to{background-position:-12px 60px}}
 #mboard{position:absolute;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(10,14,30,.62)}
-#mboard .bwrap{width:min(430px,100%);max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(#A9794A,#8A5C33);border:6px solid #5A3720;border-radius:18px;box-shadow:0 0 0 3px #D4AF37 inset,0 14px 40px rgba(0,0,0,.45);padding:12px}
+#mboard .bwrap{position:relative;width:min(430px,100%);max-height:100%;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;background:linear-gradient(#A9794A,#8A5C33);border:6px solid #5A3720;border-radius:18px;box-shadow:0 0 0 3px #D4AF37 inset,0 14px 40px rgba(0,0,0,.45);padding:12px}
+#mboardTopX{position:sticky;top:0;float:left;z-index:3;width:40px;height:40px;margin:-4px 0 -40px -4px;border-radius:50%;border:2px solid #D4AF37;background:#5A3720;color:#FFE7A8;font-size:18px;font-weight:900;box-shadow:0 3px 8px rgba(0,0,0,.35)}
 #mboard .bhead{background:#5A3720;color:#FFE7A8;border-radius:12px;padding:10px;text-align:center;margin-bottom:12px;box-shadow:0 0 0 2px #D4AF37 inset}
 #mboard .bt{font-weight:900;font-size:20px}
 #mboard .bs{font-size:12px;opacity:.92;margin-top:4px;font-weight:700;line-height:1.5}
@@ -401,14 +401,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     <button class="lb-news" id="lbNews"><i id="lbNewsI">☁️</i><span><b id="lbNewsT"></b><small id="lbNewsS"></small></span></button>
     <div class="lb-play">
       <div class="lb-mode" id="lbMode"><button data-v="solo">فردي</button><button data-v="duo">ثنائي</button><button data-v="squad">رباعي</button></div>
-      <button class="lb-opt" id="lbOpts"><em>⚙️</em><span id="lbOptsTxt"></span></button>
       <button class="lb-start" id="lbStart"><b>ابدأ</b><small><span id="lbModeTxt">رباعي</span> · 100 لاعب · 40 دقيقة</small></button>
-    </div>
-    <div class="lb-panel" id="lbPanel" hidden>
-      <div class="lb-ph"><b>إعدادات الجولة</b><button id="lbPanelX" aria-label="سكّر">✕</button></div>
-      <div class="mrow"><b>🧺 منو يصعد بالسلّة؟</b><div class="opts" data-k="ride"><button data-v="carrier">بس الحامل (والباقين يحمونه)</button><button data-v="all">كلنا نصعد</button></div></div>
-      <div class="mrow"><b>🌙 الوقت</b><div class="opts" data-k="time"><button data-v="rnd">عشوائي</button><button data-v="day">نهار</button><button data-v="night">ليل</button></div></div>
-      <div class="mrow"><b>🌦️ الطقس</b><div class="opts" data-k="weather"><button data-v="rnd">عشوائي</button><button data-v="clear">صافي</button><button data-v="rain">مطر</button><button data-v="fog">ضباب</button></div></div>
     </div>
     <div class="lb-hint">↔ اسحب حتى تلف شخصيتك</div>
     <div id="a2hs" hidden>📲 ثبّت اللعبة حتى ما يضيع تقدّمك: زر المشاركة <b>⬆︎</b> بسفاري ← «إضافة إلى الشاشة الرئيسية»<button id="a2hsX" aria-label="سكّر">✕</button></div>
@@ -489,14 +482,13 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   <div id="mstorm"></div><div id="mrain"></div>
   <div id="mhud" hidden><div class="mtop"><span class="tm" id="mTime">40:00</span><span id="mPhase">☁️</span><span id="mWins">🏆 0/3</span><span class="st" id="mStorm"></span></div><div class="mteam" id="mTeam"></div><div class="mbag" id="mBag"></div></div>
   <div id="mbtns" hidden><button id="atkBtn" aria-label="ضربة">👊</button><button id="toolBtn" aria-label="أداة">➖<small></small></button><button id="toolNext" aria-label="بدّل الأداة">🔄</button></div>
-  <div id="pingBar" hidden><button data-ping="item">🎒 غرض</button><button data-ping="enemy">⚠️ عدو</button><button data-ping="come">📣 تعالوا</button><button data-ping="guard">🛡️ احموني</button><button id="rideBtn">🧺 بس الحامل</button><button id="specBtn" hidden>👁️ تفرّج</button><button id="clipBtn" hidden>🎬 اللقطة</button></div>
+  <div id="pingBar" hidden><button data-ping="item">🎒 غرض</button><button data-ping="enemy">⚠️ عدو</button><button data-ping="come">📣 تعالوا</button><button data-ping="guard">🛡️ احموني</button><button id="specBtn" hidden>👁️ تفرّج</button><button id="clipBtn" hidden>🎬 اللقطة</button></div>
   <section id="mres" hidden><div class="mbox"><h2>🏁 نهاية السباق</h2><div class="big" id="mResIcon">🏆</div><div class="rk" id="mResRank"></div><div class="msub" id="mResSub"></div><table id="mResTbl"></table><button class="btn primary big" id="mResAgain">⚔️ جولة ثانية</button><button class="btn" id="mResHome">🏠 الرئيسية</button></div></section>
   <section id="mboard" hidden>
     <div class="bwrap">
-      <div class="bhead"><div class="bt">📜 لوحة طلبات أبو جاسم</div><div class="bs">جيب الأغراض من مناطقها وسلّمها إله بقمة السحاب ⛰️<br>اختار طلب و🧭 البوصلة تدلّك عليه</div></div>
-      <div class="btabs"><button class="btab on" data-tab="c">📦 عقد اليوم</button><button class="btab" data-tab="t">📜 طلبات القصة</button></div>
+      <button id="mboardTopX" aria-label="سكّر">✕</button>
+      <div class="bhead"><div class="bt">📦 عقد اليوم</div><div class="bs">جيب الأغراض من مناطقها، و🧭 البوصلة تدلّك على المنطقة</div></div>
       <div id="mboardC"></div>
-      <div class="bgrid" id="mboardList" hidden></div>
       <button class="btn" id="mboardX">رجوع ↩</button>
     </div>
   </section>

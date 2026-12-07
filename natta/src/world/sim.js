@@ -141,6 +141,16 @@ export function createSim(G, opts = {}) {
     h.x = p.x; h.y = p.y - 2.4; h.z = p.z; // معلّك بالمقبض: إيديك فوك راسك والبكرة على الحبل h.face = Math.atan2(q.z - p.z, q.x - p.x); h.vx = Math.cos(h.face) * Z.v; h.vz = Math.sin(h.face) * Z.v; h.speed = Z.v;
     if (Z.s >= z.L - 0.4) { const e = z.end; Object.assign(h, { x: e.x, z: e.z, y: G.H(e.x, e.z), mode: 'walk', air: false, vx: 0, vz: 0, vy: 0, surf: null, peak: 0 }); S.zip = null; emit(['zipEnd', z.name]); }
   }
+  /** 🚡 التلفريك: تركب الكابينة من المحطة (dir +1 لفوك، -1 لتحت)، دقيقة بالهوا مكشوف، وتنزل بالمحطة الثانية */
+  function rideCable(li, dir) { const C = G.CABLE, lg = C && C.legs[li], h = S.hero; if (!lg || S.cable || h.mode !== 'walk') return false;
+    S.cable = { li, dir, s: dir > 0 ? 0 : lg.L, v: 0, t: 0 }; S.scope = false; h.mode = 'cable'; h.air = false; h.vx = h.vz = h.vy = 0; h.pose = 'stand'; h.bh = 1.7; h.lean = 0; emit(['cableStart', lg.names[dir > 0 ? 0 : 1], Math.round(lg.L / lg.v)]); return true; }
+  function stepCable(h, dt) {
+    const Z = S.cable, lg = G.CABLE.legs[Z.li], end = Z.dir > 0 ? lg.L : 0, left = Math.abs(end - Z.s);
+    Z.v = Math.min(lg.v, Z.v + lg.v * 0.25 * dt, Math.max(1.2, left * 0.35)); Z.s += Z.dir * Z.v * dt; Z.t += dt;
+    const p = lg.at(Z.s); h.cableYaw = p.yaw; h.x = p.x; h.z = p.z; h.y = p.y - G.CABLE.HANG + 0.05; h.face = Z.dir > 0 ? p.yaw : p.yaw + Math.PI; h.speed = 0; h.vx = h.vz = 0; h.air = false; h.peak = h.y;
+    if (left < 0.15) { const e = lg.ends[Z.dir > 0 ? 1 : 0], c = Math.cos(h.face), sn = Math.sin(h.face); S.cable = null; h.cableYaw = null; // ينزل گدّام الكابينة
+      Object.assign(h, { x: e.x + c * 2.2, z: e.z + sn * 2.2, y: e.y + 0.05, mode: h.mode === 'down' ? 'down' : 'walk', air: false, vx: 0, vz: 0, vy: 0, surf: null }); emit(['cableEnd', lg.names[Z.dir > 0 ? 0 : 1]]); }
+  }
   function startClimb(a) { const h = S.hero; S.climbing = { a, t: 0, dur: Math.max(3, a.h / 2.6) }; h.mode = 'climb'; h.vx = h.vz = 0; h.rot = 0; h.face = Math.atan2(a.top.z - a.bot.z, a.top.x - a.bot.x); emit(['climbStart', a.name, Math.round(a.h)]); }
   function stepClimb(h, dt) {
     const C = S.climbing, a = C.a; C.t += dt; const k = clamp(C.t / C.dur, 0, 1), kk = smooth(0, 1, k);
@@ -275,6 +285,7 @@ export function createSim(G, opts = {}) {
     if (k >= 1) { h.mode = 'walk'; h.palm = null; h.x = P.x0; h.z = P.z0; h.y = yb; h.air = false; h.vy = 0; h.peak = h.y; if (P.ph === 'slip') { h.landT = 0.4; h.stun = 0.8; } emit(['palm', 'ground']); }
   }
   function stepHero(h, c, dt) {
+    if (S.cable) return stepCable(h, dt); // 🚡 (حتى لو انضربت ودخت: تبقى بالكابينة)
     if (h.mode === 'basket') { h.speed = 0; return; }
     if (h.mode === 'down') { h.vx = h.vz = 0; h.speed = 0; h.air = false; h.y = Math.max(G.H(h.x, h.z), h.y - dt * 4); return; } // 😵 مدوّخ (الجولة) // 🧺 بالسلّة: stepFlare يشيلك
     if (h.mode === 'sky') return stepSky(h, c, dt);
@@ -374,7 +385,7 @@ export function createSim(G, opts = {}) {
     h.mode = 'getout'; h.carT = 0; car.driven = false; emit('carDoor'); emit('carOff'); return true;
   }
   /** 🚧 بوابة طريق القمة: تنفتح للي عنده طلب كامل لأبو جاسم (أو الغزال وياه، أو خلّص كل الطلبات)، ودايماً للنازل من فوك */
-  function readyOrder() { return cDone() || S.tasks.some((t) => !t.done && (t.id === 'gazelle' ? S.vq.caught && !S.vq.delivered : have(t) >= t.def.need)) || S.tasks.every((t) => t.done); }
+  function readyOrder() { return cDone() || S.tasks.some((t) => !t.done && (t.id === 'gazelle' ? S.vq.caught && !S.vq.delivered : have(t) >= t.def.need)) || (S.tasks.length > 0 && S.tasks.every((t) => t.done)); }
   function stepGate(dt) {
     const g = G.gate; if (!g) return;
     const rx = car.x - g.x, rz = car.z - g.z, along = rx * g.dx + rz * g.dz, d = Math.hypot(rx, rz), ready = readyOrder();
@@ -741,7 +752,7 @@ export function createSim(G, opts = {}) {
     gz.y = G.H(gz.x, gz.z);
     Object.assign(S.vq, { met: false, called: false, caught: false, delivered: false }); campRest.on = false;
     S.coins = M.coins.map((k) => ({ ...k, taken: false }));
-    S.zip = null; S.climbing = null; S.fishing = null; S.fish = 0;
+    S.zip = null; S.cable = null; if (S.hero) S.hero.cableYaw = null; S.climbing = null; S.fishing = null; S.fish = 0;
     Object.assign(car, { driven: false, engine: false, door: 0 }); VEH.place(car.home.x, car.home.z, car.home.yaw); // البكي بالكراج
     S.tasks = TASKS.map((def) => ({ id: def.id, def, got: 0, done: false })); S.track = null; S.boardRead = false;
     S.items = TASKS.flatMap((def) => def.items.map((it) => ({ ...it, task: def.id, taken: false })));
@@ -985,5 +996,5 @@ export function createSim(G, opts = {}) {
     car.driven = false; car.engine = false; const d = doorWorld();
     Object.assign(h, { mode: 'walk', x: d.x, z: d.z, y: G.H(d.x, d.z), vx: 0, vz: 0, vy: 0, air: false, drive: 0, speed: 0 }); emit('carDoor'); emit('carOff'); return true;
   }
-  return { S, ents, beasts, gz, merchant, enterSky, forceJump, useCarAt, parkCar, kickOut, climbPalm, palmDrop, car, loadContract, contractTarget, cDone, fireFlare, boardBasket, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
+  return { S, ents, beasts, gz, merchant, enterSky, forceJump, useCarAt, parkCar, kickOut, climbPalm, palmDrop, rideCable, car, loadContract, contractTarget, cDone, fireFlare, boardBasket, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
 }

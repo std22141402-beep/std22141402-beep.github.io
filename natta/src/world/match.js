@@ -5,7 +5,7 @@
  * - العقد: 6 أغراض للكل. الأسطوري 3 قطع بس ⇒ بس 3 فرق تگدر تكمّل وترجع للسما.
  * - الصراع بلا سلاح: شريط توازن، وگعة تطيّح نص الأغراض بكيس، إنعاش، و3 وگعات ⇒ ترجع لساحة السماء وتنط من جديد بعد 40 ث.
  * - الشعلة: الجزيرة تجاوب شعلة وحدة بالمرة (الأقرب أول) ← سلّة ← أول 8 ث من الصعود الحبل مفتوح للكل ← على 25 م الحبل يطرد اللي فريقه ناقص.
- * - منو يصعد: بس الحامل وجماعته يحمونه، أو كلهم يصعدون — حسب اختيار الفريق (ride: 'carrier' | 'all').
+ * - منو يصعد: يقرره اللعب نفسه — القاعدة بس إن اللي بالشعاع وياهم العقد كامل. الآليين: اللي شايل قطع يصعد، وقسم من الفرق كلهم يصعدون (طبعهم).
  * - الطلب الخاص، العاصفة (العجاجة)، النقاط والفلوس حسب المساهمة، والإعلانات بلا أسماء.
  *
  * كل شي هنا حتمي (seed) حتى الفحوصات تعيد نفس الجولة.
@@ -98,11 +98,11 @@ export function createMatch(G, sim) {
     { // 🏠 البيوت: الأبواب (قسم مسدود، والبوابة أغلب الأحيان مفتوحة)، ودولاب أو صندوق بيه عدّة (30%) — تفتّشه وانت جوّه الغرفة
       const RH = rng(seed ^ 0x40d5);
       for (const st of G.I.sites) { if (!st.layout) continue; const L = st.layout, c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0);
-        for (const d of L.doors) d.open = d.noLeaf || RH() < (d.gate ? 0.7 : 0.4);
-        for (const b of L.boxes) { if (b.part !== 'cupboard' && b.part !== 'chest') continue; if (RH() > (b.y0 > 2 ? 0.75 : 0.3)) continue; // صندوق المنارة فوك: أغلب الأحيان بيه
+        for (const d of L.doors) d.open = d.noLeaf || RH() < (d.win ? 0.7 : d.kep ? 0.5 : d.gate ? 0.7 : 0.4); // (الكبنك أغلبه مفتوح؛ كبنك الدكان نص بنص)
+        for (const b of L.boxes) { if (b.part !== 'cupboard' && b.part !== 'chest') continue; const cel = b.y0 < -1; if (RH() > (cel ? 1 : b.y0 > 1.5 ? 0.6 : 0.3)) continue; // صندوق المنارة فوك: أغلب الأحيان بيه؛ صندوق السرداب: دايماً
           const rm = L.rooms.find((r) => Math.abs(b.u - r.u) < r.w / 2 + 0.2 && Math.abs(b.v - r.v) < r.d / 2 + 0.2) || { u: 0, v: 0 };
           let u = b.u, v = b.v; if (b.w < b.d) u += Math.sign(rm.u - b.u || 1) * (b.w / 2 + 0.55); else v += Math.sign(rm.v - b.v || 1) * (b.d / 2 + 0.55);
-          crates.push({ x: st.x + u * c - v * sn, y: st.y + b.y0, z: st.z + u * sn + v * c, tool: TOOL_IDS[Math.floor(RH() * TOOL_IDS.length)], taken: false, house: b.part, high: b.y0 > 2, zbl: (() => { const z = RH(); return z < 0.2 ? (z < 0.05 ? 3 : 2) : 0; })() }); } } }
+          crates.push({ x: st.x + u * c - v * sn, y: st.y + b.y0, z: st.z + u * sn + v * c, tool: TOOL_IDS[Math.floor(RH() * TOOL_IDS.length)], taken: false, house: b.part, high: b.y0 > 1.5 || cel, cellar: cel, zbl: (() => { const z = RH(); return cel ? (z < 0.5 ? 3 : 0) : z < 0.2 ? (z < 0.05 ? 3 : 2) : 0; })() }); } } } // 🕳️ صندوق السرداب: نص المرات زبيل كبير (12)، والآلي ما يعرف بيه
     // 🛻 30 بكب بالمناطق الحيوية (البكب الأول = سيارة الكراج الفيزيائية)
     const cars = []; { const RR = rng(seed ^ 0xca75), hubs0 = ['fajr', 'village', 'mudhif', 'huts', 'light', 'groves', 'safari', 'fort', 'wheat', 'bay', 'plateau', 'lake', 'pearl', 'oaks', 'thyme', 'valley', 'falls', 'marsh', 'kohl', 'shadows'];
       const hubs = [...c.orders.flatMap((q) => ORD[q.id].zones), ...hubs0]; // بكبات أكثر يم مناطق العقد
@@ -230,7 +230,7 @@ export function createMatch(G, sim) {
   /** (13) خط النظر: الأرض والجذوع والبنايات تسد الضربة (للإنسان والآلي) */
   const LEGACY = (o) => o.y0 == null, HOUSEP = (o) => o.y0 != null;
   function los(a, b) {
-    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 3.2) return true; // الضرب بالإيد/العصا: قريب، ما يحتاج فحص
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 3.2 && Math.abs(b.y - a.y) < 1.5) return true; // الضرب بالإيد/العصا: قريب، ما يحتاج فحص (إلا إذا واحد فوك الثاني: سقف/سرداب)
     const ya = a.y + EYE[a.pose || 'stand'], yb = b.y + BODY[b.pose || 'stand'], n = Math.ceil(d / 1.2);
     if (a.lean) { const L = a.lean * 0.5; a = { x: a.x - Math.sin(a.face) * L, z: a.z + Math.cos(a.face) * L, y: a.y }; return los2(a, b, ya, yb); } // ↔️ الميلان: تطلّ من ورا الساتر
     return los2(a, b, ya, yb);
@@ -245,7 +245,8 @@ export function createMatch(G, sim) {
     // 🏠 حيطان البيت والأبواب رقيقة (10–30 سم): نفحصها بخطوة 8 سم بس بالمقطع اللي يعبر بيت — الشباك والباب المفتوح يبيّنون
     const m = Math.ceil(d / 0.08);
     for (let k = 1; k < m; k++) { const t = k / m, x = a.x + dx * t, z = a.z + dz * t; if (!G.houseAt(x, z, 0.3)) { k += 5; continue; } const y = ya + (yb - ya) * t;
-      const [cx, cz] = G.collide(x, z, 0.03, HOUSEP, y - 0.1, 0.2); if (Math.hypot(cx - x, cz - z) > 0.005) return false; }
+      const [cx, cz] = G.collide(x, z, 0.03, HOUSEP, y - 0.1, 0.2); if (Math.hypot(cx - x, cz - z) > 0.005) return false;
+      if (G.platBlock(x, z, ya + (yb - ya) * (k - 1) / m, y)) return false; } // 🧱 السطح وأرضية الغرفة (سقف السرداب) يسدّون النظر
     return true;
   }
   const landSafe = (p) => (p.landT || 0) > 0; // (14) نازل هسه: محمي وما يضرب
@@ -623,6 +624,14 @@ export function createMatch(G, sim) {
     // خلّص طابوره: يساعد بأبعد طلب عن زملائه (الأندر أول)
     let bd = 1e9, pick = list[0]; for (const id of list) { const z = ZONE(ORD[id].zones[0]); const d = z ? Math.hypot(z.x - p.x, z.z - p.z) : 0; if (d < bd) { bd = d; pick = id; } } return pick;
   }
+  /** 🕳️ گاع الآلي: مثل G.H، بس فوك السرداب يمشي على أرضية الغرفة، وبالفتحة على الدرج */
+  function botGround(x, z, y) {
+    const h = G.H(x, z); if (y == null) return h; const cel = G.cellarAt(x, z, null); if (!cel) return h;
+    const st = cel.st, yy = Math.min(y, st.y + 0.3); if (yy > st.y - 0.6 && !cel.hatch) return st.y;
+    const pl = G.platAt(x, z, yy + 0.4); return pl && (pl.step || pl.floor) && pl.y < st.y + 0.01 && pl.y > h ? pl.y : h;
+  }
+  /** 🕳️ فتحة السرداب (والآلي فوك بأرضية الغرفة): يعاملها مثل حايط حتى ما يوگع بيها */
+  function inHatch(x, z, y) { const cn = G.cellarAt(x, z, null); return !!(cn && cn.hatch && y > cn.st.y - 0.6); }
   /** 🏠 مكان النقطة بالبيت: 'out' برّا، 'yard' الحوش، أو رقم الغرفة */
   function houseZone(st, q) { const L = st.layout; if (Math.abs(q.u) >= L.W / 2 || Math.abs(q.v) >= L.D / 2) return 'out'; for (let i = 0; i < L.rooms.length; i++) { const r = L.rooms[i]; if (Math.abs(q.u - r.u) < r.w / 2 + 0.15 && Math.abs(q.v - r.v) < r.d / 2 + 0.15) return i; } return 'yard'; }
   /** باب الغرفة (الداخل والطالع للحوش)، أو null إذا الغرفة بلا باب */
@@ -638,6 +647,10 @@ export function createMatch(G, sim) {
     const L = st.layout || { W: st.w, D: st.d, doors: [], rooms: [] }, gate = L.doors.find((q) => q.gate) || L.doors[0], c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), hw = L.W / 2, hd = L.D / 2; // (سور/مضخة بلا داخل: بس لفّة)
     const loc = (q) => { const dx = q.x - st.x, dz = q.z - st.z; return { u: dx * c + dz * sn, v: -dx * sn + dz * c }; };
     const tw = A.wp && !A.wp.detour ? A.wp : A.trueWp || w; A.trueWp = tw;
+    { const cel = G.cellarAt(p.x, p.z, p.y); if (cel) { const cl = cel.cl, seq = []; // (رجل الدرج بالضبط: حتى يصعد من گدّامه مو من جنبه؛ واللي ورا الدرج أو بجنبه يلف من الممر الغربي)
+      if (cel.v > cl.foot.v) { if (cel.v > cl.h1 - 0.3) seq.push({ u: cl.lane, v: cel.v, r: 0.5 }); seq.push({ u: cl.lane, v: cl.bot.v, r: 0.6 }); }
+      seq.push({ ...cl.bot, r: 0.9 }, { ...cl.foot, r: 0.3 }, { ...cl.top, r: 0.8 }); const pts = seq.map((q) => ({ ...toWorld(st, q.u, q.v), r: q.r })); // 🕳️ بالسرداب: للدرج ويصعد
+      A.wp = { x: pts[0].x, z: pts[0].z, r: pts[0].r, detour: true, house: true, next: pts.slice(1), t: X.t, g: A.goal }; A.think = Math.max(A.think || 0, 1.2); return true; } }
     const me = loc(p), tg = loc(tw), zm = st.layout ? houseZone(st, me) : 'out', zt = st.layout ? houseZone(st, tg) : 'out';
     const cut = (a, b) => { const ex = hw + 0.15, ez = hd + 0.15; let t0 = 0, t1 = 1; const du = b.u - a.u, dv = b.v - a.v; // المقطع يعبر البيت؟ (slab)
       for (const [o, d, e] of [[a.u, du, ex], [a.v, dv, ez]]) { if (Math.abs(d) < 1e-9) { if (Math.abs(o) >= e) return false; continue; } let s0 = (-e - o) / d, s1 = (e - o) / d; if (s0 > s1) [s0, s1] = [s1, s0]; t0 = Math.max(t0, s0); t1 = Math.min(t1, s1); if (t0 >= t1) return false; } return true; };
@@ -651,7 +664,19 @@ export function createMatch(G, sim) {
     const gBest = exts.length > 1 ? exts.slice().sort((a, b) => Math.hypot(a.u - me.u, a.v - me.v) + Math.hypot(a.u - tg.u, a.v - tg.v) - Math.hypot(b.u - me.u, b.v - me.v) - Math.hypot(b.u - tg.u, b.v - tg.v))[0] : gate;
     const g0 = gBest || { u: hw, v: 0, nu: 1, nv: 0 }, gn = [g0.nu || 0, g0.nv || 0], gs = Math.sign(g0.u * gn[0] + g0.v * gn[1]) || 1;
     const gOut = { u: g0.u + gn[0] * gs * 1.8, v: g0.v + gn[1] * gs * 1.8 }, gIn = { u: g0.u - gn[0] * gs * (g0.din || 1.4), v: g0.v - gn[1] * gs * (g0.din || 1.4) }; // (din: عمق ممر البوابة — الخان)
-    if (zm === zt && zm !== 'out') return false; // نفس المكان جوّه: يزحف على الحايط (الحوش مفتوح)
+    { const cl = st.layout && st.layout.cellar; // 🕳️ فتحة السرداب بالنص: يلف من ممرها الغربي (يم المحجر) بدل ما يعبرها
+      if (cl && p.y > st.y - 0.6 && zm === zt) { const Hh = cl.hatch, e0 = Hh.hw + 0.55, e1 = Hh.hd + 0.6; let t0 = 0, t1 = 1, hit = true;
+        for (const [o, d, e] of [[me.u - Hh.u, tg.u - me.u, e0], [me.v - Hh.v, tg.v - me.v, e1]]) { if (Math.abs(d) < 1e-9) { if (Math.abs(o) >= e) hit = false; continue; } let s0 = (-e - o) / d, s1 = (e - o) / d; if (s0 > s1) [s0, s1] = [s1, s0]; t0 = Math.max(t0, s0); t1 = Math.min(t1, s1); if (t0 >= t1) hit = false; }
+        if (hit) { const top = { u: cl.lane - 0.15, v: Hh.v + Hh.hd + 0.65 }, bot = { u: cl.lane - 0.15, v: Hh.v - Hh.hd - 0.65 }, seq2 = me.v > Hh.v ? [top, bot] : [bot, top];
+          if (Math.abs(me.u - top.u) < 0.4) seq2.shift(); const pts = seq2.map((q) => ({ ...toWorld(st, q.u, q.v), r: 0.5 }));
+          A.wp = { x: pts[0].x, z: pts[0].z, r: 0.5, detour: true, house: true, next: pts.slice(1), t: X.t, g: A.goal }; A.think = Math.max(A.think || 0, 1.0); return true; } } }
+    const open = st.kind === 'saw' || st.kind === 'stilt'; // مفتوحة من كل الجهات: بس يلف من جنب العمود/المنضدة
+    if (open || (zm === zt && zm !== 'out')) { // نفس المكان جوّه: أثاث (كاونتر، منضدة) يسد الطريق ⇒ يلف من جنبه
+      const dx = tw.x - p.x, dz = tw.z - p.z, L0 = Math.hypot(dx, dz) || 1, ux = dx / L0, uz = dz / L0;
+      const clear = (a, b) => { const Lb = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(Lb / 0.25); for (let k = 1; k <= n; k++) { if ((1 - k / n) * Lb < 0.6) break; /* (آخر نص متر: الهدف ممكن لاصگ بالأثاث) */ const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n, q = G.collide(x, z, 0.4, HOUSEP, p.y, 1.7); if (Math.hypot(q[0] - x, q[1] - z) > 0.01 || inHatch(x, z, p.y)) return false; } return true; };
+      for (const off of [1.0, -1.0, 1.7, -1.7, 2.5, -2.5]) for (const fw of [0.5, 1.3, 0, -0.6]) { const q = { x: p.x - uz * off + ux * fw, z: p.z + ux * off + uz * fw };
+        if ((!open && !G.houseAt(q.x, q.z, 0)) || !clear(p, q) || !clear(q, tw)) continue; A.wp = { x: q.x, z: q.z, r: 0.5, detour: true, house: true, next: [], t: X.t, g: A.goal }; A.think = Math.max(A.think || 0, 1.0); return true; }
+      return false; }
     const seq = []; let cur = zm, from = me;
     if (typeof zm === 'number') { const rd = roomDoor(st, zm, tg); if (!rd) return false; seq.push(rd.inn, rd.out); cur = rd.ext ? 'out' : 'yard'; from = rd.out; } // من الغرفة لبابها
     const rt = typeof zt === 'number' ? roomDoor(st, zt, me) : null, need = rt ? (rt.ext ? 'out' : 'yard') : zt, goal = rt ? rt.out : tg;
@@ -693,11 +718,12 @@ export function createMatch(G, sim) {
       let w = A.carTo && !A.carTo.linked && A.carTo.driver < 0 ? A.carTo : A.wp; if (!w) { p.speed = 0; return; }
       // 🧭 طريق محسوب (لمن الخط المستقيم يعلگ بجرف): يمشي نقطة نقطة
       const PA = A.path; if (PA && w === A.wp && !w.detour) { if (Math.hypot(w.x - PA.to.x, w.z - PA.to.z) > 4 || PA.i >= PA.pts.length) A.path = null; else { while (PA.i < PA.pts.length - 1 && Math.hypot(PA.pts[PA.i].x - p.x, PA.pts[PA.i].z - p.z) < 2.5) PA.i++; w = PA.pts[PA.i]; if (PA.i === PA.pts.length - 1 && Math.hypot(w.x - p.x, w.z - p.z) < 2.5) A.path = null; } }
-      if (w.house && Math.hypot(w.x - p.x, w.z - p.z) < 1.0) { if (w.next && w.next.length) { const q = w.next[0]; A.wp = { x: q.x, z: q.z, detour: true, house: true, next: w.next.slice(1), t: X.t, g: w.g }; } else { A.wp = A.trueWp || null; A.trueWp = null; } w = A.wp; if (!w) { p.speed = 0; return; } } // 🏠 النقطة الجاية من اللفّة، وبالأخير يرجع لهدفه
-      const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz); if (d < 0.8) { p.speed = 0; if (A.goal !== 'hold' && A.goal !== 'guard') A.wp = null; return; }
+      if (w.house && Math.hypot(w.x - p.x, w.z - p.z) < (w.r || 1.0)) { if (w.next && w.next.length) { const q = w.next[0]; A.wp = { x: q.x, z: q.z, r: q.r, detour: true, house: true, next: w.next.slice(1), t: X.t, g: w.g }; } else { A.wp = A.trueWp || null; A.trueWp = null; } w = A.wp; if (!w) { p.speed = 0; return; } } // 🏠 النقطة الجاية من اللفّة، وبالأخير يرجع لهدفه
+      if (!w.house && G.cellarAt(p.x, p.z, p.y) && houseDetour(p, w)) { p.speed = 0; return; } // 🕳️ وگع بالسرداب: يطلع من الدرج أول
+      const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz); if (d < (w.r ? Math.min(0.8, w.r * 0.6) : 0.8)) { p.speed = 0; if (A.goal !== 'hold' && A.goal !== 'guard') A.wp = null; return; }
       let sp = (A.goal === 'fight' || A.goal === 'basket' || A.goal === 'storm' || A.goal === 'evade' || A.goal === 'special' ? 6.3 : 5.9) * lerp(0.9, 1.0, p.skill); // نفس سرعة ركض اللاعب (6.3)
       if (outStorm(p)) sp *= 0.65; if (p.tools.includes('shield')) sp *= 1 - TOOLS.shield.slow;
-      const nx = p.x + (dx / d) * sp * dt, nz = p.z + (dz / d) * sp * dt, ny = G.H(nx, nz), sl = (ny - G.H(p.x, p.z)) / Math.max(1e-3, sp * dt);
+      const nx = p.x + (dx / d) * sp * dt, nz = p.z + (dz / d) * sp * dt, ny = botGround(nx, nz, p.y), sl = G.cellarAt(p.x, p.z, null) ? 0 : (ny - G.H(p.x, p.z)) / Math.max(1e-3, sp * dt); // (درج السرداب مو جرف)
       const climb = A.goal === 'unstuck' && (A.unstuckN || 0) >= 2; // علگ مرتين بنفس المكان: يتسلّق بالحبل (مثل اللاعب)
       if ((sl > 1.4 && !(climb && sl < 8)) || (sl < -1.8 && !climb)) { // جرف (أو هاوية لتحت): يدوّر أقرب اتجاه ينمشي (أقرب ما يكون للهدف) ويلف من جنبه
         A.stuck = (A.stuck || 0) + 1;
@@ -708,10 +734,11 @@ export function createMatch(G, sim) {
         A.wp = { x: p.x + Math.cos(a) * L, z: p.z + Math.sin(a) * L, detour: true, t: X.t, g: A.goal }; A.think = L < 20 ? 1.6 : 2.5; p.speed = 0; return; }
       const wet = ny < G.SEA + 0.1; const k = wet ? 0.4 : sl > 1.4 ? 0.25 : sl > 0.5 ? 0.6 : 1; // التسلّق بالحبل بطيء
       { const ix = p.x + ((dx / d) * sp * dt) * k, iz = p.z + ((dz / d) * sp * dt) * k; let [qx, qz] = G.collide(ix, iz, 0.4, HOUSEP, p.y, 1.7); // 🏠 حيطان البيوت تصد الآلي مثل اللاعب
+        if (!w.house && inHatch(qx, qz, p.y)) { qx = p.x; qz = p.z; } // 🕳️ ما يوگع بفتحة السرداب (إلا إذا طالع/نازل بالسلسلة)
         if (Math.hypot(qx - ix, qz - iz) > 0.01) { const dn = doorNear(p, 1.5); if (dn && !dn.d.open) { A.doorT = (A.doorT || 0) + dt; if (A.doorT > 0.35) { dn.d.open = true; A.doorT = 0; emit(['mDoor', true, dn.x, dn.z, p.i]); } p.speed = 0; return; } } // 🚪 باب مسدود: يفتحه (ياخذ لحظة)
         if (Math.hypot(qx - ix, qz - iz) > 0.01) { A.wallT = (A.wallT || 0) + dt; if (A.wallT > 0.25) { A.wallT = 0; if (houseDetour(p, w)) { p.speed = 0; return; } } } else A.wallT = 0;
         p.x = qx; p.z = qz; }
-      p.y = Math.max(G.H(p.x, p.z), wet ? G.SEA - 0.9 : -1e9); p.swim = wet;
+      p.y = Math.max(botGround(p.x, p.z, p.y), wet ? G.SEA - 0.9 : -1e9); p.swim = wet;
       p.face = Math.atan2(dz, dx); p.speed = sp * k; p.vx = (dx / d) * p.speed; p.vz = (dz / d) * p.speed;
       if (p.speed > 0.5) act(p);
     }
@@ -800,7 +827,7 @@ export function createMatch(G, sim) {
   }
   /** قفز ونزول الآلي (مبسّط: سقوط حر ← مظلة باتجاه منطقة البداية) */
   function botAir(p, dt) {
-    const gy = Math.max(G.H(p.x, p.z), G.SEA), agl = p.y - gy;
+    const gy = Math.max(botGround(p.x, p.z, p.y), G.SEA), agl = p.y - gy;
     const w = p.ai.land; const dx = w ? w.x - p.x : 0, dz = w ? w.z - p.z : 0, d = Math.hypot(dx, dz) || 1;
     if (p.mode === 'fall') { const hs = Math.min(26, d / 2); p.vx = lerp(p.vx, (dx / d) * hs, dt); p.vz = lerp(p.vz, (dz / d) * hs, dt); p.vy = Math.max(-50, p.vy - 9.8 * dt); if (agl < 160 + p.i % 40) { p.mode = 'glide'; p.chute = 1; emit(['mChute', p.i]); } }
     else { const hs = d > 30 ? 15 : d / 2; p.vx = lerp(p.vx, (dx / d) * hs, dt * 1.5); p.vz = lerp(p.vz, (dz / d) * hs, dt * 1.5); p.vy = lerp(p.vy, -3.6, dt * 2); }
@@ -961,9 +988,11 @@ export function createMatch(G, sim) {
       else if (q.mode === 'walk' && bagCount(q)) { bd = d; best = { id: 'mtake', label: `🎒 خذ أغراض ${q.name}`, r: 2.6, q }; } }
     if (X.special && !X.special.done) for (const it of X.special.items) { if (it.taken) continue; const d = D(p, it); if (d < 2.4 && d < bd) { bd = d; best = { id: 'mspec', label: `🎯 خذ ${ORD[X.special.id].icon} (الطلب الخاص)`, r: 2.4, it }; } }
     for (const c of X.cars) { if (c.linked || c.driver >= 0 || c.dead) continue; const d = D(p, c); if (d < 3.6 && d < bd) { bd = d; best = { id: 'mcar', label: '🛻 اركب البكب', r: 3.6, c }; } }
-    for (const c of X.crates) { if (c.taken || (c.zbl ? c.zbl <= (p.zbl || 1) : p.tools.length >= 3) || (c.house && Math.abs(p.y - c.y) > 1.5)) continue; const d = D(p, c); if (d < 2.4 && d < bd) { bd = d; best = { id: 'mcrate', label: `${c.house === 'cupboard' ? '🗄️ من الدولاب:' : c.house === 'chest' ? '🧳 من الصندوق:' : '🧰'} خذ ${c.zbl ? `🧺 زبيل أكبر (${MT.ZBL[c.zbl - 1]} قطع)` : `${TOOLS[c.tool].icon} ${TOOLS[c.tool].name}`}`, r: 2.4, c }; } }
-    if (!best) { const dn = doorNear(p, 1.7); if (dn) best = { id: 'mdoor', label: dn.d.open ? '🚪 سد الباب' : '🚪 افتح الباب', r: 1.7, dn }; }
+    for (const c of X.crates) { if (c.taken || (c.zbl ? c.zbl <= (p.zbl || 1) : p.tools.length >= 3) || (c.house && Math.abs(p.y - c.y) > 1.5)) continue; const d = D(p, c); if (d < 2.4 && d < bd) { bd = d; best = { id: 'mcrate', label: `${c.cellar ? '🕳️ من صندوق السرداب:' : c.house === 'cupboard' ? '🗄️ من الدولاب:' : c.house === 'chest' ? '🧳 من الصندوق:' : '🧰'} خذ ${c.zbl ? `🧺 زبيل أكبر (${MT.ZBL[c.zbl - 1]} قطع)` : `${TOOLS[c.tool].icon} ${TOOLS[c.tool].name}`}`, r: 2.4, c }; } }
+    if (!best) { const dn = doorNear(p, 1.7); if (dn) best = { id: 'mdoor', label: dn.d.kep ? (dn.d.open ? '🏪 نزّل كبنك الدكان' : '🏪 ارفع كبنك الدكان') : dn.d.win ? (dn.d.open ? '🪟 سد الكبنك' : '🪟 افتح الكبنك') : dn.d.open ? '🚪 سد الباب' : '🚪 افتح الباب', r: 1.7, dn }; }
     if (!best && h.mode === 'walk' && (h.pose || 'stand') === 'stand') { const pm = palmNear(p, 1.3); if (pm) best = { id: 'mpalm', label: '🌴 اصعد النخلة (5 ث)', r: 1.3, pm }; }
+    if (!best && h.mode === 'walk' && G.CABLE) { let bd = 2.6; G.CABLE.legs.forEach((lg, li) => lg.ends.forEach((e, k) => { const d = Math.hypot(p.x - e.x, p.z - e.z); if (Math.abs(p.y - e.y) > 1.5 || d > bd) return; bd = d; // 🚡 أقرب كابينة واكفة بالمحطة
+      best = { id: 'mcable', label: `🚡 اركب ${lg.names[k]} (${Math.round(lg.L / lg.v)} ث، مكشوف)`, r: 2.6, li, dir: k === 0 ? 1 : -1 }; })); }
     const T = X.teams[0];
     if (!best && teamComplete(0) && !T.won && !T.flare && !X.dock) best = { id: 'flare', label: X.t < MT.FLARES ? `🎆 الشعلة تنفتح بعد ${Math.ceil(MT.FLARES - X.t)} ث` : '🎆 أطلق الشعلة الذهبية', r: 0 };
     return best;
@@ -982,6 +1011,7 @@ export function createMatch(G, sim) {
       const old = X.cars.find((c) => c.linked); if (old) { const pc = sim.car; Object.assign(old, { x: pc.x, z: pc.z, yaw: pc.yaw, y: G.H(pc.x, pc.z), linked: false }); }
       n.c.linked = true; sim.useCarAt(n.c.x, n.c.z, n.c.yaw); act(p); return true; }
     if (id === 'mpalm') { const ok = sim.climbPalm(n.pm); if (ok) act(p); return ok; }
+    if (id === 'mcable') { const ok = sim.rideCable(n.li, n.dir); if (ok) act(p); return ok; }
     if (id === 'mdoor') { const { d, x, z } = n.dn; if (d.open && X.P.some((q) => (q.mode === 'walk' || q.mode === 'down') && Math.hypot(q.x - x, q.z - z) < 0.75)) { emit(['mDoorBlocked']); return false; } d.open = !d.open; emit(['mDoor', d.open, x, z]); act(p); return true; }
     if (id === 'mcrate') { n.c.taken = true; if (n.c.zbl) { p.zbl = Math.max(p.zbl || 1, n.c.zbl); emit(['mZbl', MT.ZBL[p.zbl - 1]]); } else { p.tools.push(n.c.tool); emit(['mTool', n.c.tool]); } act(p); return true; }
     return false;
@@ -998,7 +1028,7 @@ export function createMatch(G, sim) {
     if (p.rider) return '✨ الجزيرة دا تسحبك بالشعاع… اللي عقده ناقص يطيح!';
     if (teamComplete(0)) {
       if (X.dock) return '⛰️ العقد كامل! الجزيرة راسية فوك القمة — اطلع ووگف بالشعاع ✨';
-      if (T.flare) return B && B.team === 0 ? (B.st === 'wait' ? `✨ الشعاع نزل! ${T.ride === 'all' ? 'كلكم وگفوا بيه' : 'اللي شايلين قطع العقد يوگفون بيه، والباقين يحمونهم'}` : '☁️ الجزيرة جاية لشعلتكم — احموا الحامل!') : '🎆 شعلتكم بالطابور… الجزيرة تجاوب شعلة وحدة بالمرة';
+      if (T.flare) return B && B.team === 0 ? (B.st === 'wait' ? `✨ الشعاع نزل! اللي يوگف بيه لازم يكون وياهم العقد كامل` : '☁️ الجزيرة جاية لشعلتكم — احموا الحامل!') : '🎆 شعلتكم بالطابور… الجزيرة تجاوب شعلة وحدة بالمرة';
       return X.t < MT.FLARES ? `📦 العقد كامل! الشعلات تنفتح بعد ${Math.ceil(MT.FLARES - X.t)} ث — اختبوا واحموا الأغراض` : '🎆 العقد كامل! أطلق الشعلة الذهبية';
     }
     if (outStorm(p)) return '🌪️ إنت بالعجاجة! ارجع للنص';
@@ -1009,7 +1039,7 @@ export function createMatch(G, sim) {
   const api = {
     get X() { return X; }, start, step, near, interact, doorNear: (p) => doorNear(p, 1.7), objective, attack: () => X && attack(X.P[0]), useTool: () => X && useTool(X.P[0]),
     ping, nextTool: () => { if (!X) return; const p = X.P[0]; if (p.tools.length) p.tool = (p.tool + 1) % p.tools.length; },
-    fire: () => X && fire(X.P[0]), board: () => X && board(X.P[0]), setRide: (r) => { if (X) X.teams[0].ride = r; },
+    fire: () => X && fire(X.P[0]), board: () => X && board(X.P[0]),
     playerTeamReady: () => !!X && teamComplete(0) && !X.teams[0].won,
     onPick: (it) => X && pickItem(X.P[0], it), jumpLocked: () => !!X && (X.t < MT.LOBBY || (X.P[0].mode === 'out' && !X.P[0].rejumpOK) || X.teams[0].won > 0),
     teamHave, teamComplete, carrierOf, phaseOf, PHASE_NAME, bagCount, stormR,

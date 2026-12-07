@@ -45,9 +45,9 @@ await wait(500);
 ok(await until(() => window.__natta.r3State === 'ready', 30000), 'ملف العالم نزل');
 // 2.1) الواجهة: زر السباق ← الاختيارات ← البداية
 ok(await G(() => window.__natta.state === 'lobby' && !document.getElementById('lobby').hidden && !document.getElementById('lbStart').hidden), '☁️ اللوبي: زر «ابدأ» السباق');
-ok(await G(() => document.querySelectorAll('#lbMode button').length === 3 && document.querySelectorAll('#lbPanel .opts button').length === 9), 'اختيار الوضع (فردي/ثنائي/رباعي)، ومنو يصعد، والوقت، والطقس');
-await page.tap('#lbMode [data-v="squad"]', { force: true }); await page.tap('#lbOpts', { force: true }); await wait(150);
-await G(() => { window.__mseed = 777; }); await page.tap('#lbPanel [data-k="weather"] [data-v="clear"]', { force: true }); await page.tap('#lbPanel [data-k="time"] [data-v="day"]', { force: true }); await page.tap('#lbPanelX', { force: true });
+ok(await G(() => document.querySelectorAll('#lbMode button').length === 3 && !document.getElementById('lbOpts') && !document.getElementById('lbPanel')), 'اختيار الوضع بس (فردي/ثنائي/رباعي): لا وقت ولا طقس ولا «منو يصعد» (نهار صافي، واللعب يقرر منو يصعد)');
+await page.tap('#lbMode [data-v="squad"]', { force: true }); await wait(150);
+await G(() => { window.__mseed = 777; });
 await page.tap('#lbStart', { force: true });
 ok(await until(() => window.__natta.state === 'world' && window.__natta.WD.S.match, 60000), 'السباق بدا');
 await fast(1e-6); // الوقت يمشي بس بخطواتنا (حتى الفحص يطلع نفسه كل مرة)
@@ -117,18 +117,18 @@ ok(fin.over && fin.res && fin.res.mine >= 1 && fin.res.coins > 0 && Math.abs(fin
 await fast(1);
 ok(await until(() => !document.getElementById('mres').hidden, 8000), '🏁 شاشة النتائج: المركز، جدول الفريق (لگى/سرق/وگّع/نقاط/فلوس)، والفايزين');
 await shot('04-results');
-// 2.10/2.11) الليل والطقس
+// 2.10) فردي — نهار صافي دائماً
 await page.tap('#mResHome', { force: true }); await wait(400);
 ok(await G(() => window.__natta.state === 'lobby' && !document.getElementById('lobby').hidden && !window.__natta.WS), '🏠 «رجوع» يرجعك للوبي');
-const env = await G(() => { const N = window.__natta; N.startWorld({ fresh: true, noSky: true, match: { mode: 'solo', ride: 'carrier', night: true, weather: 'rain', seed: 5 } }); return true; });
-await until(() => window.__natta.WD.S.match && window.__natta.WD.match.X.night, 20000);
+const env = await G(() => { const N = window.__natta; N.startWorld({ fresh: true, noSky: true, match: { mode: 'solo', seed: 5 } }); return true; });
+await until(() => window.__natta.WD.S.match, 20000);
 await G(() => { const W = window.__natta.WD; for (let n = 0; n < 30 * 160; n++) W.step(1 / 30, {}); W.cam.init = false; });
-await wait(1500); await shot('05-night-rain');
-const en = await G(() => { const W = window.__natta.WD, X = W.match.X, h = W.S.hero; return { n: X.P.length, teams: X.teams.length, wet: W.G.wetState.wet, kind: W.G.groundKind(h.x, h.z, h.y), rain: getComputedStyle(document.getElementById('mrain')).opacity }; });
+await wait(1500); await shot('05-solo-day');
+const en = await G(() => { const W = window.__natta.WD, X = W.match.X, h = W.S.hero; return { n: X.P.length, teams: X.teams.length, wet: W.G.wetState.wet, kind: W.G.groundKind(h.x, h.z, h.y), rain: getComputedStyle(document.getElementById('mrain')).opacity, night: !!X.night }; });
 ok(en.n === 100 && en.teams === 100, '👤 فردي: 100 لاعب كل واحد لحاله');
-ok(en.wet && +en.rain > 0, `🌧️ مطر: التراب يصير طين (الأرض هسه «${en.kind}») والشاشة تمطر؛ 🌙 ليل بقمر وفوانيس`);
+ok(!en.wet && !(+en.rain > 0) && !en.night, `☀️ نهار صافي: لا مطر ولا ليل (الأرض «${en.kind}»)`);
 await G(() => { window.__natta.leaveWorld(); });
-ok(await G(() => !window.__natta.WD.G.wetState.wet && !window.__natta.WD.S.match), '↩️ لمن تطلع: المطر يوگف والسباق ينتهي');
+ok(await G(() => !window.__natta.WD.G.wetState.wet && !window.__natta.WD.S.match), '↩️ لمن تطلع: السباق ينتهي');
 
 console.log(errors.length ? '  ✗ أخطاء: ' + errors.slice(0, 5).join(' | ') : '  ✓ بلا أخطاء بالصفحة');
 if (errors.length) fails++;

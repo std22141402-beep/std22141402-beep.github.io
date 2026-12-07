@@ -73,8 +73,8 @@ export function buildGeo(map = NATTA_ISLAND) {
   if (M.plaza) M.plaza.y = SEA + M.plaza.a;
   const V = buildValley({ ...vdef, floor: SEA + I.A(I.valley.x, I.valley.z) - 21 }); // الوادي محفور بمصطبته على كتف الجبل
   const plains = (x, z) => I.H(x, z); // برّة المخروط: أرض الجزيرة
-  function H(x, z) {
-    let h = plains(x, z); // (الجبل صار جزء من الجزيرة نفسها)
+  function H(x, z, raw) {
+    let h = raw ? I.Hraw(x, z) : plains(x, z); // (الجبل صار جزء من الجزيرة نفسها). raw = بلا حفرة السرداب (الرسم)
     const v = V.Hv(x, z); if (v < h) { const pv = I.nearPaved(x, z); h = pv && pv.d < pv.hw + 6 ? lerp(h, v, smooth(pv.hw + 1.5, pv.hw + 6, pv.d)) : v; } // الوادي ما يحفر تحت الطريق المعبّد
     return h;
   }
@@ -125,9 +125,14 @@ export function buildGeo(map = NATTA_ISLAND) {
   const HOUSES = I.sites.filter((st) => ENTER.has(st.kind) || SOLID.has(st.kind)), hGrid = makeGrid(32); // كل بناية تندخل (بيوت، أكواخ، صرايف، مضيف، چايخانة، منارة)
   for (const st of HOUSES) { const e = Math.hypot(st.w, st.d) / 2 + 2; hGrid.addArea(st, st.x - e, st.z - e, st.x + e, st.z + e); }
   function houseAt(x, z, pad = 0, noYard = false) { let hit = null; hGrid.each(x, z, 0, (st) => { if (noYard && YARDS.has(st.kind)) return; const c = Math.cos(st.rot || 0), s = Math.sin(st.rot || 0), dx = x - st.x, dz = z - st.z; if (Math.abs(dx * c + dz * s) < st.w / 2 + pad && Math.abs(-dx * s + dz * c) < st.d / 2 + pad) hit = st; }); return hit; }
+  const CELLARS = []; // 🕳️ بيوت بيها سرداب
+  /** 🕳️ إذا (x,z,y) جوّه سرداب: { st, cl, top } (top = سقفه بالعالم) */
+  function cellarAt(x, z, y) { const st = houseAt(x, z, 0); if (!st || !st.layout || !st.layout.cellar) return null; const cl = st.layout.cellar; if (y != null && y > st.y - 0.6) return null; const c = Math.cos(st.rot || 0), s = Math.sin(st.rot || 0), dx = x - st.x, dz = z - st.z, u = dx * c + dz * s, v = -dx * s + dz * c; if (Math.abs(u - cl.u) > cl.w / 2 + 0.05 || Math.abs(v - cl.v) > cl.d / 2 + 0.05) return null; return { st, cl, top: st.y, u, v, hatch: Math.abs(u - cl.hatch.u) < cl.hatch.hw && Math.abs(v - cl.hatch.v) < cl.hatch.hd }; }
+  /** 🧱 سقف/سطح بيت (مو درجة) بين ارتفاعين بهالنقطة: يسد النظر (السطح، وأرضية الغرفة فوك السرداب) */
+  function platBlock(x, z, y0, y1) { const lo = Math.min(y0, y1), hi = Math.max(y0, y1); let hit = false; platGrid.each(x, z, 0, (p) => { if (hit || p.step || !p.house || p.y <= lo || p.y >= hi) return; const dx = x - p.x, dz = z - p.z; if (Math.abs(dx * p.c + dz * p.s) < p.hw && Math.abs(-dx * p.s + dz * p.c) < p.hd) hit = true; }); return hit; }
   const addBox = (b) => { b.box = true; b.c = Math.cos(b.rot || 0); b.s = Math.sin(b.rot || 0); const rr = Math.hypot(b.hw, b.hd); colliders.push(b); cgrid.addArea(b, b.x - rr, b.z - rr, b.x + rr, b.z + rr); return b; };
   for (const st of I.sites) {
-    st.y = I.H(st.x, st.z);
+    st.y = I.Hraw(st.x, st.z);
     const k = st.kind, rot = st.rot || 0;
     if (ENTER.has(k)) { // 🏠 بناية تندخل: حيطان بارتفاعها (الشبابيك والأبواب فتحات)، درج وسطوح تنمشي، وأثاث ساتر (houses.js)
       const L = siteLayout(st), c = Math.cos(rot), s = Math.sin(rot), Wd = (u, v) => [st.x + u * c - v * s, st.z + u * s + v * c];
@@ -135,7 +140,8 @@ export function buildGeo(map = NATTA_ISLAND) {
       for (const b of L.boxes) { const [x, z] = Wd(b.u, b.v); addBox({ x, z, hw: b.w / 2, hd: b.d / 2, rot: rot + (b.r || 0), tall: b.y0 + b.h > 1.6 ? 1 : 0, h: b.h, y0: st.y + b.y0, part: b.part, site: st }); }
       for (const d of L.doors) { d.open = true; if (d.noLeaf) continue; const f = doorLeaf(d), [x, z] = Wd(f.u, f.v); d.coll = addBox({ x, z, hw: f.w / 2, hd: f.d / 2, rot, tall: 1, h: f.h, y0: st.y + (d.y || 0), part: 'door', door: d, site: st }); } // 🚪 يصد بس لمن مسدود
       for (const q of L.circles) { const [x, z] = Wd(q.u, q.v); addColl({ x, z, r: q.r, tall: 0, h: q.h, y0: st.y + q.y0, part: q.part }); }
-      for (const q of L.plats) { const [x, z] = Wd(q.u, q.v), pl = { x, z, c: Math.cos(rot + (q.r || 0)), s: Math.sin(rot + (q.r || 0)), hw: q.w / 2, hd: q.d / 2, y: st.y + q.y, roof: !!q.roof, step: !!q.step, house: st }; plats.push(pl); const ext = Math.hypot(q.w, q.d) / 2 + 1; platGrid.addArea(pl, x - ext, z - ext, x + ext, z + ext); }
+      if (L.cellar) { const cl = L.cellar, [x, z] = Wd(cl.u, cl.v), [hx, hz] = Wd(cl.hatch.u, cl.hatch.v); cl.x = x; cl.z = z; cl.wy = st.y + cl.y; cl.hx = hx; cl.hz = hz; CELLARS.push(st); }
+      for (const q of L.plats) { const [x, z] = Wd(q.u, q.v), pl = { x, z, c: Math.cos(rot + (q.r || 0)), s: Math.sin(rot + (q.r || 0)), hw: q.w / 2, hd: q.d / 2, y: st.y + q.y, roof: !!q.roof, floor: !!q.floor, step: !!q.step, house: st }; plats.push(pl); const ext = Math.hypot(q.w, q.d) / 2 + 1; platGrid.addArea(pl, x - ext, z - ext, x + ext, z + ext); }
     } else if (SOLID.has(k)) addBox({ x: st.x, z: st.z, hw: st.w / 2, hd: st.d / 2, rot, tall: st.h > 1.6 ? 1 : 0, h: st.h, y0: st.y, part: k, site: st }); // سور/مضخة/عمود: بارتفاعه
     else if (['stall', 'board', 'logs', 'fwall'].includes(k)) addBox({ x: st.x, z: st.z, hw: st.w / 2, hd: st.d / 2, rot, tall: 1, h: st.h, site: st });
     else if (k === 'garage') { // حيطان من ثلاث جهات (الباب مفتوح صوب الساحة)، والمنضدة والتايرات لاصگة بالحيط
@@ -223,6 +229,8 @@ export function buildGeo(map = NATTA_ISLAND) {
   /** ممر بلا شجر تحت الحبال المنزلقة (وين الحبل واطي) */
   function underZip(x, z) {
     if (typeof zips === 'undefined') return false;
+    if (CABLE) { for (const st of CABLE.stations) if (Math.hypot(x - st.x, z - st.z) < 12) return true; // 🚡 لا شجر بالمحطات ولا تحت الحبل الواطي
+      for (const lg of CABLE.legs) for (let i = 1; i < lg.pts.length; i++) { const A = lg.pts[i - 1], B = lg.pts[i], dx = B.x - A.x, dz = B.z - A.z, l2 = dx * dx + dz * dz, t = clamp(((x - A.x) * dx + (z - A.z) * dz) / l2, 0, 1); if (Math.hypot(x - A.x - dx * t, z - A.z - dz * t) < 7 && lerp(A.y, B.y, t) - H(x, z) < 30) return true; } }
     for (const zp of zips) for (const g of zp.segs) {
       const dx = g.B.x - g.A.x, dz = g.B.z - g.A.z, l2 = dx * dx + dz * dz, t = clamp(((x - g.A.x) * dx + (z - g.A.z) * dz) / l2, 0, 1);
       if (Math.hypot(x - g.A.x - dx * t, z - g.A.z - dz * t) < 7) { const cy = lerp(g.A.y, g.B.y, t) - g.sag * 4 * t * (1 - t); if (cy - H(x, z) < 28) return true; }
@@ -438,6 +446,37 @@ export function buildGeo(map = NATTA_ISLAND) {
   const restPoints = [...I.rest.map((p) => ({ ...p, y: H(p.x, p.z) })), ...M.rest, ...V.rest]; // أول وحدة = ساحة الفجر (البداية)
 
   const zips = [], anchors = []; // (الحبال المنزلقة ونقاط التسلّق القديمة انشالت: الجبل يتصعد بطريقه اللولبي)
+  // ---------------- 🚡 التلفريك: محطة تحت (يم الجبل) ← ساحة الچنار ← القمة. خطّين، كل خط كابينة بدقيقة، وأعمدة وين الحبل يقرب من الگاع
+  const CABLE = (() => {
+    const P = M.plaza; if (!P) return null;
+    const HANG = 4.6, top = M.rest.find((q) => q.id === 'summit');
+    const pa = Math.atan2(P.z - M.z, P.x - M.x), dirB = [Math.cos(pa), Math.sin(pa)];
+    let base = null; // محطة تحت: برّا الجبل باتجاه الساحة، أرض مستوية، بعيدة عن البنايات والطرق
+    for (let k = 0; k < 900 && !base; k++) { const a = pa + (((k % 25) - 12) * 0.05), r = 1180 + Math.floor(k / 25) * 25, x = M.x + Math.cos(a) * r, z = M.z + Math.sin(a) * r, y = H(x, z);
+      if (y - SEA < 3 || water(x, z, y + 0.05) || I.reserved(x, z) || houseAt(x, z, 14) || I.sites.some((q) => Math.hypot(q.x - x, q.z - z) < 30) || I.zones.some((q) => Math.hypot(q.x - M.x, q.z - M.z) > 300 && Math.hypot(q.x - x, q.z - z) < (q.r || 100) * 0.9)) continue; // (برّا المناطق: لا بالقرية ولا بالوادي)
+      const rd = I.nearRoad(x, z); if (rd && rd.d < rd.hw + 8) continue; const pv = I.nearPaved(x, z); if (pv && pv.d < pv.hw + 8) continue;
+      let lo = 1e9, hi = -1e9; for (const [dx, dz] of [[0, 0], [5, 5], [-5, 5], [5, -5], [-5, -5]]) { const q = H(x + dx, z + dz); lo = Math.min(lo, q); hi = Math.max(hi, q); } if (hi - lo > 1.5) continue;
+      base = { x, z, y: lo }; }
+    if (!base) return null;
+    const toB = Math.atan2(base.z - P.z, base.x - P.x), toS = Math.atan2(top.z - P.z, top.x - P.x);
+    const plz = { x: P.x + Math.cos(toB) * (P.r - 9), z: P.z + Math.sin(toB) * (P.r - 9), y: P.y };
+    const sx = top.x + Math.cos(toS + Math.PI) * 14, sz = top.z + Math.sin(toS + Math.PI) * 14, sum = { x: sx, z: sz, y: H(sx, sz) };
+    const stations = [{ ...base, name: 'محطة التلفريك', yaw: Math.atan2(plz.z - base.z, plz.x - base.x) }, { ...plz, name: 'ساحة الچنار', yaw: toB + Math.PI }, { ...sum, name: 'قمة الهيبة', yaw: Math.atan2(plz.z - sum.z, plz.x - sum.x) }];
+    const leg = (A, B, offA, offB, names) => { const dx = B.x - A.x, dz = B.z - A.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l;
+      const a = { x: A.x + ux * offA, z: A.z + uz * offA, y: A.y + HANG, gy: A.y }, b = { x: B.x - ux * offB, z: B.z - uz * offB, y: B.y + HANG, gy: B.y }, pts = [a, b];
+      for (let it = 0; it < 14; it++) { let worst = null; // الحبل لازم يبقى 14 م فوك الگاع (الكابينة تتعلّگ 4.6 م تحته)
+        for (let i = 0; i < pts.length - 1; i++) { const p = pts[i], q = pts[i + 1], Ls = Math.hypot(q.x - p.x, q.z - p.z), n = Math.ceil(Ls / 6);
+          for (let j = 1; j < n; j++) { const t = j / n, x = lerp(p.x, q.x, t), z = lerp(p.z, q.z, t), y = lerp(p.y, q.y, t), g = H(x, z), near = Math.min(Math.hypot(x - a.x, z - a.z), Math.hypot(x - b.x, z - b.z)), need = g + (near < 30 ? HANG + 1.5 : 14) - y; if (need > 0.5 && (!worst || need > worst.need)) worst = { i, x, z, need, g }; } }
+        if (!worst) break; pts.splice(worst.i + 1, 0, { x: worst.x, z: worst.z, y: worst.g + 20, gy: worst.g, pylon: true }); }
+      const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y, pts[i].z - pts[i - 1].z));
+      const L = cum[cum.length - 1];
+      const at = (s) => { s = clamp(s, 0, L); let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const t = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1), p = pts[i - 1], q = pts[i]; return { x: lerp(p.x, q.x, t), y: lerp(p.y, q.y, t), z: lerp(p.z, q.z, t), yaw: Math.atan2(q.z - p.z, q.x - p.x) }; };
+      return { names, pts, L, at, ends: [{ x: a.x, z: a.z, y: A.y }, { x: b.x, z: b.z, y: B.y }], v: L / 60 }; };
+    const legs = [leg(stations[0], stations[1], 0, 1.8, ['التلفريك ← ساحة الچنار', 'التلفريك ← المحطة التحتانية']), leg(stations[1], stations[2], 1.8, 0, ['التلفريك ← قمة الهيبة', 'التلفريك ← ساحة الچنار'])];
+    for (const st of stations) { const c = Math.cos(st.yaw), s2 = Math.sin(st.yaw); for (const [u, v] of [[-3.4, -3.2], [3.4, -3.2], [-3.4, 3.2], [3.4, 3.2]]) addBox({ x: st.x + u * c - v * s2, z: st.z + u * s2 + v * c, hw: 0.2, hd: 0.2, rot: st.yaw, tall: 1, h: 5.6, y0: st.y, part: 'cable' }); }
+    for (const lg of legs) for (const p of lg.pts) if (p.pylon) addColl({ x: p.x, z: p.z, r: 0.9, tall: 1, h: p.y - p.gy, y0: p.gy, part: 'pylon' });
+    return { HANG, stations, legs };
+  })();
   // ---------------- 🪨 غطاء السفوح جنب طريق القمة: صخور وشجيرات وأطلال على 8–26 م من الطريق (للكمين والاختباء — والطريق نفسه مكشوف)
   const cover = [];
   { const road = I.pavedRoads.find((r) => r.cls === 'summit'), CR = rng(0xC0E7);
@@ -499,6 +538,6 @@ export function buildGeo(map = NATTA_ISLAND) {
   return {
     SKY, gate, CAR_F,
     map, HALF, M, V, H, slope, plains, surfaceAt, groundKind: (x, z, y) => { const k = groundKind(x, z, y); return WET.wet && (k === 'grass' || k === 'trail' || k === 'track' || k === 'forest' || k === 'dune' || k === 'sand') ? 'mud' : k; }, wetState: WET, water, collide, colliders, addColl, removeColl: (c) => { cgrid.remove(c); const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }, tallNear, cgrid,
-    veg, reedK, forestAt, houseAt, topAt, restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors, cover, meadowCell, MC, tallGrassAt,
+    veg, reedK, forestAt, houseAt, topAt, cellarAt, CABLE, platBlock, CELLARS, Hmesh: (x, z) => H(x, z, true), restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors, cover, meadowCell, MC, tallGrassAt,
   };
 }

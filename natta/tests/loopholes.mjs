@@ -44,8 +44,8 @@ const put = (x, z, extra = {}) => G(([x, z, extra]) => { const W = window.__natt
 await page.goto(`http://localhost:${server.address().port}/natta/`);
 await wait(500);
 ok(await until(() => window.__natta.r3State === 'ready', 30000), 'ملف العالم نزل');
-await page.tap('#lbMode [data-v="squad"]', { force: true }); await page.tap('#lbOpts', { force: true }); await wait(150);
-await G(() => { window.__mseed = 4242; }); await page.tap('#lbPanel [data-k="weather"] [data-v="clear"]', { force: true }); await page.tap('#lbPanel [data-k="time"] [data-v="day"]', { force: true }); await page.tap('#lbPanelX', { force: true });
+await page.tap('#lbMode [data-v="squad"]', { force: true }); await wait(150);
+await G(() => { window.__mseed = 4242; });
 await page.tap('#lbStart', { force: true });
 ok(await until(() => window.__natta.state === 'world' && window.__natta.WD.S.match, 60000), 'السباق بدا');
 await fast(1e-6);
@@ -58,9 +58,10 @@ await G(() => {
   const L = window.__lh = {};
   L.flat = (x0, z0) => { for (let k = 0; k < 4000; k++) { const a = k * 2.399, r = 5 + k * 0.6, x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r, y = G0.H(x, z); if (y - G0.SEA < 1 || G0.water(x, z, y + 0.05) || G0.slope(x, z) > 0.12 || G0.I.reserved(x, z)) continue; const [cx, cz] = G0.collide(x, z, 4); if (Math.hypot(cx - x, cz - z) > 0.01) continue; let ok = true; for (let j = 0; j < 8; j++) { const b = j * Math.PI / 4; if (Math.abs(G0.H(x + Math.cos(b) * 12, z + Math.sin(b) * 12) - y) > 1) ok = false; } if (ok) return { x, z }; } return null; };
   L.full = (p) => { p.bag = {}; for (const q of X.c.orders) p.bag[q.id] = q.need; };
-  L.place = (p, x, z) => { p.x = x; p.z = z; p.y = G0.H(x, z); p.mode = 'walk'; if (p.ai) { p.ai.wp = null; p.ai.goal = 'hold'; p.ai.think = 999; } };
+  L.gy = (x, z) => { const cel = G0.cellarAt(x, z, null); return cel && !cel.hatch ? cel.st.y : G0.H(x, z); }; // (فوك السرداب: أرضية الغرفة)
+  L.place = (p, x, z) => { p.x = x; p.z = z; p.y = L.gy(x, z); p.mode = 'walk'; if (p.ai) { p.ai.wp = null; p.ai.goal = 'hold'; p.ai.think = 999; } };
   L.steps = (n, dt = 1 / 30) => { const ev = []; for (let k = 0; k < n; k++) for (const e of W.step(dt, {})) ev.push(e); return ev; };
-  L.me = (x, z, face = 0) => { const h = W.S.hero, me = X.P[0], y = G0.H(x, z); Object.assign(h, { mode: 'walk', x, z, y: y + 0.05, air: false, vx: 0, vz: 0, vy: 0, face, speed: 0 }); Object.assign(me, { mode: 'walk', x, z, y: y + 0.05, face, landT: 0, cd: 0, speed: 0 }); };
+  L.me = (x, z, face = 0) => { const h = W.S.hero, me = X.P[0], y = L.gy(x, z); Object.assign(h, { mode: 'walk', x, z, y: y + 0.05, air: false, vx: 0, vz: 0, vy: 0, face, speed: 0 }); Object.assign(me, { mode: 'walk', x, z, y: y + 0.05, face, landT: 0, cd: 0, speed: 0 }); };
   L.basket = (st, x, z, team, extra = {}) => { const gy = G0.H(x, z), SKY = G0.SKY, hoverY = gy + SKY.BOTTOM + 60; X.basket = Object.assign({ st, x, z, gy, hoverY, by: gy, t: 1, team, riders: [], v: 20 }, extra); Object.assign(SKY.live, { on: true, x, z, y: hoverY, vx: 0, vz: 0, vy: 0 }); return X.basket; };
   L.reset = () => { X.basket = null; X.flares = []; for (const T of X.teams) { T.flare = null; T.flareCD = 0; } for (const p of X.P) { p.rider = false; if (p.mode === 'rope') p.mode = 'walk'; } };
 });
@@ -211,13 +212,20 @@ const r13 = await G(() => {
     const [ax, az] = TW(st, -Wd / 2 - 2.5, dA), [bx, bz] = TW(st, Wd / 2 + 2.5, dA); if (!free(ax, az) || !free(bx, bz)) continue;
     const [wx, wz] = TW(st, -Wd / 2 - 3, -Dd / 4), [ix, iz] = TW(st, -Wd / 2 + 2.5, -Dd / 4); if (!free(wx, wz)) continue;
     const blocked = !shoot(ax, az, bx, bz); // من ورا البيت لگدامه: ثلاث حيطان
+    const wins = st.layout.doors.filter((d) => d.win); for (const d of wins) d.open = true;
     const window = shoot(wx, wz, ix, iz); // من الشباك لغرفة النوم
+    for (const d of wins) d.open = false; const shut = !shoot(wx, wz, ix, iz); // 🪟 الكبنك مسدود: ما يعبر
+    // تفتحه بإيدك من برّا: الزر «🪟 افتح الكبنك»
+    const w0 = wins.map((d) => ({ d, ...(() => { const [x, z] = TW(st, d.lu, d.lv); return { x, z }; })() })).filter((q) => free(q.x + (q.x - st.x) * 0.1, q.z + (q.z - st.z) * 0.1))[0];
+    let label = '', reopen = false;
+    if (w0) { const k = 1.1 / Math.hypot(w0.x - st.x, w0.z - st.z); L.me(w0.x + (w0.x - st.x) * k, w0.z + (w0.z - st.z) * k, 0); L.steps(2); const n = W.match.near(); label = n ? n.label : ''; if (n && n.id === 'mdoor') { W.match.interact(n.id); reopen = w0.d.open; } }
+    for (const d of wins) d.open = true;
     const open = shoot(ax, az, ax - 12, az - 14); // مكشوف
-    foe.rootT = 0; return { blocked, window, open, d: Math.round(Wd + 5) };
+    foe.rootT = 0; return { blocked, window, shut, label, reopen, open, nWin: wins.length, d: Math.round(Wd + 5) };
   }
   return { skip: true };
 });
-ok(!r13.skip && r13.blocked && r13.window && r13.open, `(13) المقلاع ما يعبر حيطان البيت (${r13.d} م)، يعبر من الشباك، ويضرب لمن الهدف مكشوف ${JSON.stringify(r13)}`);
+ok(!r13.skip && r13.blocked && r13.window && r13.shut && /الكبنك/.test(r13.label) && r13.reopen && r13.open, `(13) المقلاع ما يعبر حيطان البيت (${r13.d} م)، يعبر من الشباك، والكبنك المسدود يصدّه وتفتحه بإيدك «${r13.label}»، ويضرب لمن الهدف مكشوف ${JSON.stringify(r13)}`);
 
 // (15) 🏠 بيت الحوش يندخل: البوابة ← الحوش ← الدرج ← السطح، والحايط والمحجر يصدّون
 const r15 = await G(() => {
@@ -293,11 +301,11 @@ const r18 = await G(() => {
     return { u: (h.x - st.x) * c + (h.z - st.z) * sn, v: -(h.x - st.x) * sn + (h.z - st.z) * c, y: h.y - st.y }; };
   const put = (st, u, v) => { const c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), x = st.x + u * c - v * sn, z = st.z + u * sn + v * c; L.me(x, z, 0); };
   const res = {};
-  { const st = S('hut'); st.layout.doors[0].open = true; put(st, st.w / 2 + 2, 0); const p = go(st, -0.6, 0, 6); res.hut = p.u < 0; }
+  { const st = S('hut'); st.layout.doors.find((d) => d.gate).open = true; put(st, st.w / 2 + 2, 0); const p = go(st, -0.6, 0, 6); res.hut = p.u < 0; }
   { const st = S('reedhut'); put(st, 0, st.d / 2 + 2); const p = go(st, 0, -1.5, 6); res.reedhut = p.v < 0; }
   { const st = S('mudhif'); put(st, 0, st.d / 2 + 2); const p = go(st, 0, -st.d / 2 - 1.5, 12); res.mudhif = p.v < -st.d / 2; }
   { const st = S('teahouse'); put(st, st.w / 2 + 2, 1.5); const p = go(st, -1.5, 1.5, 6); res.tea = p.u < -1; }
-  { const st = S('lighthouse'); st.layout.doors[0].open = true; put(st, 5, 0); go(st, 2.0, 0, 5); go(st, 1.9, -1.6, 5);
+  { const st = S('lighthouse'); st.layout.doors.find((d) => d.gate).open = true; put(st, 5, 0); go(st, 2.0, 0, 5); go(st, 1.9, -1.6, 5);
     for (let k = 1; k <= 57; k++) { const a = ((-52.5 + 15 * k) * Math.PI) / 180; go(st, 0.95 * Math.cos(a), 0.95 * Math.sin(a), 3, 0.25); }
     go(st, -0.6, 1.0, 3); go(st, -0.9, 0, 3); const p = go(st, -2.1, 0, 4, 0.15); res.light = p.y > 17 && p.u < -1.9; res.lightY = +p.y.toFixed(1); }
   { const st = S('ftower'); put(st, st.r + 3, 0); go(st, st.r - 0.6, 0, 5); go(st, 1.9, -1.4, 5); const n = Math.round(st.layout.H / 0.3) - 1, a0 = 82.5 - 15 * n;
@@ -311,7 +319,7 @@ const r18 = await G(() => {
     res.botKhan = Math.hypot(foe.x - rx, foe.z - rz) < 1.3; res.botKhanT = +(k / 30).toFixed(1); foe.ai.think = 0; }
   { // الروبوت: من برّا لجوّه الكوخ (الباب مسدود: يفتحه) ويطلع
     const st = S('hut'), foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'), c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), TW = (u, v) => [st.x + u * c - v * sn, st.z + u * sn + v * c];
-    st.layout.doors[0].open = false; const [ax, az] = TW(-st.w / 2 - 3, 0.5), [ix, iz] = TW(-0.5, 0.3);
+    st.layout.doors.find((d) => d.gate).open = false; const [ax, az] = TW(-st.w / 2 - 3, 0.5), [ix, iz] = TW(-0.5, 0.3);
     const run = (tx, tz, secs) => { foe.ai.goal = 'hold'; foe.ai.think = 999; foe.ai.wp = { x: tx, z: tz }; foe.ai.path = null; foe.ai.trueWp = null; foe.rootT = 0; foe.chan = null; let k = 0; for (; k < secs * 30; k++) { L.steps(1); if (Math.hypot(foe.x - tx, foe.z - tz) < 1.0) break; } return Math.hypot(foe.x - tx, foe.z - tz) < 1.3; };
     L.place(foe, ax, az); res.botIn = run(ix, iz, 30); res.botOut = run(ax, az, 30); foe.ai.think = 0; }
   return res;
@@ -322,7 +330,7 @@ ok(r18.hut && r18.reedhut && r18.mudhif && r18.tea && r18.light && r18.tower && 
 const r19 = await G(() => {
   const W = window.__natta.WD, G0 = W.G, h = W.S.hero, L = window.__lh;
   const hs = G0.I.sites.filter((s) => s.kind === 'stone'), st = hs[2];
-  const reach = hs.filter((s) => { const g = s.layout.doors[0], c = Math.cos(s.rot), sn = Math.sin(s.rot), u = g.u + 1.5; return G0.reachable(s.x + u * c - g.v * sn, s.z + u * sn + g.v * c); }).length;
+  const reach = hs.filter((s) => { const g = s.layout.doors.find((d) => d.gate), c = Math.cos(s.rot), sn = Math.sin(s.rot), u = g.u + 1.5; return G0.reachable(s.x + u * c - g.v * sn, s.z + u * sn + g.v * c); }).length;
   const c = Math.cos(st.rot), sn = Math.sin(st.rot), TW = (u, v) => [st.x + u * c - v * sn, st.z + u * sn + v * c];
   const go = (u, v, secs, tol = 0.25) => { const [tx, tz] = TW(u, v); for (let k = 0; k < secs * 30; k++) { const d = Math.hypot(tx - h.x, tz - h.z); if (d < tol) break; W.cam.yaw = Math.atan2(tz - h.z, tx - h.x); W.step(1 / 30, { jy: 1, mag: d < 1 ? 0.45 : 0.7 }); } return h.y - st.y; };
   const steps = st.layout.plats.filter((q) => q.step), last = steps[steps.length - 1];
@@ -395,6 +403,94 @@ const r23 = await G(() => {
   foe.ai.think = 0; return res;
 });
 ok(r23.length && r23.every((q) => q.into.got && !q.into.bad && q.out.got && !q.out.bad), `(23) الروبوت يدخل البستان ويطلع من بابه بلا ما يعبر السور ${JSON.stringify(r23.map((q) => [q.into.t, q.out.t]))}`);
+
+// (24) 🕳️ السرداب: تنزل الدرج لگاعه، صندوگه بيه عدّة، أرضية الغرفة تسد النظر، تطلع؛ والروبوت اللي يوگع بيه يطلع من الدرج
+const r24 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, G0 = W.G, h = W.S.hero, me = X.P[0];
+  const st = G0.CELLARS.find((s) => G0.reachable(s.x, s.z)); if (!st) return { skip: true };
+  const cl = st.layout.cellar, c = Math.cos(st.rot), sn = Math.sin(st.rot), TW = (u, v) => [st.x + u * c - v * sn, st.z + u * sn + v * c];
+  for (const d of st.layout.doors) d.open = true;
+  const walk = (u, v, secs) => { const [tx, tz] = TW(u, v); for (let k = 0; k < secs * 30; k++) { if (Math.hypot(tx - h.x, tz - h.z) < 0.3) break; W.cam.yaw = Math.atan2(tz - h.z, tx - h.x); W.step(1 / 30, { jy: 1, mag: 0.8 }); } return +(h.y - st.y).toFixed(2); };
+  { const [x, z] = TW(cl.top.u, cl.top.v + 0.3); L.me(x, z, 0); }
+  const top = +(h.y - st.y).toFixed(2), down = walk(cl.bot.u, cl.bot.v, 6), across = walk(cl.u - 1.0, cl.bot.v, 3), deep = walk(cl.u - 1.0, cl.v - 1.2, 4);
+  // صندوق السرداب
+  const cr = X.crates.find((q) => q.cellar && Math.hypot(q.x - st.x, q.z - st.z) < 12); let label = '', took = false;
+  if (cr) { h.x = cr.x + 0.6 * c; h.z = cr.z + 0.6 * sn; h.y = cr.y + 0.02; me.x = h.x; me.z = h.z; me.y = h.y; L.steps(2); const n = W.match.near(); label = n ? n.label : ''; if (n && n.id === 'mcrate') { W.match.interact('mcrate'); took = cr.taken; } }
+  // النظر: من السرداب لغرفة النوم فوكه (بالضبط فوك، 2 م جنب) ما يعبر الأرضية
+  const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); let floorBlocks = false;
+  { const [fx, fz] = TW(cl.u - 1.0, cl.v + 1.0); foe.x = fx; foe.z = fz; foe.y = st.y; foe.rootT = 99; foe.landT = 0; foe.bal = 100; foe.ai.think = 999; foe.ai.goal = 'hold';
+    const [ax, az] = TW(cl.u - 1.0, cl.v - 1.2); h.x = me.x = ax; h.z = me.z = az; h.y = me.y = st.y + cl.y + 0.02; me.face = h.face = Math.atan2(fz - az, fx - ax); me.tools = ['sling']; me.tool = 0; me.cd = 0; W.match.useTool(); floorBlocks = foe.bal === 100; }
+  // يطلع
+  const up1 = walk(cl.bot.u, cl.bot.v, 5), up = walk(cl.top.u, cl.top.v + 0.4, 6);
+  // الروبوت بالسرداب: يطلع من الدرج ويوصل برّا البوابة، بلا ما يعبر حايط
+  const g = st.layout.doors.find((d) => d.gate), [ox, oz] = TW(g.u + 3, g.v);
+  { const [bx, bz] = TW(cl.u - 1.0, cl.v - 1.2); foe.x = bx; foe.z = bz; foe.y = st.y + cl.y; foe.rootT = 0; foe.chan = null; }
+  const inWall = () => { const q = G0.collide(foe.x, foe.z, 0.3, (o) => o.y0 != null, foe.y, 1.7); return Math.hypot(q[0] - foe.x, q[1] - foe.z) > 0.05; };
+  foe.ai.goal = 'hold'; foe.ai.think = 999; foe.ai.wp = { x: ox, z: oz }; foe.ai.path = null; foe.ai.trueWp = null; let bad = 0, k = 0, got = false;
+  for (; k < 60 * 30; k++) { L.steps(1); if (inWall()) bad++; if (Math.hypot(foe.x - ox, foe.z - oz) < 1.5) { got = true; break; } if (!foe.ai.wp) foe.ai.wp = { x: ox, z: oz }; }
+  foe.ai.think = 0; foe.rootT = 0;
+  return { n: G0.CELLARS.length, top, down, across, deep, label, took, zbl: cr && cr.zbl, floorBlocks, up1, up, bot: { got, bad, t: +(k / 30).toFixed(1) } };
+});
+ok(!r24.skip && r24.n > 10 && Math.abs(r24.top) < 0.1 && r24.down < -2.4 && r24.deep < -2.4 && /عدّة|زبيل|فتّش|صندوق|دولاب/.test(r24.label) && r24.took && r24.floorBlocks && Math.abs(r24.up) < 0.1 && r24.bot.got && !r24.bot.bad,
+  `(24) السرداب (${r24.n} بيت): تنزل الدرج (${r24.down} م) ✓، «${r24.label}» ✓، الأرضية تسد النظر ${r24.floorBlocks ? '✓' : '✗'}، تطلع (${r24.up}) ✓، والروبوت يطلع من الدرج ويوصل برّا بـ ${r24.bot.t} ث ${JSON.stringify(r24)}`);
+
+// (25) 🏗️ بنايات المناطق: الشناشيل (الدرج للطابق الثاني)، الدكان (الكبنك يصد وينرفع)، كوخ الركائز (الدرج للسطيحة والكوخ)، السايلو وبرج الصقّار (للسطح)؛ والروبوت يدخل ويطلع من كلهن
+const r25 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, G0 = W.G, h = W.S.hero;
+  const S = (f) => G0.I.sites.find(f);
+  const go = (st, u, v, secs, tol = 0.3) => { const c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), tx = st.x + u * c - v * sn, tz = st.z + u * sn + v * c; for (let k = 0; k < secs * 30; k++) { const d = Math.hypot(tx - h.x, tz - h.z); if (d < tol) break; W.cam.yaw = Math.atan2(tz - h.z, tx - h.x); W.step(1 / 30, { jy: 1, mag: d < 1 ? 0.45 : 0.75 }); }
+    return { u: +((h.x - st.x) * c + (h.z - st.z) * sn).toFixed(2), v: +(-(h.x - st.x) * sn + (h.z - st.z) * c).toFixed(2), y: +(h.y - st.y).toFixed(2) }; };
+  const put = (st, u, v) => { const c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), x = st.x + u * c - v * sn, z = st.z + u * sn + v * c; L.me(x, z, 0); };
+  const res = {};
+  { // 🏛️ الشناشيل: الباب ← الدرج ← الطابق الثاني ← يم الشناشيل
+    const st = S((s) => s.kind === 'shan'), Lh = st.layout, W2 = st.w / 2, D2 = st.d / 2; Lh.doors.find((d) => d.gate).open = true;
+    put(st, W2 + 2, D2 / 2); go(st, W2 - 1.0, D2 / 2, 5); const a = go(st, W2 - 0.9, -D2 + 0.8, 5);
+    for (let k = 1; k <= 10; k++) go(st, W2 - 0.3 - 0.9 - (k - 0.5) * 0.5, -D2 + 0.8, 3, 0.2);
+    const top = go(st, -W2 + 0.8, -D2 + 0.8, 3); go(st, -W2 + 0.8, 0.6, 3); const up = go(st, W2 - 1.0, 0.6, 5);
+    res.shan = top.y > 3.1 && up.y > 3.1 && up.u > W2 - 1.5; res.shanDbg = [a, top, up]; }
+  { // 🏪 الدكان: الكبنك المسدود يصد، ترفعه بزر وتدخل
+    const st = S((s) => s.kind === 'shop'), kp = st.layout.doors.find((d) => d.kep); kp.open = false; put(st, st.w / 2 + 1.6, 0);
+    const b = go(st, -0.6, 0, 3); const n = W.match.near(); res.kepLabel = n ? n.label : ''; if (n && n.id === 'mdoor') W.match.interact('mdoor');
+    const inn = go(st, -0.6, 1.8, 4); res.shop = b.u > st.w / 2 - 0.2 && kp.open && inn.u < 0; res.shopDbg = [b, inn]; }
+  { // 🛶 الكوخ على ركائز: الدرج ← السطيحة ← جوّه الكوخ
+    const st = S((s) => s.kind === 'stilt'), Lh = st.layout, W2 = st.w / 2, D2 = st.d / 2, sv = D2 - 0.6; for (const d of Lh.doors) d.open = true;
+    put(st, W2 + 1.5, sv); const a = go(st, W2 - 0.3, sv, 3); const deck = go(st, Lh.deck.u + Lh.deck.w / 2 - 0.6, sv, 6); const hut = go(st, Lh.deck.u, 0.6, 5);
+    res.stilt = deck.y > 1.9 && hut.y > 1.9 && Math.abs(hut.u - Lh.deck.u) < 1.2; res.stiltDbg = [a, deck, hut]; }
+  { // 🌾 السايلو و🦅 برج الصقّار: الدرج اللولبي للسطح
+    for (const key of ['silo', 'falcon']) { const st = S((s) => s[key]); put(st, st.r + 3, 0); go(st, st.r - 0.6, 0, 5); const n = Math.round(st.layout.H / 0.3) - 1, a0 = 82.5 - 15 * n, a1 = ((a0 - 10) * Math.PI) / 180; go(st, 1.2, -1.75, 4); go(st, -0.6, -2.0, 4); go(st, 1.9 * Math.cos(a1), 1.9 * Math.sin(a1), 6); go(st, 0.95 * Math.cos(a1), 0.95 * Math.sin(a1), 3, 0.25);
+      for (let k = 1; k <= n; k++) { const a = ((a0 + 15 * k) * Math.PI) / 180; go(st, 0.95 * Math.cos(a), 0.95 * Math.sin(a), 3, 0.25); }
+      go(st, -0.6, 1.0, 3); go(st, -0.9, 0, 3); const p = go(st, -2.2, 0, 4, 0.15); res[key] = p.y > st.layout.H - 0.1; res[key + 'Y'] = p.y; } }
+  { // 🤖 الروبوت: يدخل ويطلع (إسطبل، شناشيل، دكان، منشرة، كوخ الركائز تحته) بلا ما يعبر حايط
+    const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); res.bots = {};
+    for (const [key, f, iu, iv] of [['stable', (s) => s.kind === 'stable', -2, 0], ['shan', (s) => s.kind === 'shan', -1.5, 1.5], ['shop', (s) => s.kind === 'shop', -0.8, 1.6], ['saw', (s) => s.kind === 'saw', 1.5, -1.2], ['stilt', (s) => s.kind === 'stilt', -2.5, 0], ['groom', (s) => s.groom, 0, 0], ['farmer', (s) => s.farmer, -1, 2]]) {
+      const st = S(f); if (!st) { res.bots[key] = 'none'; continue; } for (const d of st.layout ? st.layout.doors : []) if (!d.win) d.open = !!d.kep || Math.round(st.x) % 2 === 0;
+      const c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), TW = (u, v) => [st.x + u * c - v * sn, st.z + u * sn + v * c];
+      const [ax, az] = TW(-st.w / 2 - 4, st.d / 2 + 3), [ix, iz] = TW(iu, iv);
+      const inWall = () => { const q = G0.collide(foe.x, foe.z, 0.3, (o) => o.y0 != null && o.site === st, foe.y, 1.7); return Math.hypot(q[0] - foe.x, q[1] - foe.z) > 0.05; };
+      const run = (tx, tz, secs) => { foe.ai.goal = 'hold'; foe.ai.think = 999; foe.ai.wp = { x: tx, z: tz }; foe.ai.path = null; foe.ai.trueWp = null; foe.rootT = 0; foe.chan = null; let k = 0, bad = 0; for (; k < secs * 30; k++) { L.steps(1); if (inWall()) bad++; if (!foe.ai.wp) foe.ai.wp = { x: tx, z: tz }; if (Math.hypot(foe.x - tx, foe.z - tz) < 1.0) break; } return { got: Math.hypot(foe.x - tx, foe.z - tz) < 1.3, bad, t: +(k / 30).toFixed(1) }; };
+      L.place(foe, ax, az); const i = run(ix, iz, 40), o = run(ax, az, 40); res.bots[key] = [i.got && o.got && !i.bad && !o.bad, i.t, o.t, i.bad + o.bad]; }
+    foe.ai.think = 0; }
+  return res;
+});
+ok(r25.shan && r25.shop && /كبنك الدكان/.test(r25.kepLabel) && r25.stilt && r25.silo && r25.falcon && Object.values(r25.bots).every((q) => q === 'none' || q[0]),
+  `(25) بنايات المناطق: شناشيل للطابق الثاني ${r25.shan ? '✓' : '✗'}، دكان «${r25.kepLabel}» ${r25.shop ? '✓' : '✗'}، كوخ الركائز ${r25.stilt ? '✓' : '✗'}، السايلو ${r25.silo ? '✓' : '✗'} (${r25.siloY} م)، برج الصقّار ${r25.falcon ? '✓' : '✗'}، الروبوت ${JSON.stringify(r25.bots)}`);
+
+// (26) 🚡 التلفريك: تركب من المحطة التحتانية، دقيقة بالهوا (مكشوف: تنضرب)، وتنزل بساحة الچنار؛ ومن الساحة للقمة
+const r26 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, G0 = W.G, h = W.S.hero, me = X.P[0], C = G0.CABLE; if (!C) return { skip: true };
+  L.reset(); X.t = 600; const frozen = X.P.filter((p) => p.bot && p.ai); for (const p of frozen) { p.ai.think = 999; p.ai.goal = 'hold'; p.ai.wp = null; p.chan = null; } // (الباقين واكفين: ما أحد يفوز بنص الفحص)
+  const e = C.legs[0].ends[0]; L.me(e.x + 1.2, e.z + 1.0, 0); L.steps(2); const n = W.match.near(), label = n ? n.label : ''; const rode = !!(n && n.id === 'mcable' && W.match.interact('mcable'));
+  L.steps(30 * 25); const mid = { mode: h.mode, air: +(h.y - G0.H(h.x, h.z)).toFixed(1), p0: me.mode };
+  // مكشوف: بالسباق حالته «يمشي» (الكل يشوفه ويضربه)
+  L.steps(30 * 45); const P = G0.M.plaza, end = { mode: h.mode, d: Math.round(Math.hypot(h.x - P.x, h.z - P.z)), y: +(h.y - P.y).toFixed(1) };
+  // من الساحة للقمة
+  const e1 = C.legs[1].ends[0]; L.me(e1.x + 1.2, e1.z + 0.6, 0); L.steps(2); const n1 = W.match.near(); const rode1 = !!(n1 && n1.id === 'mcable' && W.match.interact('mcable')); L.steps(30 * 70);
+  const top = { mode: h.mode, d: Math.round(Math.hypot(h.x - G0.M.x, h.z - G0.M.z)), y: Math.round(h.y - G0.M.HS) };
+  for (const p of frozen) p.ai.think = 0;
+  return { label, rode, mid, end, rode1, top, pylons: C.legs.map((l) => l.pts.length - 2), over: X.over };
+});
+ok(!r26.skip && r26.rode && /التلفريك/.test(r26.label) && r26.mid.mode === 'cable' && r26.mid.air > 8 && r26.mid.p0 === 'walk' && r26.end.mode === 'walk' && r26.end.d < 40 && Math.abs(r26.end.y) < 1 && r26.rode1 && r26.top.d < 40 && Math.abs(r26.top.y) < 3,
+  `(26) التلفريك: «${r26.label}» ✓، بالهوا ${r26.mid.air} م (مكشوف) ✓، ينزل بالساحة (${r26.end.d} م) ✓، والساحة ← القمة ✓ — أعمدة ${JSON.stringify(r26.pylons)}`);
 
 // (14) حماية الهبوط: 5 ث ما تنضرب
 const r14 = await G(() => {
