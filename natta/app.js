@@ -1288,6 +1288,12 @@
       case 'mKicked': if (a[0] === me) banner('✨', 'الشعاع طردك!', 'عقدكم ناقص… انزل بالمظلة 🪂', '', 2600); break;
       case 'mRopeFall': if (a[0] === me) banner('🪂', 'وگعت من الشعاع!', 'طاحت أغراضك تحت', '', 2400); break;
       case 'mGuarded': if (a[0] === me) toast('🛡️ حرس أبو جاسم: ممنوع الضرب يم الشعاع', 1800); break;
+      case 'mGuardKick': banner('🛡️', 'حرس أبو جاسم طلّعك', 'عقدكم ناقص — ما تگدر تبقى يم الشعاع', '', 2400); break;
+      case 'mGuardCar': toast('🛡️ السيارات ممنوعة يم الشعاع — نزلت', 2000); break;
+      case 'mFlareCD': toast(`🎆 شعلتكم فشلت… تگدرون تطلقون وحدة ثانية بعد ${a[0]} ث`, 2200); break;
+      case 'mFlareBad': toast('🎆 هنا ما يصلح للشعلة (ماي أو جرف) — روح لأرض مستوية', 2200); break;
+      case 'mBeamWind': toast('🌬️ ريح الشعاع تدفعك بعيد — ما تنزل يم شعاع شغّال', 2000); break;
+      case 'mBagChan': Sfx.whoosh(); break;
       case 'mTool': { const T = self.NattaWorld3D.TOOLS[a[0]]; toast(`🧰 أخذت ${T.icon} ${T.name}`, 1800); Sfx.coin(); break; }
       case 'mLocked': toast(`🎆 الشعلات تنفتح بالدقيقة ${self.NattaWorld3D.MT.FLARES / 60} (باقي ${Math.ceil(a[0] / 60)} د)`, 2000); break;
       case 'mDockHint': toast('⛰️ الجزيرة راسية فوك القمة — اطلع ووگف بالشعاع ✨', 2200); break;
@@ -1724,6 +1730,7 @@
     $('lbOptsTxt').textContent = `${MP.ride === 'all' ? 'كلنا نصعد' : 'بس الحامل يصعد'} · ${T[MP.time]} · ${Wt[MP.weather]}`;
     $('lbModeTxt').textContent = { solo: 'فردي · 100 فريق', duo: 'ثنائي · 50 فريق', squad: 'رباعي · 25 فريق' }[MP.mode];
     $('a2hs').hidden = !(isIOS && !standalone && !save.a2hs);
+    $('setA2hs').hidden = !(isIOS && !standalone);
     $('setSnd').classList.toggle('on', !!save.sound); $('setMus').classList.toggle('on', !!(save.music && save.sound)); $('setName').value = save.name || '';
     setNews();
   }
@@ -1774,6 +1781,46 @@
   $('setMus').onclick = () => { Sfx.init(); save.music = !save.music; if (save.music) save.sound = true; persist(); refreshLobby(); Sfx.click(); };
   $('setName').addEventListener('change', () => { save.name = $('setName').value.trim().slice(0, 18); persist(); refreshLobby(); });
   $('a2hsX').onclick = () => { save.a2hs = true; persist(); refreshLobby(); };
+  // ---------------------------------------------------------------- 💾 الحفظ الآمن والتحديثات
+  // سفاري يمسح بيانات المواقع اللي ما تنفتح 7 أيام (التطبيق المثبّت بالشاشة الرئيسية إله عدّاد خاص)، فنطلب حفظ دائم ونعطي كود نسخة احتياطية
+  let askedPersist = false;
+  function askPersist() { if (askedPersist) return; askedPersist = true; try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* قديم */ } }
+  document.addEventListener('pointerdown', askPersist, { once: true, capture: true });
+  function sum32(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+  function backupCode() {
+    const o = {}; for (const k in save) if (k !== 'ws' && save[k] != null) o[k] = save[k]; // كل التقدّم (عدا الرحلة المفتوحة)
+    const j = JSON.stringify(o), b = btoa(unescape(encodeURIComponent(j))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return 'SAMA1.' + b + '.' + sum32(j);
+  }
+  function readBackup(code) {
+    const m = String(code || '').trim().match(/^SAMA1\.([A-Za-z0-9_-]+)\.([0-9a-z]+)$/); if (!m) return null;
+    try { const b = m[1].replace(/-/g, '+').replace(/_/g, '/'), j = decodeURIComponent(escape(atob(b + '==='.slice((b.length + 3) % 4)))); if (sum32(j) !== m[2]) return null; const o = JSON.parse(j); return o && typeof o === 'object' ? o : null; } catch (e) { return null; }
+  }
+  $('bkCopy').onclick = async () => {
+    Sfx.click(); const code = backupCode(); let done = false;
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(code); done = true; } } catch (e) { /* ممنوع */ }
+    if (!done) { try { window.prompt('انسخ الكود واحتفظ بيه:', code); done = true; } catch (e) { /* */ } }
+    toast(done ? '💾 انسخ الكود — احفظه برسالة لنفسك' : '💾 ما گدرت أنسخ — جرّب مرة ثانية', 2600);
+  };
+  $('bkLoad').onclick = () => {
+    Sfx.click(); let code = null; try { code = window.prompt('الصق كود النسخة الاحتياطية:'); } catch (e) { /* */ } if (!code) return;
+    const o = readBackup(code); if (!o) { toast('❌ الكود مو صحيح', 2200); return; }
+    // ندمج بلا ما نخسر شي: الأكثر فلوس وأحسن نتيجة، والشخصيات كلها
+    for (const k in o) { if (k === 'ws') continue; const a = save[k], b = o[k];
+      if (typeof b === 'number' && typeof a === 'number') save[k] = Math.max(a, b); // الأكثر (فلوس، نتائج، عدّادات)
+      else if (Array.isArray(b)) save[k] = [...new Set([...(Array.isArray(a) ? a : []), ...b])]; // الشخصيات والأدوات كلها
+      else if (b && typeof b === 'object' && a && typeof a === 'object') save[k] = Object.assign({}, b, a);
+      else if (a == null || a === false || a === DEF[k]) save[k] = b; }
+    persist(); refreshLobby(); toast('✅ رجعت النسخة الاحتياطية', 2400);
+  };
+  // 🔢 النسخة ورسالة «اكو تحديث»: نقرا رقم النسخة من sw.js وننتبه إذا تغيّر وإنت فاتح اللعبة
+  let VER = null;
+  async function readVer() { try { const r = await fetch('sw.js', { cache: 'no-store' }); if (!r.ok) return null; const m = (await r.text()).match(/natta-([0-9a-f]{6,})/); return m ? m[1] : null; } catch (e) { return null; } }
+  readVer().then((v) => { VER = v; $('setVer').textContent = `🔢 النسخة: ${v ? v.slice(0, 7) : 'بدون انترنت'}`; });
+  async function checkUpdate() { if (!VER || document.hidden) return; const v = await readVer(); if (v && v !== VER) $('updBar').hidden = false; }
+  setInterval(checkUpdate, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+  $('updBar').onclick = () => { Sfx.click(); try { if (WS) saveWorld(); persist(); } catch (e) { /* */ } location.reload(); };
   function buildWard() {
     $('wardGrid').innerHTML = WARD.map((w) => { const o = owns(w.id), on = (save.skin || 'green') === w.id, O = (self.NattaWorld3D && self.NattaWorld3D.OUTFITS || {})[w.id] || {};
       const sw = O.shirt === 'rainbow' ? 'linear-gradient(135deg,#ff5e5e,#ffd23f,#5bd16b,#3aa0ff,#a35bff)' : O.shirt || '#888';

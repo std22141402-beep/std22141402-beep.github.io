@@ -934,5 +934,11 @@ export function createSim(G, opts = {}) {
   /** ⚔️ الجولة: تركب أي بكب من بكبات الجولة (السيارة الفيزيائية تنتقل لمكانه) */
   function useCarAt(x, z, yaw) { VEH.place(x, z, yaw); car.sleep = false; car.home = { x, z, yaw }; const h = S.hero; if (h.mode === 'walk' && !h.air) return startEnter(h); return false; }
   function parkCar(x, z, yaw) { VEH.place(x, z, yaw); Object.assign(car, { driven: false, engine: false, door: 0 }); }
-  return { S, ents, beasts, gz, merchant, enterSky, forceJump, useCarAt, parkCar, car, loadContract, contractTarget, cDone, fireFlare, boardBasket, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
+  /** ⚔️ ينزّل البطل من البكي فوراً (وگعة بالجولة، أو دخل حرس الشعاع بالسيارة) — البكي يبقى بمكانه */
+  function kickOut() {
+    const h = S.hero; if (!h || (h.mode !== 'drive' && h.mode !== 'getin' && h.mode !== 'getout')) return false;
+    car.driven = false; car.engine = false; const d = doorWorld();
+    Object.assign(h, { mode: 'walk', x: d.x, z: d.z, y: G.H(d.x, d.z), vx: 0, vz: 0, vy: 0, air: false, drive: 0, speed: 0 }); emit('carDoor'); emit('carOff'); return true;
+  }
+  return { S, ents, beasts, gz, merchant, enterSky, forceJump, useCarAt, parkCar, kickOut, car, loadContract, contractTarget, cDone, fireFlare, boardBasket, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
 }

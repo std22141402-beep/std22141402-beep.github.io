@@ -144,8 +144,9 @@ export function createMatchView({ scene, G, sim }) {
     let pk = 0; for (const pg of X.pings || []) { if (X.t - pg.t > 15) continue; const s1 = getIcon(ic++); s1.visible = true; s1.material = icon(pg.icon); const d = Math.hypot(pg.x - cx, pg.z - cz); s1.position.set(pg.x, pg.y + 3 + Math.sin(t * 4) * 0.2, pg.z); s1.scale.setScalar(1.2 + d / 30); pk++; }
     for (; ic < iconPool.length; ic++) iconPool[ic].visible = false;
     // 👁️ عين أبو جاسم: الحاملين ينكشفون (عمود أحمر)
-    while (eyeCols.length < ((X.eye && X.eye.marks.length) || 0)) { const m = new Mesh(new CylinderGeometry(0.6, 0.6, 1, 8, 1, true), new MeshBasicMaterial({ color: '#FF3B3B', transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false })); root.add(m); eyeCols.push(m); }
-    eyeCols.forEach((m, k) => { const mk = X.eye && X.eye.marks[k]; m.visible = !!mk && mk.team !== 0; if (!m.visible) return; const q = P[mk.i]; m.position.set(q.x, q.y + 150, q.z); m.scale.set(mk.legend ? 1.6 : 1, 300, mk.legend ? 1.6 : 1); m.material.color.set(mk.legend ? '#FFC300' : '#FF3B3B'); });
+    const MK = X.marks || (X.eye && X.eye.marks) || []; // 👁️ العين + (12) حامل الأسطوري الزايد
+    while (eyeCols.length < MK.length) { const m = new Mesh(new CylinderGeometry(0.6, 0.6, 1, 8, 1, true), new MeshBasicMaterial({ color: '#FF3B3B', transparent: true, opacity: 0.4, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false })); root.add(m); eyeCols.push(m); }
+    eyeCols.forEach((m, k) => { const mk = MK[k]; m.visible = !!mk && mk.team !== 0; if (!m.visible) return; const q = P[mk.i]; m.position.set(q.x, q.y + 150, q.z); m.scale.set(mk.legend ? 1.6 : 1, 300, mk.legend ? 1.6 : 1); m.material.color.set(mk.legend ? '#FFC300' : '#FF3B3B'); });
     // 🪤 الفخاخ: تشوف فخاخ فريقك، وفخ العدو بس إذا قربت (2.5 م) — تدقيق
     while (traps.length < X.traps.length) { const m = trapMesh.clone(); root.add(m); traps.push(m); }
     const me = P[0]; traps.forEach((m, k) => { const tr = X.traps[k]; m.visible = !!tr && (tr.team === 0 || Math.hypot(tr.x - me.x, tr.z - me.z) < 2.5); if (tr) m.position.set(tr.x, tr.y + 0.03, tr.z); });

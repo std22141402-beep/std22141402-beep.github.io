@@ -136,7 +136,7 @@ export function contractPay(c) {
  * يولّد الأغراض بأماكنها الحقيقية (حسب الطريقة: عش بالعالي، صدف بالساحل، صيد يم الماي…)
  * copies: كم نسخة من كل غرض (بالوضع الفردي: ضعف الحاجة؛ بالتنافس: حسب الندرة — الأسطوري 3 قطع بس)
  */
-export function spawnContract(G, c, seed, copies = (o, need) => (o.tier === 3 ? 1 : o.tier === 2 ? 2 : need * 2), spread = 0.85, centers = null, gap = 22, primary = false) {
+export function spawnContract(G, c, seed, copies = (o, need) => (o.tier === 3 ? 1 : o.tier === 2 ? 2 : need * 2), spread = 0.85, centers = null, gap = 22, primary = false, ok = null) {
   const R = rng(seed * 40503 + 17), I = G.I, SEA = G.SEA, out = [];
   const near = (x, z, r) => out.some((p) => Math.hypot(p.x - x, p.z - z) < r);
   for (const q of c.orders) {
@@ -157,7 +157,7 @@ export function spawnContract(G, c, seed, copies = (o, need) => (o.tier === 3 ? 
         else if (o.how === 'shore') s = al < 3.5 && I.coastS(x, z) < 40 ? 10 - al : -50; // رمل الساحل
         else if (o.how === 'fish') s = wet ? 10 : al < 3 && I.coastS(x, z) < 25 ? 6 : -40; // حافة ماي
         else s = sl < 0.55 ? 5 - sl * 4 + R() * 3 : -20; // أرض مستوية (مخفية شوية)
-        if (s > bs) { bs = s; best = { x, z, y }; }
+        if (s > bs && (!ok || ok(x, z))) { bs = s; best = { x, z, y }; } // ok: فحص الوصول (ما تنزل قطعة بمكان ما ينوصل)
       }
       if (best) out.push({ ...best, order: o.id, tier: o.tier, how: o.how, taken: false });
     }

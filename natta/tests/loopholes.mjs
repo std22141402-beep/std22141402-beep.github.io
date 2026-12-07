@@ -1,0 +1,244 @@
+// 🔒 فحص سد الثغرات (الدراسة: قسم «الثغرات») — كل ثغرة إلها فحص يثبت إنها انسدّت
+// التشغيل: node natta/tests/loopholes.mjs
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const SHOTS = '/tmp/natta-loop';
+fs.mkdirSync(SHOTS, { recursive: true });
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(ROOT, p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
+  fs.createReadStream(f).pipe(res);
+});
+await new Promise((r) => server.listen(0, r));
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push('pageerror: ' + e.message + ' @ ' + String(e.stack || '').split('\n').slice(1, 3).join(' ')));
+page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404/.test(m.text())) errors.push('console: ' + m.text()); });
+await page.addInitScript(() => { window.__noSky = true;  window.__r3dPR = 1; window.__seed = 7; if (!localStorage.getItem('natta.v1')) localStorage.setItem('natta.v1', JSON.stringify({ tut: true, coins: 40, best: 3000, games: 9 })); });
+
+let fails = 0;
+let errSeen = 0;
+const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails++; if (errors.length > errSeen) { console.log('    ⚠️ خطأ بالصفحة بهالخطوة: ' + errors.slice(errSeen, errSeen + 2).join(' | ').slice(0, 300)); errSeen = errors.length; } };
+const shot = (n) => page.screenshot({ path: `${SHOTS}/${n}.png` });
+const wait = (ms) => page.waitForTimeout(ms);
+const G = (fn, a) => page.evaluate(fn, a);
+const until = async (fn, ms = 20000, a) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await G(fn, a)) return true; await wait(60); } return false; };
+// المتصفح الوهمي يرسم بالمعالج (~2 لقطة بالثانية)، فنسرّع وقت اللعبة بالخطوات اللي تعتمد على الوقت
+const fast = (k) => G((k) => { window.__timeScale = k; }, k);
+const H = () => G(() => { const h = window.__natta.WD.S.hero; return { x: h.x, y: h.y, z: h.z, hp: h.hp, air: h.air, mode: h.mode }; });
+const put = (x, z, extra = {}) => G(([x, z, extra]) => { const W = window.__natta.WD, h = W.S.hero; Object.assign(h, { x, z, y: W.G.H(x, z), air: false, vx: 0, vz: 0, vy: 0, stun: 0, mode: 'walk', surf: null }, extra); W.cam.init = false; }, [x, z, extra]);
+
+await page.goto(`http://localhost:${server.address().port}/natta/`);
+await wait(500);
+ok(await until(() => window.__natta.r3State === 'ready', 30000), 'ملف العالم نزل');
+await page.tap('#lbMode [data-v="squad"]', { force: true }); await page.tap('#lbOpts', { force: true }); await wait(150);
+await G(() => { window.__mseed = 4242; }); await page.tap('#lbPanel [data-k="weather"] [data-v="clear"]', { force: true }); await page.tap('#lbPanel [data-k="time"] [data-v="day"]', { force: true }); await page.tap('#lbPanelX', { force: true });
+await page.tap('#lbStart', { force: true });
+ok(await until(() => window.__natta.state === 'world' && window.__natta.WD.S.match, 60000), 'السباق بدا');
+await fast(1e-6);
+// الكل ينزل (3 دقايق لعب) حتى نشتغل على أرض
+await G(() => { const W = window.__natta.WD; for (let n = 0; n < 30 * 200; n++) W.step(1 / 30, {}); });
+
+// أدوات بالصفحة
+await G(() => {
+  const W = window.__natta.WD, X = W.match.X, G0 = W.G;
+  const L = window.__lh = {};
+  L.flat = (x0, z0) => { for (let k = 0; k < 4000; k++) { const a = k * 2.399, r = 5 + k * 0.6, x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r, y = G0.H(x, z); if (y - G0.SEA < 1 || G0.water(x, z, y + 0.05) || G0.slope(x, z) > 0.12 || G0.I.reserved(x, z)) continue; const [cx, cz] = G0.collide(x, z, 4); if (Math.hypot(cx - x, cz - z) > 0.01) continue; let ok = true; for (let j = 0; j < 8; j++) { const b = j * Math.PI / 4; if (Math.abs(G0.H(x + Math.cos(b) * 12, z + Math.sin(b) * 12) - y) > 1) ok = false; } if (ok) return { x, z }; } return null; };
+  L.full = (p) => { p.bag = {}; for (const q of X.c.orders) p.bag[q.id] = q.need; };
+  L.place = (p, x, z) => { p.x = x; p.z = z; p.y = G0.H(x, z); p.mode = 'walk'; if (p.ai) { p.ai.wp = null; p.ai.goal = 'hold'; p.ai.think = 999; } };
+  L.steps = (n, dt = 1 / 30) => { const ev = []; for (let k = 0; k < n; k++) for (const e of W.step(dt, {})) ev.push(e); return ev; };
+  L.me = (x, z, face = 0) => { const h = W.S.hero, me = X.P[0], y = G0.H(x, z); Object.assign(h, { mode: 'walk', x, z, y: y + 0.05, air: false, vx: 0, vz: 0, vy: 0, face, speed: 0 }); Object.assign(me, { mode: 'walk', x, z, y: y + 0.05, face, landT: 0, cd: 0, speed: 0 }); };
+  L.basket = (st, x, z, team, extra = {}) => { const gy = G0.H(x, z), SKY = G0.SKY, hoverY = gy + SKY.BOTTOM + 60; X.basket = Object.assign({ st, x, z, gy, hoverY, by: gy, t: 1, team, riders: [], v: 20 }, extra); Object.assign(SKY.live, { on: true, x, z, y: hoverY, vx: 0, vz: 0, vy: 0 }); return X.basket; };
+  L.reset = () => { X.basket = null; X.flares = []; for (const T of X.teams) { T.flare = null; T.flareCD = 0; } for (const p of X.P) { p.rider = false; if (p.mode === 'rope') p.mode = 'walk'; } };
+});
+
+// (1) السايق ينضرب إذا السيارة واكفة، وينزل بالوگعة
+const r1 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, h = W.S.hero, me = X.P[0];
+  const sp = L.flat(X.cars[3].x, X.cars[3].z); const c = X.cars[3]; Object.assign(c, { x: sp.x, z: sp.z, y: W.G.H(sp.x, sp.z), v: 0, driver: -1, yaw: 0 });
+  const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); foe.mode = 'drive'; foe.car = c.i; c.driver = foe.i; foe.x = c.x; foe.z = c.z; foe.y = c.y + 0.6; foe.knocks = 0; foe.bal = 100; foe.ai.think = 999; foe.ai.drive = { wp: null, stuck: 0 };
+  L.me(c.x - 1.6, c.z, 0); foe.landT = 0;
+  c.v = 9; let fast = 0; for (let k = 0; k < 4; k++) { L.me(c.x - 1.6, c.z, 0); W.match.attack(); if (foe.bal < 100) fast++; }
+  c.v = 0; let hits = 0; for (let k = 0; k < 12 && foe.mode === 'drive'; k++) { L.me(c.x - 1.6, c.z, 0); foe.x = c.x; foe.z = c.z; if (W.match.attack()) hits++; foe.hitT = 0; }
+  return { fast, hits, mode: foe.mode, driver: c.driver };
+});
+ok(r1.fast === 0 && r1.hits >= 1 && r1.mode === 'down' && r1.driver === -1, `(1) السايق: ما ينضرب والسيارة ماشية، وينضرب لمن توگف (${r1.hits} ضربات) ويطيح منها`);
+
+// (2) الجزيرة ما تنحجز أكثر من دقيقة، والشعلة الفاشلة تنتظر 90 ث
+const r2 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, M = W.match; L.reset();
+  X.t = Math.max(X.t, 1000); const T = X.teams[0], sp = L.flat(X.P[5].x, X.P[5].z);
+  for (const i of T.members) X.P[i].bag = {}; L.full(X.P[0]); L.me(sp.x + 40, sp.z); // الفريق كامل (والحامل بعيد شوية، ما يركب)
+  const far = X.P[T.members[1]]; far.bag = { [X.c.orders[0].id]: 1 }; L.place(far, sp.x + 900, sp.z); far.mode = 'walk'; // زميل بالطريق (en route)
+  L.basket('wait', sp.x, sp.z, 0, { t: 0 }); T.flare = { team: 0, x: sp.x, z: sp.z, t: X.t };
+  const t0 = X.t; let gone = null; for (let k = 0; k < 30 * 130 && gone == null; k++) { far.x = sp.x + 900; L.me(sp.x + 40, sp.z); for (const e of W.step(1 / 30, {})) if (e[0] === 'mBasketGone' || e[0] === 'mFlareLost') gone = X.t - t0; if (!X.basket || X.basket.st === 'retract') gone = gone ?? X.t - t0; }
+  const cd = (T.flareCD || 0) - X.t;
+  L.me(sp.x, sp.z); T.flare = null; X.basket = null;
+  const ev = []; ev.push(...(M.fire() ? ['fired'] : [])); ev.push(...L.steps(1).map((e) => e[0]));
+  return { gone, cd: Math.round(cd), refused: !ev.includes('fired') && ev.includes('mFlareCD') };
+});
+ok(r2.gone != null && r2.gone <= 62 && r2.cd >= 85 && r2.refused, `(2) الجزيرة تركت الشعلة بعد ${r2.gone && r2.gone.toFixed(0)} ث (حد 60)، والفريق ينتظر ${r2.cd} ث قبل شعلة ثانية`);
+
+// (3) الأول بالشعلة هو الأول بالدور (مو الأقرب)
+const r3 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, SKY = W.G.SKY; L.reset();
+  const live = SKY.live; const a = L.flat(live.x + 2500, live.z), b = L.flat(live.x + 300, live.z) || L.flat(live.x, live.z + 300);
+  X.flares = [{ team: 3, x: b.x, z: b.z, gy: W.G.H(b.x, b.z), t: X.t }, { team: 2, x: a.x, z: a.z, gy: W.G.H(a.x, a.z), t: X.t - 30 }]; X.teams[2].flare = X.flares[1]; X.teams[3].flare = X.flares[0];
+  L.steps(2); return { team: X.basket && X.basket.team };
+});
+ok(r3.team === 2, `(3) الجزيرة راحت لأول شعلة انطلقت (الفريق ${r3.team})، مو الأقرب`);
+
+// (4) الشعلة بالماي تنرفض، ويم الجرف تنتقل لأرض مستوية
+const r4 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, M = W.match, G0 = W.G, h = W.S.hero, me = X.P[0]; L.reset(); X.t = Math.max(X.t, 1000);
+  let sea = null; for (let k = 0; k < 400 && !sea; k++) { const a = k * 0.7, r = G0.HALF * 0.97, x = Math.cos(a) * r, z = Math.sin(a) * r, y = G0.H(x, z); if (y < G0.SEA - 3) sea = { x, z }; }
+  L.full(me); me.lastAct = X.t; L.me(sea.x, sea.z); h.y = G0.SEA; me.y = G0.SEA;
+  const ev = L.steps(1).map((e) => e[0]); L.me(sea.x, sea.z); h.y = G0.SEA; me.y = G0.SEA; const why = { mode: me.mode, comp: M.teamComplete(0), dock: X.dock, cd: X.teams[0].flareCD, t: Math.round(X.t), won: X.teams[0].won }; const okSea = !M.fire() && !X.teams[0].flare;
+  const ev2 = L.steps(1).map((e) => e[0]);
+  // جرف: نقطة ميلها عالي على الجبل
+  let cliff = null; for (let k = 0; k < 3000 && !cliff; k++) { const a = k * 2.399, r = 300 + (k % 900), x = G0.M.x + Math.cos(a) * r, z = G0.M.z + Math.sin(a) * r; if (G0.slope(x, z) > 1.2) cliff = { x, z }; }
+  L.me(cliff.x, cliff.z); X.teams[0].flareCD = 0;
+  const fired = M.fire(); const f = X.teams[0].flare;
+  const flat = f ? G0.slope(f.x, f.z) : null, moved = f ? Math.hypot(f.x - cliff.x, f.z - cliff.z) : null;
+  X.teams[0].flare = null; X.flares = [];
+  return { why, okSea, bad: ev2.includes('mFlareBad') || ev.includes('mFlareBad'), fired, flat, moved, cliffSl: G0.slope(cliff.x, cliff.z) };
+});
+ok(r4.okSea && r4.bad, '(4) الشعلة بالماي تنرفض ' + (r4.okSea && r4.bad ? '' : JSON.stringify(r4)));
+ok(!r4.fired || (r4.flat < 0.5 && r4.moved <= 31), `(4) يم الجرف (ميل ${r4.cliffSl.toFixed(1)}): ${r4.fired ? `الشعلة انتقلت ${r4.moved.toFixed(0)} م لأرض ميلها ${r4.flat.toFixed(2)}` : 'ماكو أرض مستوية قريبة فانرفضت'}`);
+
+// (5) ريح الشعاع: ماكو نزول ضمن 300 م من شعاع شغّال
+const r5 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh; L.reset();
+  const sp = L.flat(0, 1200) || L.flat(1200, 0); L.basket('wait', sp.x, sp.z, 9); X.teams[9].flare = { x: sp.x, z: sp.z, t: X.t };
+  const b = X.P.find((p) => p.bot && p.team !== 9 && p.mode === 'walk'); b.mode = 'glide'; b.x = sp.x + 60; b.z = sp.z; b.y = W.G.H(sp.x, sp.z) + 150; b.vx = b.vz = 0; b.vy = -3; b.ai.land = { x: sp.x + 20, z: sp.z };
+  let land = null; for (let k = 0; k < 30 * 80 && b.mode === 'glide'; k++) { X.basket.t = 1; X.basket.st = 'wait'; W.step(1 / 30, {}); } land = Math.hypot(b.x - sp.x, b.z - sp.z);
+  X.basket = null; X.teams[9].flare = null; return { land, mode: b.mode };
+});
+ok(r5.land >= 295, `(5) الآلي اللي نازل يم الشعاع نزل على بعد ${r5.land.toFixed(0)} م (حد 300)`);
+
+// (6) الحرس يطلّع اللي عقده ناقص بعد 5 ث
+const r6 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh; L.reset();
+  const sp = L.flat(-1200, 300) || L.flat(300, -1200); L.basket('wait', sp.x, sp.z, 11); X.teams[11].flare = { x: sp.x, z: sp.z, t: X.t };
+  const foe = X.P.find((p) => p.bot && p.team !== 11 && p.team !== 0 && p.mode === 'walk' && !X.teams[p.team].won); for (const i of X.teams[foe.team].members) X.P[i].bag = {}; L.place(foe, sp.x + 4, sp.z); foe.rootT = 99;
+  const d0 = Math.hypot(foe.x - sp.x, foe.z - sp.z); let d3 = null; for (let k = 0; k < 30 * 7; k++) { X.basket.t = 1; foe.x = foe.x; W.step(1 / 30, {}); if (k === 30 * 3) d3 = Math.hypot(foe.x - sp.x, foe.z - sp.z); }
+  const d7 = Math.hypot(foe.x - sp.x, foe.z - sp.z), dbg = { st: X.basket && X.basket.st, comp: W.match.teamComplete(foe.team), mode: foe.mode, g: foe.guardT, dy: foe.y - X.basket.gy }; foe.rootT = 0; X.basket = null; X.teams[11].flare = null; return { d0, d3, d7, dbg };
+});
+ok(r6.d3 < 9 && r6.d7 >= 9, `(6) العدو الناقص يم الشعاع: بعد 3 ث بعده ${r6.d3.toFixed(1)} م، وبعد 7 ث انطرد لـ ${r6.d7.toFixed(1)} م ${r6.d7 < 9 ? JSON.stringify(r6.dbg) : ''}`);
+
+// (8) الرجعة تطول ويّا كل طردة، وبعد الدقيقة 30 ماكو رجعة
+const r8b = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, h = W.S.hero, me = X.P[0]; L.reset();
+  const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk' && !X.teams[p.team].won); foe.landT = 0; foe.rootT = 99;
+  const res = [];
+  const sp = L.flat(h.x, h.z);
+  const outOnce = () => { foe.knocks = 2; foe.mode = 'walk'; foe.bal = 1; L.me(sp.x, sp.z, 0); L.place(foe, sp.x + 1.2, sp.z); foe.rootT = 99; foe.landT = 0; W.match.attack(); res.push(foe.mode === 'out' ? (isFinite(foe.outT) ? foe.outT : null) : 'no:' + foe.mode); };
+  X.t = 1200; foe.outs = 0; outOnce(); outOnce(); X.t = 1810; outOnce();
+  foe.mode = 'walk'; foe.outT = 0; foe.rootT = 0; return res;
+});
+ok(r8b[0] === 40 && r8b[1] === 60 && r8b[2] === null, `(8) الرجعة: أول طردة ${r8b[0]} ث، الثانية ${r8b[1]} ث، وبعد الدقيقة 30 ${r8b[2] === null ? 'ماكو رجعة' : r8b[2]}`);
+
+// (9) الغائب: بعد دقيقتين بلا حركة أغراضه تطيح
+const r9 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh; L.reset();
+  const b = X.P.find((p) => p.bot && p.mode === 'walk' && !X.teams[p.team].won && !X.teams[p.team].flare); let iso = null; for (let k = 0; k < 60 && !iso; k++) { const q = L.flat((k * 977) % 5000 - 2500, (k * 571) % 5000 - 2500); if (q && X.P.every((o) => o === b || o.mode !== 'walk' || Math.hypot(o.x - q.x, o.z - q.z) > 250)) iso = q; } if (iso) L.place(b, iso.x, iso.z); // بعيد عن الكل (محد يضربه)
+  b.bag = { [X.c.orders[0].id]: 2 }; b.rootT = 999; b.ai.think = 1e9; b.ai.goal = 'search'; b.ai.wp = { x: b.x + 50, z: b.z }; b.lastAct = X.t - 115;
+  const n0 = X.bags.length; L.steps(30 * 3); const mid = X.bags.length, kept = Object.keys(b.bag).length > 0; b.lastAct = X.t - 130; const ev = L.steps(30 * 2); const after = X.bags.length + (ev.some((e) => e[0] === 'mAnn' && /وگف عن اللعب/.test(e[2])) ? 1 : 0); b.rootT = 0;
+  return { early: kept, dropped: after > mid, bag: Object.keys(b.bag).length, dbg: { goal: b.ai.goal, mode: b.mode, la: Math.round(X.t - b.lastAct), fl: !!X.teams[b.team].flare, n0, mid, after } };
+});
+const r9h = await G(() => { // اللاعب واكف بس يلمس الشاشة (يدوّر الكاميرا): مو غائب
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, me = X.P[0], h = W.S.hero; L.reset();
+  const sp = L.flat(h.x, h.z); L.me(sp.x, sp.z); me.bag = { [X.c.orders[0].id]: 1 }; me.lastAct = X.t;
+  for (let k = 0; k < 30 * 130; k++) W.step(1 / 30, { dyaw: k % 30 === 0 ? 0.01 : 0 }); const kept = Object.keys(me.bag).length > 0;
+  me.bag = {}; return { kept };
+});
+ok(r9h.kept, '(9) اللاعب الواكف اللي يلمس الشاشة (يباوع حواليه) ما تطيح أغراضه');
+ok(r9.early && r9.dropped && r9.bag === 0, '(9) الغائب: قبل دقيقتين ما يصير شي، وبعدها أغراضه تطيح بالگاع ' + (r9.early && r9.dropped && r9.bag === 0 ? '' : JSON.stringify(r9)));
+
+// (10) الكيس الضايع بالبحر يرجع لمنطقته بعد دقيقة
+const r10 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, G0 = W.G;
+  let sea = null; for (let k = 0; k < 400 && !sea; k++) { const a = k * 0.7, r = G0.HALF * 0.97, x = Math.cos(a) * r, z = Math.sin(a) * r; if (G0.H(x, z) < G0.SEA - 3) sea = { x, z }; }
+  const id = X.c.orders[X.c.orders.length - 1].id; const b = { x: sea.x, z: sea.z, y: G0.SEA, items: { [id]: 1 }, from: 3, t: X.t }; X.bags.push(b);
+  L.steps(30 * 50); const still = Math.hypot(b.x - sea.x, b.z - sea.z) < 1; L.steps(30 * 12);
+  const y = G0.H(b.x, b.z), land = y - G0.SEA > 0.5 && !G0.water(b.x, b.z, y + 0.05); const i = X.bags.indexOf(b); if (i >= 0) X.bags.splice(i, 1);
+  return { still, land, d: Math.round(Math.hypot(b.x - sea.x, b.z - sea.z)) };
+});
+ok(r10.still && r10.land, `(10) الكيس بالبحر: بعد 50 ث بعده بمكانه، وبعد دقيقة رجع لليابسة (${r10.d} م)`);
+
+// (11) الآلي ياخذ كيس غريب بثانيتين وكيس فريقه بثانية
+const r11 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh;
+  const b = X.P.find((p) => p.bot && p.mode === 'walk' && !X.teams[p.team].won); const id = X.c.orders[0].id;
+  const run = (from) => { const bag = { x: b.x + 1, z: b.z, y: b.y, items: { [id]: 1 }, from, t: X.t }; X.bags.push(bag); b.chan = null; b.ai.goal = 'bag'; b.ai.bag = bag; b.ai.wp = { x: bag.x, z: bag.z }; b.ai.think = 99; let t = 0; while (X.bags.includes(bag) && t < 5) { W.step(1 / 30, {}); t += 1 / 30; b.ai.think = 99; } return t; };
+  return { foe: run((b.team + 1) % X.teams.length), mine: run(b.team) };
+});
+ok(r11.foe >= 1.9 && r11.mine < r11.foe, `(11) أخذ الكيس: الغريب ${r11.foe.toFixed(1)} ث، وكيس فريقه ${r11.mine.toFixed(1)} ث`);
+
+// (12) فريق شايل أسطوري أكثر من حاجته: الحامل مكشوف دائماً
+const r12 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh;
+  const leg = X.c.orders.find((q) => X.items.some((it) => it.order === q.id && it.tier === 3)); if (!leg) return { skip: true };
+  const T = X.teams.find((t) => !t.won && t.i !== 0); const p = X.P[T.members[0]]; p.mode = 'walk'; p.bag = { [leg.id]: leg.need + 1 };
+  L.steps(40); const has = (X.marks || []).some((m) => m.i === p.i); p.bag = { [leg.id]: leg.need }; L.steps(40); const gone = !(X.marks || []).some((m) => m.i === p.i && m.extra); p.bag = {};
+  return { has, gone };
+});
+ok(r12.skip || (r12.has && r12.gone), `(12) حامل الأسطوري الزايد: مكشوف ${r12.has ? '✓' : '✗'}، ولمن يرجع لحاجته ينطفي ${r12.gone ? '✓' : '✗'}`);
+
+// (13) خط النظر: المقلاع ما يعبر الجدار (بيت بالقرية)، ويضرب لمن ينكشف
+const r13 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, G0 = W.G, me = X.P[0];
+  const hs = G0.I.sites.filter((s) => s.kind === 'house');
+  for (const hsx of hs) {
+    const w = (hsx.w || 6) / 2 + 2.2; const ax = hsx.x - w, bx = hsx.x + w, z = hsx.z;
+    const [c1x, c1z] = G0.collide(ax, z, 0.4), [c2x, c2z] = G0.collide(bx, z, 0.4); if (Math.hypot(c1x - ax, c1z - z) > 0.01 || Math.hypot(c2x - bx, c2z - z) > 0.01) continue;
+    const [cmx, cmz] = G0.collide(hsx.x, z, 0.05); if (Math.hypot(cmx - hsx.x, cmz - z) < 0.01) continue; // نتأكد إن البيت صلب بالنص
+    const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); L.place(foe, bx, z); foe.rootT = 99; foe.landT = 0; foe.bal = 100;
+    L.me(ax, z, 0); me.tools = ['sling']; me.tool = 0; W.match.useTool(); const blocked = foe.bal === 100;
+    L.place(foe, ax - 12, z - 14); foe.rootT = 99; L.me(ax, z, Math.atan2(-14, -12)); me.tools = ['sling']; me.tool = 0; me.cd = 0; W.match.useTool(); const open = foe.bal < 100;
+    foe.rootT = 0; return { blocked, open, d: Math.round(2 * w), fb: foe.bal };
+  }
+  return { skip: true };
+});
+ok(!r13.skip && r13.blocked && r13.open, `(13) المقلاع ما يعبر جدار البيت (${r13.d} م)، ويضرب لمن الهدف مكشوف ${JSON.stringify(r13)}`);
+
+// (14) حماية الهبوط: 5 ث ما تنضرب
+const r14 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, h = W.S.hero, me = X.P[0];
+  const sp = L.flat(h.x, h.z), foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); L.me(sp.x, sp.z, 0); foe.landT = 5; foe.bal = 100; foe.rootT = 99; L.place(foe, sp.x + 1.2, sp.z);
+  const a1 = W.match.attack(); const b1 = foe.bal; foe.landT = 0; L.me(sp.x, sp.z, 0); const a2 = W.match.attack(); foe.rootT = 0; return { a1, b1, a2 };
+});
+ok(!r14.a1 && r14.b1 === 100 && r14.a2, '(14) النازل هسه محمي 5 ث، وبعدها ينضرب');
+
+// (7) النهاية: اللي بنص الشعاع يلحگ يوصل
+const r7 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh; L.reset();
+  const T = X.teams.find((t) => !t.won && t.i !== 0); const p = X.P[T.members[0]]; L.full(p); p.mode = 'rope'; p.rider = true;
+  const sp = L.flat(p.x, p.z); L.basket('lift', sp.x, sp.z, T.i, { kicked: true }); p.x = sp.x; p.z = sp.z;
+  X.t = 2399.5; let overAt = null; for (let k = 0; k < 30 * 20 && !X.over; k++) W.step(1 / 30, {}); overAt = X.t;
+  return { overAt: Math.round(overAt - 2400), won: T.won };
+});
+ok(r7.won > 0 && r7.overAt <= 20, `(7) بالدقيقة 40 كان راكب بنص الشعاع: لحگ ووصل (فريقه فاز) والجولة خلصت بعد ${r7.overAt} ث`);
+
+// 🧭 قطع العقد كلها بأماكن ينوصلها الماشي
+const rr = await G(() => { const W = window.__natta.WD, X = W.match.X; const bad = X.items.filter((it) => !W.G.reachable(it.x, it.z)); return { n: X.items.length, bad: bad.length }; });
+ok(rr.bad === 0, `🧭 قطع العقد: ${rr.n} قطعة، ${rr.bad} منها بمكان ما ينوصل`);
+
+console.log(errors.length ? '  ✗ أخطاء: ' + errors.slice(0, 5).join(' | ') : '  ✓ بلا أخطاء بالصفحة');
+if (errors.length) fails++;
+await browser.close(); server.close();
+console.log(fails ? `✗ ${fails} فشل` : 'كلشي تمام ✅');
+process.exit(fails ? 1 : 0);

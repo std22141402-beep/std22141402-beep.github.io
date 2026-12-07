@@ -21,6 +21,17 @@ export const MT = {
   POT: [10000, 6000, 3500], FLOOR: 0.1, AFK: 180,
   PTS: [1, 3, 6, 10],
   SPECIAL_AT: [1080, 1380], SPECIAL_DUR: 240, SPECIAL_PRIZE: 1000,
+  // 🔒 سد الثغرات (الدراسة: قسم «الثغرات»)
+  WAIT_MAX: 60, FLARE_CD: 90, // (2) الجزيرة ما تنحجز أكثر من دقيقة، والشعلة الفاشلة تنتظر دقيقة ونص
+  GUARD_R: 9, GUARD_KICK: 5, // (6) الحرس يطلّع اللي عقده ناقص بعد 5 ث
+  END_GRACE: 20, // (7) اللي بنص الشعاع يلحگ يوصل (الصعود 16 ث + هامش)
+  OUT_STEPS: [40, 60, 90, 120], FREE_OUT_END: 1800, // (8) الرجعة تطول، وتوگف بالدقيقة 30
+  BEAM_CLEAR: 300, // (5) محد ينزل بالمظلة ضمن 300 م من شعاع شغّال
+  AFK_DROP: 120, // (9) الغائب تطيح أغراضه
+  LOST_BAG: 60, // (10) الكيس الضايع يرجع لمنطقته
+  STEAL: [1, 2], // (11) أخذ الكيس: فريقك ثانية، الغريب ثانيتين
+  LAND_PROT: 5, // (14) حماية الهبوط
+  CAR_HIT_V: 3, // (1) السايق ينضرب إذا السيارة شبه واكفة
 };
 /** أدوات الصراع (تنلگى بصناديق 🧰 بالجزيرة، كل لاعب يشيل 3) */
 export const TOOLS = {
@@ -41,7 +52,28 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+/**
+ * 🧭 قاعدة الوصول (محلية): المكان ينوصل مشي إذا منه نگدر نطلع لمسافة 54 م بخطوات ما يزيد ميلها عن 1.0
+ * (نفس حد الماشي بلا جزمة) — يعني مو رف محبوس بين جروف. المستوي الواضح ينحسب فوراً بلا بحث.
+ */
+export function makeReach(G) {
+  const STEP = 3, RMAX = 54, N = Math.ceil(RMAX / STEP) + 1, W = 2 * N + 1;
+  const seen = new Uint8Array(W * W), hs = new Float32Array(W * W), q = new Int32Array(W * W);
+  return function reachable(x, z) {
+    const y0 = G.H(x, z); let flat = G.slope(x, z) < 0.3;
+    if (flat) for (let k = 0; k < 8 && flat; k++) { const a = k * Math.PI / 4; if (Math.abs(G.H(x + Math.cos(a) * 6, z + Math.sin(a) * 6) - y0) > 3) flat = false; }
+    if (flat) return true;
+    seen.fill(0); let h = 0, t = 0; const c0 = N * W + N; seen[c0] = 1; hs[c0] = y0; q[t++] = c0;
+    while (h < t) { const c = q[h++], ci = c % W - N, cj = Math.floor(c / W) - N;
+      if (Math.hypot(ci, cj) * STEP >= RMAX - STEP) return true;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ni = ci + di, nj = cj + dj; if (Math.abs(ni) > N || Math.abs(nj) > N) continue; const nc = (nj + N) * W + (ni + N); if (seen[nc]) continue;
+        const ny = Math.max(G.H(x + ni * STEP, z + nj * STEP), G.SEA - 0.9); if (Math.abs(ny - hs[c]) > STEP * 1.0) continue; seen[nc] = 1; hs[nc] = ny; q[t++] = nc; } }
+    return false;
+  };
+}
+
 export function createMatch(G, sim) {
+  if (!G.reachable) G.reachable = makeReach(G);
   const S = sim.S, SKY = G.SKY, M = G.M;
   let ev = [];
   const emit = (e) => ev.push(e);
@@ -58,7 +90,7 @@ export function createMatch(G, sim) {
     // الندرة تحدد الكمية بالجزيرة: العادي يكفي ~10 فرق، النادر ~6، الملحمي 5 قطع، الأسطوري 3 قطع بس
     // الوفرة: العادي يكفي كل الفرق تقريباً، النادر ~نصهم، الملحمي 5 قطع، الأسطوري 3 بس ⇒ الصراع على الأندر
     const nT0 = Math.floor(100 / size), copies = (ord, need) => (ord.tier === 3 ? 3 : ord.tier === 2 ? Math.min(14, Math.ceil(nT0 * 0.5)) : need * Math.min(26, nT0)); // الأسطوري وحده النادر الحقيقي (3 قطع = 3 فايزين)
-    const items = spawnContract(G, c, seed, copies, 0.85, null, 9, false); // متفرّقة بكل مناطق الطلب: يحتاج بحث وتخطيط // بقلب المنطقة الأساسية لكل طلب (بؤر صراع، والعقد يبقى متقارب)
+    const items = spawnContract(G, c, seed, copies, 0.85, null, 9, false, G.reachable); // متفرّقة بكل مناطق الطلب: يحتاج بحث وتخطيط // بقلب المنطقة الأساسية لكل طلب (بؤر صراع، والعقد يبقى متقارب)
     // 🧰 صناديق أدوات متفرّقة
     const crates = []; { const RR = rng(seed ^ 0x5bd1); for (let k = 0; k < 140 && crates.length < 90; k++) { const x = (RR() - 0.5) * (G.HALF * 1.7), z = (RR() - 0.5) * (G.HALF * 1.7), y = G.H(x, z); if (y - G.SEA < 0.6 || G.water(x, z, y + 0.05) || G.slope(x, z) > 0.6 || G.I.reserved(x, z)) continue; { const [cx2, cz2] = G.collide(x, z, 0.9); if (Math.hypot(cx2 - x, cz2 - z) > 0.01) continue; const vc = G.vegCell(Math.floor(x / G.VC), Math.floor(z / G.VC)); if (vc.colls.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1.1)) continue; } /* ما يتداخل ويّا شجرة أو بناية */ crates.push({ x, y, z, tool: TOOL_IDS[Math.floor(RR() * TOOL_IDS.length)], taken: false }); } }
     // 🛻 30 بكب بالمناطق الحيوية (البكب الأول = سيارة الكراج الفيزيائية)
@@ -125,10 +157,13 @@ export function createMatch(G, sim) {
     const p = X.P[0], h = S.hero; if (!h) return;
     const m = h.mode;
     const old = p.mode;
-    if (p.mode === 'down' || p.mode === 'out' || p.mode === 'won') { /* يقررها match */ }
-    else p.mode = m === 'sky' ? 'sky' : m === 'skyfall' ? 'fall' : m === 'glide' ? 'glide' : m === 'basket' ? 'rope' : m === 'drive' || m === 'getin' || m === 'getout' ? 'drive' : 'walk';
+    const mm = m === 'sky' ? 'sky' : m === 'skyfall' ? 'fall' : m === 'glide' ? 'glide' : m === 'basket' ? 'rope' : m === 'drive' || m === 'getin' || m === 'getout' ? 'drive' : 'walk';
+    if (p.mode === 'out' && p.rejumpOK && m !== 'sky') { p.mode = mm; p.rejumpOK = false; p.outT = 0; } // نط من جديد بعد الطرد
+    else if (p.mode === 'down' || p.mode === 'out' || p.mode === 'won') { /* يقررها match */ }
+    else p.mode = mm;
+    if ((old === 'fall' || old === 'glide') && p.mode === 'walk') p.landT = MT.LAND_PROT; // (14) حماية الهبوط
     p.x = h.x; p.y = h.y; p.z = h.z; p.vx = h.vx || 0; p.vz = h.vz || 0; p.face = h.face; p.speed = h.speed || 0; p.lx = h.lx; p.lz = h.lz;
-    if (p.speed > 0.6 || old !== p.mode) act(p);
+    if (p.speed > 0.6 || old !== p.mode || (S.inputT != null && S.t - S.inputT < 1)) act(p); // يتحرك، أو يلمس الشاشة (يباوع، يدوّر)
   }
 
   // ================================================================ الأغراض والأكياس
@@ -176,10 +211,23 @@ export function createMatch(G, sim) {
   }
 
   // ================================================================ 🤼 الصراع
+  /** سرعة سيارة السايق (الآلي من بكبه، واللاعب من البكي الفيزيائي) */
+  const carSpeed = (b) => (b.bot ? (X.cars[b.car] ? Math.abs(X.cars[b.car].v) : 0) : Math.abs((sim.car && sim.car.vf) || S.hero.speed || 0));
+  /** (13) خط النظر: الأرض والجذوع والبنايات تسد الضربة (للإنسان والآلي) */
+  function los(a, b) {
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 3.2) return true; // الضرب بالإيد/العصا: قريب، ما يحتاج فحص
+    const ya = a.y + 1.3, yb = b.y + 1.3, n = Math.ceil(d / 1.2);
+    for (let k = 1; k < n; k++) { const t = k / n, x = a.x + dx * t, z = a.z + dz * t, y = ya + (yb - ya) * t;
+      if (G.H(x, z) > y - 0.2) return false;
+      const [cx, cz] = G.collide(x, z, 0.05); if (Math.hypot(cx - x, cz - z) > 0.01 && G.H(x, z) + 2.5 > y) return false; }
+    return true;
+  }
+  const landSafe = (p) => (p.landT || 0) > 0; // (14) نازل هسه: محمي وما يضرب
   function hit(a, b, dmg, kind = 'hit') {
     if (!b || b.mode !== 'walk' && b.mode !== 'rope' && b.mode !== 'drive') return false;
-    if (b.mode === 'drive') return false;
-    { const B = X.basket; if (B && (B.st === 'wait' || B.st === 'lower') && D(b, B) < 9 && Math.abs(b.y - B.gy) < 4) { if (!a.bot || !b.bot) emit(['mGuarded', a.i, b.i]); return false; } } // 🛡️ حرس أبو جاسم: يم السلّة ممنوع الضرب (العراك بالطريق وعلى الحبل)
+    if (b.mode === 'drive' && carSpeed(b) > MT.CAR_HIT_V) return false; // (1) السايق ينضرب إذا السيارة واكفة أو بطيئة
+    if (landSafe(b) || (a && landSafe(a))) return false;
+    { const B = X.basket; if (B && (B.st === 'wait' || B.st === 'lower') && D(b, B) < MT.GUARD_R && Math.abs(b.y - B.gy) < 4) { if (!a.bot || !b.bot) emit(['mGuarded', a.i, b.i]); return false; } } // 🛡️ حرس أبو جاسم: يم الشعاع ممنوع الضرب (والناقص ينطرد بعد 5 ث)
     const shield = b.tools.includes('shield') ? TOOLS.shield.block : 0;
     b.bal -= dmg * (1 - shield); b.hitT = 0; b.lastHitBy = a.i; act(a);
     emit(['mHit', a.i, b.i, kind, Math.round(b.bal)]);
@@ -187,13 +235,28 @@ export function createMatch(G, sim) {
     return true;
   }
   function knock(b, a) {
+    if (b.mode === 'drive') ejectDriver(b); // (1) السايق الموگوع يطيح من السيارة
     b.bal = 0; b.knocks++; b.chan = null; if (a) { a.stats.knocks++; const car = carrierOf(a.team); if (car && car !== a && D(car, b) < 25) addPts(a, 2, 'defend'); }
     if (b.mode === 'rope') { // من الحبل: يطيح بالمظلة، وأغراضه تطيح تحته
       b.rider = false; dropBag(b, true); setMode(b, 'glide'); emit(['mRopeFall', b.i]); return;
     }
     const bag = dropBag(b);
-    if (b.knocks >= MT.KNOCKS) { if (bagCount(b)) dropBag(b, true); setMode(b, 'out'); b.outT = MT.OUT; emit(['mOut', b.i, a ? a.i : -1]); if (!b.bot) ann('☁️', 'وگعت 3 مرات… رجعت لساحة السماء. تنط من جديد بعد 40 ثانية', 'red'); return; }
+    if (b.knocks >= MT.KNOCKS) { if (bagCount(b)) dropBag(b, true); setMode(b, 'out'); b.outs = (b.outs || 0) + 1; b.outT = outDelay(b); emit(['mOut', b.i, a ? a.i : -1]);
+      if (!b.bot) ann('☁️', isFinite(b.outT) ? `وگعت 3 مرات… رجعت لساحة السماء. تنط من جديد بعد ${b.outT} ثانية` : 'وگعت 3 مرات… وفات وقت الرجعة (الدقيقة 30). تفرّج على جماعتك ☁️', 'red'); return; }
     setMode(b, 'down'); b.downT = MT.DOWN; emit(['mDown', b.i, a ? a.i : -1, !!bag]); chat(b, 'وگعت! گوموني 😵');
+  }
+  /** (11) اللاعب ياخذ الكيس: يوگف يمّه ثانية (فريقه) أو ثانيتين (غريب)؛ الحركة أو الضربة تلغيه */
+  function humanChan(p, dt) {
+    const ch = p.chan; if (!ch || ch.kind !== 'bag') return; const h = S.hero;
+    if (!X.bags.includes(ch.b) || p.mode !== 'walk' || h.air || D(p, ch.b) > 2.8 || (h.speed || 0) > 1.2) { p.chan = null; emit(['chanStop']); return; }
+    ch.t += dt; if (ch.t >= ch.dur) { p.chan = null; takeBag(p, ch.b); }
+  }
+  /** (8) وقت الرجعة يطول ويّا كل طردة (40، 60، 90، 120 ث)، وبعد الدقيقة 30 ماكو رجعة مجانية */
+  function outDelay(b) { if (X.t >= MT.FREE_OUT_END) return Infinity; const s = MT.OUT_STEPS; return s[Math.min(s.length - 1, (b.outs || 1) - 1)]; }
+  /** ينزّل السايق من سيارته (وگعة، أو دخل حرس الشعاع بالسيارة) */
+  function ejectDriver(p) {
+    if (p.bot) { const c = X.cars[p.car]; if (c) { c.driver = -1; c.v = 0; const s = Math.sin(c.yaw), co = Math.cos(c.yaw); p.x = c.x - s * 1.6; p.z = c.z + co * 1.6; p.y = G.H(p.x, p.z); emit(['mCarOut', p.i, c.i]); } p.car = -1; p.mode = 'walk'; if (p.ai) p.ai.carTo = null; return; }
+    if (sim.kickOut) sim.kickOut(); p.mode = 'walk';
   }
   function setMode(p, m) {
     p.mode = m;
@@ -201,11 +264,13 @@ export function createMatch(G, sim) {
   }
   /** ضربة (عصا/إيد): أقرب عدو گدّامك */
   function attack(p, toolId = null) {
-    if (p.cd > 0 || (p.mode !== 'walk' && p.mode !== 'rope') || p.rootT > 0) return false;
+    if (p.cd > 0 || (p.mode !== 'walk' && p.mode !== 'rope') || p.rootT > 0 || landSafe(p) || (p.chan && p.chan.kind === 'bag')) return false; // (11) وهو ياخذ الكيس ما يضرب
     const T = toolId ? TOOLS[toolId] : null, range = T && T.range ? T.range : MT.HIT_R, dmg = T && T.dmg ? T.dmg : MT.HIT;
     let best = null, bd = 1e9;
     for (const q of X.P) {
-      if (q.team === p.team || (q.mode !== 'walk' && q.mode !== 'rope')) continue; if ((p.mode === 'rope') !== (q.mode === 'rope')) continue;
+      const qDrive = q.mode === 'drive' && carSpeed(q) <= MT.CAR_HIT_V; // (1) السايق بسيارة واكفة ينضرب
+      if (q.team === p.team || (q.mode !== 'walk' && q.mode !== 'rope' && !qDrive)) continue; if ((p.mode === 'rope') !== (q.mode === 'rope')) continue;
+      if (landSafe(q) || (p.mode !== 'rope' && !los(p, q))) continue; // (14) و(13)
       const d = Math.hypot(q.x - p.x, q.z - p.z, (q.y - p.y) * 0.6); if (d > range) continue;
       const ang = Math.abs(Math.atan2(Math.sin(Math.atan2(q.z - p.z, q.x - p.x) - p.face), Math.cos(Math.atan2(q.z - p.z, q.x - p.x) - p.face)));
       if (ang > (range > 5 ? (p.bot ? 0.45 : 0.6) : (p.bot ? 1.1 : 1.5)) && d > 1.2) continue; if (d < bd) { bd = d; best = q; }
@@ -229,7 +294,7 @@ export function createMatch(G, sim) {
     if (ok) { p.cd = T.cd || 1; act(p); if (T.uses) { p.tools.splice(p.tool, 1); p.tool = 0; } }
     return ok;
   }
-  function nearestEnemy(p, r, front = false) { let best = null, bd = r; for (const q of X.P) { if (q.team === p.team || q.mode !== 'walk') continue; const d = D(p, q); if (d > bd) continue; if (front) { const a = Math.atan2(q.z - p.z, q.x - p.x) - p.face; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.7) continue; } bd = d; best = q; } return best; }
+  function nearestEnemy(p, r, front = false) { let best = null, bd = r; for (const q of X.P) { if (q.team === p.team || q.mode !== 'walk') continue; const d = D(p, q); if (d > bd) continue; if (front) { const a = Math.atan2(q.z - p.z, q.x - p.x) - p.face; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.7) continue; } if (landSafe(q) || !los(p, q)) continue; bd = d; best = q; } return best; }
   function inSmoke(x, z) { return X.smokes.some((s) => Math.hypot(s.x - x, s.z - z) < TOOLS.smoke.r); }
 
   // ================================================================ 🎆 الشعلات والسلّة
@@ -238,10 +303,23 @@ export function createMatch(G, sim) {
     if (X.t < MT.FLARES) { if (!p.bot) emit(['mLocked', Math.ceil(MT.FLARES - X.t)]); return false; }
     if (t.won || t.flare || !teamComplete(p.team) || p.mode !== 'walk') return false;
     if (X.dock) { if (!p.bot) emit(['mDockHint']); return false; }
-    const f = { team: p.team, x: p.x, z: p.z, gy: G.H(p.x, p.z), t: X.t, by: p.i };
+    if (X.t < (t.flareCD || 0)) { if (!p.bot) emit(['mFlareCD', Math.ceil(t.flareCD - X.t)]); return false; } // (2) بعد شعلة فاشلة: دقيقة ونص
+    const spot = flareSpot(p.x, p.z); if (!spot) { if (!p.bot) emit(['mFlareBad']); return false; } // (4) لازم أرض مستوية ينوصلها
+    const f = { team: p.team, x: spot.x, z: spot.z, gy: G.H(spot.x, spot.z), t: X.t, by: p.i };
     X.flares.push(f); t.flare = f; act(p); chat(p, 'أطلقت الشعلة 🎆 تعالوا يمّي!');
     emit(['mFlare', p.team, f.x, f.z]); ann('🎆', 'شعلة ذهبية انطلقت! الجزيرة العايمة راح تجاوبها…', 'gold');
     return true;
+  }
+  /** (4) مكان الشعلة: أرض يابسة مستوية (مو ماي ولا جرف)، أقرب وحدة ضمن 30 م، وإلا ترفض */
+  function flatOK(x, z) {
+    const y = G.H(x, z); if (y - G.SEA < 0.4 || G.water(x, z, y + 0.05)) return false;
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, qx = x + Math.cos(a) * BEAM_R, qz = z + Math.sin(a) * BEAM_R, qy = G.H(qx, qz); if (Math.abs(qy - y) > 1.2 || G.water(qx, qz, qy + 0.05)) return false; }
+    const [cx, cz] = G.collide(x, z, BEAM_R * 0.6); return Math.hypot(cx - x, cz - z) < 0.01;
+  }
+  function flareSpot(x, z) {
+    if (flatOK(x, z)) return { x, z };
+    for (let r = 3; r <= 30; r += 3) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6 + r, qx = x + Math.cos(a) * r, qz = z + Math.sin(a) * r; if (flatOK(qx, qz)) return { x: qx, z: qz }; }
+    return null;
   }
   function hoverYAt(x, z) { let m = G.SEA; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) m = Math.max(m, G.H(x + i * 42, z + j * 42)); return m + SKY.BOTTOM + 230; }
   /** الجزيرة: تجاوب الشعلة الأقرب، أو ترسي عالقمة بالختام، أو ترجع لمسارها */
@@ -250,7 +328,7 @@ export function createMatch(G, sim) {
     let B = X.basket;
     if (!B) {
       if (X.dock) { B = X.basket = { st: 'coming', x: M.x + Math.cos(0.9) * 6, z: M.z + Math.sin(0.9) * 6, gy: M.HS, hoverY: M.HS + SKY.BOTTOM + 34, by: 0, t: 0, team: -1, dock: true, riders: [] }; B.v = clamp(Math.hypot(L.x - B.x, L.z - B.z) / 60, 8, 40) + 3; emit(['mDock']); ann('⛰️', 'الجزيرة العايمة راح ترسي على قمة السحاب! آخر سلّة هناك', 'gold'); }
-      else if (X.flares.length) { X.flares.sort((a, b) => Math.hypot(a.x - L.x, a.z - L.z) - Math.hypot(b.x - L.x, b.z - L.z)); const f = X.flares.shift(); B = X.basket = { st: 'coming', x: f.x, z: f.z, gy: f.gy, hoverY: hoverYAt(f.x, f.z), by: 0, t: 0, team: f.team, riders: [] }; B.v = clamp(Math.hypot(L.x - B.x, L.z - B.z) / 60, 8, 40) + 3; emit(['mComing', f.team]); }
+      else if (X.flares.length) { X.flares.sort((a, b) => a.t - b.t); /* (3) الأول بالشعلة هو الأول بالدور */ const f = X.flares.shift(); B = X.basket = { st: 'coming', x: f.x, z: f.z, gy: f.gy, hoverY: hoverYAt(f.x, f.z), by: 0, t: 0, team: f.team, riders: [] }; B.v = clamp(Math.hypot(L.x - B.x, L.z - B.z) / 60, 8, 40) + 3; emit(['mComing', f.team]); }
     }
     const busy = !!B && B.st !== 'retract';
     const home = SKY.pos(S.t), tx = busy ? B.x : home.x, tz = busy ? B.z : home.z;
@@ -264,21 +342,22 @@ export function createMatch(G, sim) {
     if (B.st === 'coming') { if (d < 14 && Math.abs(L.y - B.hoverY) < 6) { B.st = 'lower'; B.t = 0; B.by = top; emit(['mBasketDown', B.team]); } return; }
     if (B.st === 'lower') { B.by = lerp(top, B.gy, smooth(0, MT.LOWER, B.t)); if (B.t >= MT.LOWER) { B.st = 'wait'; B.t = 0; B.by = B.gy; emit(['mBasketLand', B.team]); } return; }
     if (!B.dock && B.team >= 0 && (B.st === 'coming' || B.st === 'wait' || B.st === 'lower')) { // فريق الشعلة خسر أغراضه: تنلغي (والشعلة ترجعله لمن يكمّل)
-      if (!teamComplete(B.team)) { B.lost = (B.lost || 0) + dt; if (B.lost > 25) { const T = X.teams[B.team]; T.flare = null; for (const p of X.P) if (p.rider) release(p); emit(['mFlareLost', B.team]); if (B.st === 'coming') { X.basket = null; } else { B.st = 'retract'; B.t = 0; } return; } } else B.lost = 0;
+      if (!teamComplete(B.team)) { B.lost = (B.lost || 0) + dt; if (B.lost > 25) { const T = X.teams[B.team]; T.flare = null; T.flareCD = X.t + MT.FLARE_CD; for (const p of X.P) if (p.rider) release(p); emit(['mFlareLost', B.team]); if (B.st === 'coming') { X.basket = null; } else { B.st = 'retract'; B.t = 0; } return; } } else B.lost = 0;
     }
     if ((B.st === 'wait' || (B.st === 'lift' && B.t < MT.GRAB)) && !B.kicked) for (const p of X.P) if (!p.rider && p.mode === 'walk' && D(p, B) < BEAM_R && Math.abs(p.y - B.gy) < 3) board(p); // ✨ الشعاع يسحب اللي يوكف بيه (بلا زر)
+    if (B.st === 'wait' || B.st === 'lower') guardZone(B, dt);
     if (B.st === 'wait') {
       B.by = B.gy;
       const riders = X.P.filter((p) => p.rider);
       const near60 = (t) => { const o = {}; for (const q of need()) o[q.id] = 0; for (const i of X.teams[t].members) { const m = X.P[i]; if (m.mode === 'out' || !(m.rider || (m.mode !== 'glide' && m.mode !== 'fall' && D(m, B) < 60))) continue; for (const k in m.bag) if (k in o) o[k] += m.bag[k]; } return need().every((q) => o[q.id] >= q.need); };
       const ready = riders.length && riders.some((p) => near60(p.team));
       const enRoute = !B.dock && B.team >= 0 && X.teams[B.team].members.some((i) => { const q = X.P[i]; return !q.rider && bagCount(q) && (q.mode === 'walk' || q.mode === 'drive' || q.mode === 'down') && D(q, B) < 1500 && D(q, B) > 60; });
-      if ((ready && B.t > (B.readyT = B.readyT || B.t) + 3 && !(enRoute && !teamComplete(B.team, true) && B.t < 120)) || (!B.dock && B.t > (enRoute ? 120 : MT.WAIT))) {
+      if ((ready && B.t > (B.readyT = B.readyT || B.t) + 3 && !(enRoute && !teamComplete(B.team, true) && B.t < 120)) || (!B.dock && B.t > (enRoute ? MT.WAIT_MAX : MT.WAIT))) {
         for (const p of riders) if (D(p, B) > 5) release(p);
         // الجماعة اللي يحمون الحامل (60 م) يناولونه أغراضهم وقت الصعود — هو بس يصعد، أو يصعدون وياه حسب اختيارهم
         for (const rd of X.P.filter((q) => q.rider)) for (const i of X.teams[rd.team].members) { const m = X.P[i]; if (m !== rd && !m.rider && m.mode !== 'out' && D(m, B) < 60 && bagCount(m)) give(m, rd); }
         if (!B.dock && !X.P.some((p) => p.rider && teamComplete(p.team, true))) for (const p of X.P) if (p.rider) release(p); // ماكو عقد كامل بالسلّة: ما تصعد على الفاضي
-        if (!X.P.some((p) => p.rider)) { B.st = 'retract'; B.t = 0; const t = X.teams[B.team]; if (t && !t.won) t.flare = null; emit(['mBasketGone', B.team]); return; }
+        if (!X.P.some((p) => p.rider)) { B.st = 'retract'; B.t = 0; const t = X.teams[B.team]; if (t && !t.won) { t.flare = null; t.flareCD = X.t + MT.FLARE_CD; } emit(['mBasketGone', B.team]); return; }
         const rd = X.P.filter((p) => p.rider); B.st = 'lift'; B.t = 0; B.kicked = false; emit(['mLift', rd.map((p) => p.i)]);
         for (const p of rd) { setRope(p, true); }
       }
@@ -296,6 +375,21 @@ export function createMatch(G, sim) {
       return;
     }
     if (B.st === 'retract') { B.by = lerp(B.gy, top, smooth(0, MT.LOWER, B.t)); if (B.t >= MT.LOWER) X.basket = null; }
+  }
+  /** (6) حرس أبو جاسم: اللي عقده ناقص ما يحتمي بالحرس أكثر من 5 ث — بعدها يندفع لبرّا. والسيارة ما تدخل الحرس (1) */
+  function guardZone(B, dt) {
+    for (const p of X.P) {
+      if (p.rider || p.mode === 'out' || p.mode === 'won' || p.mode === 'sky') { p.guardT = 0; continue; }
+      const d = D(p, B), inG = d < MT.GUARD_R && Math.abs(p.y - B.gy) < 4;
+      if (inG && p.mode === 'drive') { ejectDriver(p); if (!p.bot) emit(['mGuardCar']); }
+      if (!inG || (p.mode !== 'walk' && p.mode !== 'down') || p.team === B.team || teamComplete(p.team)) { p.guardT = 0; continue; }
+      p.guardT = (p.guardT || 0) + dt;
+      if (p.guardT >= MT.GUARD_KICK) {
+        const a = d > 0.3 ? Math.atan2(p.z - B.z, p.x - B.x) : X.R() * 6.28, r = MT.GUARD_R + 2.5, nx = B.x + Math.cos(a) * r, nz = B.z + Math.sin(a) * r;
+        p.x = nx; p.z = nz; p.y = G.H(nx, nz); p.guardT = 0; p.chan = null;
+        if (!p.bot) { const h = S.hero; h.x = nx; h.z = nz; h.y = p.y; h.vx = h.vz = 0; emit(['mGuardKick']); }
+      }
+    }
   }
   function setRope(p, on) { p.rider = on; if (on) { p.mode = 'rope'; if (!p.bot) { S.hero.mode = 'basket'; S.hero.air = true; } } }
   /** الشعاع يفلت اللي ماسكه (ينزل على رجليه بهدوء) */
@@ -349,7 +443,7 @@ export function createMatch(G, sim) {
       const helpers = HELPERS.map((id) => G.I.zones.find((z) => z.id === id)).filter(Boolean).map((z) => { let x = z.x, zz = z.z; for (let k = 0; k < 30 && (G.H(x, zz) - G.SEA < 1 || G.I.reserved(x, zz)); k++) { x = z.x + (X.R() - 0.5) * 80; zz = z.z + (X.R() - 0.5) * 80; } return { id: z.id, name: z.name, x, z: zz, y: G.H(x, zz) }; });
       // 3 قطع، كل وحدة على بعد 150–450 م من بسطة (يلحگها اللي قريب بـ 3 دقايق)
       const nearZ = helpers.slice(0, 3).map((hp) => { const a = X.R() * 6.28, r = 150 + X.R() * 300; return { x: hp.x + Math.cos(a) * r, z: hp.z + Math.sin(a) * r, r: 120 }; });
-      const items = spawnContract(G, { orders: [{ id: o.id, need: 1 }] }, X.seed ^ 0x77, () => 3, 1, nearZ);
+      const items = spawnContract(G, { orders: [{ id: o.id, need: 1 }] }, X.seed ^ 0x77, () => 3, 1, nearZ, 22, false, G.reachable);
       X.special = { id: o.id, items, helpers, end: X.t + MT.SPECIAL_DUR, done: false };
       emit(['mSpecial', o.id]); ann('🎯', `طلب خاص من أبو جاسم: اللي يجيب ${o.icon} ${o.name} لأي بسطة من بسطاتي خلال ${MT.SPECIAL_DUR / 60} دقايق ياخذ ${MT.SPECIAL_PRIZE} فوگ الجائزة!`, 'gold');
     }
@@ -421,6 +515,9 @@ export function createMatch(G, sim) {
           const f = T.members.map((i) => X.P[i]).filter((q) => q !== p && bagCount(q) && q.mode !== 'out').sort((a, b) => D(p, b) - D(p, a))[0];
           if (f && D(p, f) > 120) { A.goal = 'meet'; A.wp = { x: (p.x + f.x) / 2, z: (p.z + f.z) / 2 }; return; }
           A.goal = 'hold'; A.wp = null; return; }
+        const solo = need().every((q) => (p.bag[q.id] || 0) >= q.need), gathered = solo || T.members.every((i) => i === p.i || !bagCount(X.P[i]) || X.P[i].mode === 'out' || D(X.P[i], p) < 60);
+        if (gathered) T.gatherSince = null;
+        if (!gathered && !T.flare && X.t - (T.gatherSince || (T.gatherSince = X.t)) < 120) { A.goal = 'hold'; A.wp = null; return; } // الشعلة بعد ما الأغراض كلها تتجمّع بإيدي (أو قريبة)، حتى الطردة ما تخرّبها
         if (X.t >= MT.FLARES && !T.flare && !X.dock) { const e = enemies(p).filter((q) => D(p, q) < 15).sort((a, b) => D(p, a) - D(p, b))[0]; if (!e || p.hitT > 6) { fire(p); A.goal = 'hold'; A.wp = null; return; } A.goal = 'evade'; A.wp = { x: p.x + (p.x - e.x) * 3, z: p.z + (p.z - e.z) * 3 }; return; }
         A.goal = 'hold'; A.wp = T.flare ? { x: T.flare.x, z: T.flare.z } : null; return;
       }
@@ -432,6 +529,8 @@ export function createMatch(G, sim) {
     // 5) فريقي مو كامل، بس عندي أغراض وزميلي الحامل قريب: أعطيه (نجمع عند الحامل)
     const car = carrierOf(p.team);
     if (car && car !== p && bagCount(p) >= 2 && D(p, car) < 60) { A.goal = 'give'; A.target = car.i; A.wp = { x: car.x, z: car.z }; return; }
+    // 5ج) بيدي قطعة أسطورية والحامل غيري: أوصلها إله (أغلى شي بالعقد، ما نخليه يتمشى وحده)
+    if (car && car !== p && D(p, car) < 2600 && X.t > MT.JUMP_END + 60 && Object.keys(p.bag).some((k) => ORD[k].tier === 3)) { A.goal = 'give'; A.target = car.i; A.wp = { x: car.x, z: car.z }; return; }
     // 🎯 الطلب الخاص: إذا عندي القطعة وصّلها لأقرب بسطة، وإذا قريبة مني (350 م) روح خذها
     const SP = X.special;
     if (SP && !SP.done) {
@@ -452,14 +551,14 @@ export function createMatch(G, sim) {
       if (tgt) { A.goal = 'fight'; A.target = tgt.i; A.wp = { x: tgt.x, z: tgt.z }; return; }
     }
     // 7) كيس بالگاع بيه شي نحتاجه
-    { let bb = null, bd = 60 * sense; for (const b of X.bags) { const d = D(p, b); if (d < bd && Object.keys(b.items).some((k) => needIds.has(k))) { bd = d; bb = b; } } if (bb) { A.goal = 'bag'; A.bag = bb; A.wp = { x: bb.x, z: bb.z }; return; } }
+    { let bb = null, bd = 60 * sense; for (const b of X.bags) { const d = D(p, b); if (A.ban && A.ban.get(b) > X.t) continue; if (d < bd && Object.keys(b.items).some((k) => needIds.has(k))) { bd = d; bb = b; } } if (bb) { A.goal = 'bag'; A.bag = bb; A.wp = { x: bb.x, z: bb.z }; return; } }
     // 8) غرض نحتاجه وأشوفه (قريب، أو يلمع من بعيد)
-    { let bi = null, bd = 1e9; for (const it of X.items) { if (it.taken || !needIds.has(it.order)) continue; const d = D(p, it), see = [36, 48, 70, 120][it.tier] * sense * lerp(0.8, 1.2, p.skill) * (1 + smooth(300, 720, X.t) * 0.5); /* التلميحات تدق ويّا الوقت */ if (d < see && d < bd) { bd = d; bi = it; } } if (bi) { A.goal = 'item'; A.item = bi; A.wp = { x: bi.x, z: bi.z }; return; } }
+    { let bi = null, bd = 1e9; for (const it of X.items) { if (it.taken || !needIds.has(it.order) || (A.ban && A.ban.get(it) > X.t)) continue; const d = D(p, it), see = [36, 48, 70, 120][it.tier] * sense * lerp(0.8, 1.2, p.skill) * (1 + smooth(300, 720, X.t) * 0.5); /* التلميحات تدق ويّا الوقت */ if (d < see && d < bd) { bd = d; bi = it; } } if (bi) { A.goal = 'item'; A.item = bi; A.wp = { x: bi.x, z: bi.z }; return; } }
     // 8ب) طلب ماكو منه شي بالجزيرة (انلگى كله): الحل الوحيد السرقة — دوّر على حامليه (الكيس على ظهرهم يبين من 120 م)
     { const gone = [...needIds].filter((id) => !X.items.some((it) => it.order === id && !it.taken) && !X.bags.some((b) => b.items[id]));
       const goneNL = gone.filter((id) => ORD[id].tier < 3);
       const nearDone = needIds.size <= gone.length + 1; // الصيد يستاهل بس إذا فريقي قريب يكمّل
-      if (X.eye && gone.length && nearDone && p.aggro > 0.25) { let bm = null, bd = 1500; for (const m of X.eye.marks) { if (m.team === p.team) continue; const q = X.P[m.i]; if (!gone.some((id) => q.bag[id])) continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < bd) { bd = d; bm = m; } } if (bm) { A.goal = 'hunt'; A.target = bm.i; A.wp = { x: bm.x, z: bm.z }; return; } }
+      if (X.marks && X.marks.length && gone.length && nearDone && p.aggro > 0.25) { let bm = null, bd = 1500; for (const m of X.marks) { if (m.team === p.team) continue; const q = X.P[m.i]; if (!gone.some((id) => q.bag[id])) continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < bd) { bd = d; bm = m; } } if (bm) { A.goal = 'hunt'; A.target = bm.i; A.wp = { x: bm.x, z: bm.z }; return; } }
       if (A.goal === 'hunt' && A.wp && D(p, A.wp) > 25 && X.t - (A.huntT || X.t) < 60) return;
       if ((goneNL.length && (nearDone || p.aggro > 0.7)) || (gone.length && (nearDone || p.aggro > 0.85))) { let tgt = null, td = (goneNL.length ? 90 : 70) * sense * (X.night ? 1.6 : 1); /* الأسطوري يلمع على ظهر حامله */ for (const q of X.P) { if (q.team === p.team || q.mode !== 'walk' || inSmoke(q.x, q.z)) continue; const d = D(p, q); if (hid(q, d)) continue; if (d < td && gone.some((id) => q.bag[id])) { td = d; tgt = q; } } if (tgt) { A.goal = 'fight'; A.target = tgt.i; A.wp = { x: tgt.x, z: tgt.z }; A.fightT = 0; return; } } }
     // 9) صندوق أدوات قريب
@@ -495,7 +594,7 @@ export function createMatch(G, sim) {
     if (p.mode === 'walk') {
       // تنفيذ الهدف القريب
       if (A.goal === 'item' && A.item && !A.item.taken && D(p, A.item) < 2.2) { if (!p.chan) p.chan = { kind: 'item', it: A.item, t: 0, dur: TIERS[A.item.tier].chan }; }
-      else if (A.goal === 'bag' && A.bag && X.bags.includes(A.bag) && D(p, A.bag) < 2.2) { if (!p.chan) p.chan = { kind: 'bag', b: A.bag, t: 0, dur: 1.5 }; }
+      else if (A.goal === 'bag' && A.bag && X.bags.includes(A.bag) && D(p, A.bag) < 2.2) { if (!p.chan) p.chan = { kind: 'bag', b: A.bag, t: 0, dur: A.bag.from === p.team ? MT.STEAL[0] : MT.STEAL[1] }; } // (11)
       else if (A.goal === 'spec' && A.item && !A.item.taken && D(p, A.item) < 2.2) { if (!p.chan) p.chan = { kind: 'spec', it: A.item, t: 0, dur: 1.5 }; }
       else if (A.goal === 'crate' && A.crate && !A.crate.taken && D(p, A.crate) < 2.2) { A.crate.taken = true; if (p.tools.length < 3) p.tools.push(A.crate.tool); A.goal = null; }
       else if (A.goal === 'give') { const c = X.P[A.target]; if (c && D(p, c) < 2.4) { give(p, c); A.goal = null; } else if (c) A.wp = { x: c.x, z: c.z }; }
@@ -508,21 +607,95 @@ export function createMatch(G, sim) {
       // الحركة
       if (p.chan) { p.chan.t += dt; p.speed = 0; if (p.chan.t >= p.chan.dur) { const ch = p.chan; p.chan = null; if (ch.kind === 'item') pickItem(p, ch.it); else if (ch.kind === 'spec' && !ch.it.taken) { ch.it.taken = true; addToBag(p, ch.it.order); act(p); } else if (ch.kind === 'bag' && X.bags.includes(ch.b)) takeBag(p, ch.b); A.goal = null; } return; }
       if (p.rootT > 0) { p.speed = 0; return; }
+      if (A.pathWait) { p.speed = 0; return; }
+      if (watchdog(p)) return;
       if (A.carTo && (!A.wp || D(p, A.wp) < 350 || D(p, A.carTo) > D(p, A.wp))) A.carTo = null; // الهدف صار قريب: انسى السيارة
-      const w = A.carTo && !A.carTo.linked && A.carTo.driver < 0 ? A.carTo : A.wp; if (!w) { p.speed = 0; return; }
+      let w = A.carTo && !A.carTo.linked && A.carTo.driver < 0 ? A.carTo : A.wp; if (!w) { p.speed = 0; return; }
+      // 🧭 طريق محسوب (لمن الخط المستقيم يعلگ بجرف): يمشي نقطة نقطة
+      const PA = A.path; if (PA && w === A.wp && !w.detour) { if (Math.hypot(w.x - PA.to.x, w.z - PA.to.z) > 4 || PA.i >= PA.pts.length) A.path = null; else { while (PA.i < PA.pts.length - 1 && Math.hypot(PA.pts[PA.i].x - p.x, PA.pts[PA.i].z - p.z) < 2.5) PA.i++; w = PA.pts[PA.i]; if (PA.i === PA.pts.length - 1 && Math.hypot(w.x - p.x, w.z - p.z) < 2.5) A.path = null; } }
       const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz); if (d < 0.8) { p.speed = 0; if (A.goal !== 'hold' && A.goal !== 'guard') A.wp = null; return; }
       let sp = (A.goal === 'fight' || A.goal === 'basket' || A.goal === 'storm' || A.goal === 'evade' || A.goal === 'special' ? 6.3 : 5.9) * lerp(0.9, 1.0, p.skill); // نفس سرعة ركض اللاعب (6.3)
       if (outStorm(p)) sp *= 0.65; if (p.tools.includes('shield')) sp *= 1 - TOOLS.shield.slow;
       const nx = p.x + (dx / d) * sp * dt, nz = p.z + (dz / d) * sp * dt, ny = G.H(nx, nz), sl = (ny - G.H(p.x, p.z)) / Math.max(1e-3, sp * dt);
-      if (sl > 1.4) { // جرف: يدوّر أقرب اتجاه ينمشي (أقرب ما يكون للهدف) ويلف من جنبه
-        A.stuck = (A.stuck || 0) + 1; const a0 = Math.atan2(dz, dx), sg = X.R() < 0.5 ? 1 : -1; let a = a0 + sg * (0.9 + X.R() * 0.8), L = 45;
+      const climb = A.goal === 'unstuck' && (A.unstuckN || 0) >= 2; // علگ مرتين بنفس المكان: يتسلّق بالحبل (مثل اللاعب)
+      if ((sl > 1.4 && !(climb && sl < 8)) || (sl < -1.8 && !climb)) { // جرف (أو هاوية لتحت): يدوّر أقرب اتجاه ينمشي (أقرب ما يكون للهدف) ويلف من جنبه
+        A.stuck = (A.stuck || 0) + 1;
+        { const tw = A.wp && !A.wp.detour ? A.wp : A.trueWp; A.trueWp = tw;
+          if (tw && A.stuck >= 2 && !A.path && !A.pathWait && X.t >= (A.pathRetry || 0) && !X.pathJob) { // نطلب طريق (طلب واحد بالمرة للكل)
+            X.pathJob = { i: p.i, to: { x: tw.x, z: tw.z }, gen: findPath(p.x, p.z, tw.x, tw.z) }; A.pathWait = true; A.wp = tw; A.think = 3; p.speed = 0; return; } } const a0 = Math.atan2(dz, dx), sg = X.R() < 0.5 ? 1 : -1; let a = a0 + sg * (0.9 + X.R() * 0.8), L = 45;
         for (const o of [0.45, 0.8, 1.15, 1.5, 1.9, 2.4, 2.9]) { let hit = false; for (const s2 of [sg, -sg]) { const b = a0 + o * s2; let ok = true, hy = G.H(p.x, p.z); for (let r = 2; r <= 14; r += 2) { const qy = G.H(p.x + Math.cos(b) * r, p.z + Math.sin(b) * r); if (qy - hy > 2.4 || qy < G.SEA - 0.5) { ok = false; break; } hy = qy; } if (ok) { a = b; L = 16; hit = true; break; } } if (hit) break; }
         A.wp = { x: p.x + Math.cos(a) * L, z: p.z + Math.sin(a) * L, detour: true, t: X.t, g: A.goal }; A.think = L < 20 ? 1.6 : 2.5; p.speed = 0; return; }
-      const wet = ny < G.SEA + 0.1; const k = wet ? 0.4 : sl > 0.5 ? 0.6 : 1;
+      const wet = ny < G.SEA + 0.1; const k = wet ? 0.4 : sl > 1.4 ? 0.25 : sl > 0.5 ? 0.6 : 1; // التسلّق بالحبل بطيء
       p.x += ((dx / d) * sp * dt) * k; p.z += ((dz / d) * sp * dt) * k; p.y = Math.max(G.H(p.x, p.z), wet ? G.SEA - 0.9 : -1e9); p.swim = wet;
       p.face = Math.atan2(dz, dx); p.speed = sp * k; p.vx = (dx / d) * p.speed; p.vz = (dz / d) * p.speed;
       if (p.speed > 0.5) act(p);
     }
+  }
+  /**
+   * 🧭 A* على شبكة 8 م (ارتفاعاتها تنحفظ وتنعاد بين الطلبات)، بنافذة حول البداية والهدف.
+   * الخطوة تنمشي إذا ميلها ≤ 1.2 (مثل الآلي)، والماي ينمشي بس أغلى. ينحسب على دفعات (400 خطوة بكل إطار) حتى ما يثگل.
+   */
+  const PF = { C: 8, MAX: 130, SLICE: 400, ITER: 6000 };
+  let PFH = null, PFN = 0, PFO = 0;
+  function pfHeight(i, j) { // كاش ارتفاعات الجزيرة كلها على 8 م (يتعبّى بس وين نحتاج)
+    if (!PFH) { PFN = Math.ceil((2 * G.HALF) / PF.C) + 1; PFO = -G.HALF; PFH = new Float32Array(PFN * PFN).fill(NaN); }
+    if (i < 0 || j < 0 || i >= PFN || j >= PFN) return 1e9; const k = j * PFN + i; let h = PFH[k];
+    if (Number.isNaN(h)) { h = Math.max(G.H(PFO + i * PF.C, PFO + j * PF.C), G.SEA - 0.9); PFH[k] = h; } return h;
+  }
+  function* findPath(sx, sz, tx, tz) {
+    const C = PF.C, far = Math.hypot(tx - sx, tz - sz); if (far > 700) { const k = 650 / far; tx = sx + (tx - sx) * k; tz = sz + (tz - sz) * k; } // البعيد: نمشي لنقطة بالطريق
+    pfHeight(0, 0);
+    const gi = (x) => Math.round((x - PFO) / C), i0 = Math.max(0, Math.min(gi(sx), gi(tx)) - 15), j0 = Math.max(0, Math.min(gi(sz), gi(tz)) - 15);
+    const nx = Math.min(PF.MAX, Math.max(gi(sx), gi(tx)) + 16 - i0), nz = Math.min(PF.MAX, Math.max(gi(sz), gi(tz)) + 16 - j0), N = nx * nz;
+    const g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+    const loc = (x, z) => { const i = gi(x) - i0, j = gi(z) - j0; return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : j * nx + i; };
+    const s = loc(sx, sz), t = loc(tx, tz); if (s < 0 || t < 0) return null;
+    const ti = t % nx, tj = Math.floor(t / nx), hh = (c) => Math.hypot(c % nx - ti, Math.floor(c / nx) - tj) * C, Hc = (c) => pfHeight(i0 + (c % nx), j0 + Math.floor(c / nx));
+    const heap = [], push = (c, f) => { heap.push([f, c]); let k = heap.length - 1; while (k > 0) { const pk = (k - 1) >> 1; if (heap[pk][0] <= heap[k][0]) break; [heap[pk], heap[k]] = [heap[k], heap[pk]]; k = pk; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top[1]; };
+    g[s] = 0; push(s, hh(s)); let it = 0, best = s, bh = hh(s);
+    const D8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+    while (heap.length && it < PF.ITER) {
+      if (++it % PF.SLICE === 0) yield null;
+      const c = pop(); if (closed[c]) continue; closed[c] = 1; if (c === t) { best = t; break; }
+      const hc = hh(c); if (hc < bh) { bh = hc; best = c; }
+      const ci = c % nx, cj = Math.floor(c / nx), yc = Hc(c);
+      for (const [di, dj, L] of D8) { const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue; const n = nj * nx + ni; if (closed[n]) continue;
+        const yn = Hc(n), dh = Math.abs(yn - yc); if (dh > C * L * 1.2) continue;
+        const wet = yn < G.SEA + 0.1, ng = g[c] + (C * L + dh * 2) * (wet ? 3 : 1); if (ng < g[n]) { g[n] = ng; from[n] = c; push(n, ng + hh(n)); } } }
+    if (best !== t && bh > 16) return null; // ما وصلنا قريب من الهدف
+    const cells = []; for (let c = best; c >= 0; c = from[c]) cells.push(c); cells.reverse();
+    const pts = []; for (let k = 1; k < cells.length; k += 2) { const c = cells[k]; pts.push({ x: PFO + (i0 + (c % nx)) * C, z: PFO + (j0 + Math.floor(c / nx)) * C }); }
+    pts.push({ x: tx, z: tz }); return pts;
+  }
+  /** يشغّل طلب طريق واحد بالمرة على دفعات (يرجّع true إذا خلص) */
+  function stepPathJob() {
+    const J = X.pathJob; if (!J) return;
+    const p = X.P[J.i], A = p.ai; let r; try { r = J.gen.next(); } catch (e) { r = { done: true, value: null }; }
+    if (!r.done) return;
+    X.pathJob = null; A.pathWait = false; const pts = r.value;
+    if (pts && p.mode === 'walk') { A.path = { pts, i: 0, to: J.to }; A.stuck = 0; X.pathN = (X.pathN || 0) + 1; return; }
+    A.pathRetry = X.t + 20; X.pathFail = (X.pathFail || 0) + 1;
+    const tgt = A.goal === 'item' || A.goal === 'spec' ? A.item : A.goal === 'bag' ? A.bag : null; // ما ينوصل من هنا: يترك الهدف
+    if (tgt) { A.ban = A.ban || new Map(); A.ban.set(tgt, X.t + 150); if (A.goal === 'item') tgt.hard = (tgt.hard || 0) + 1; A.goal = null; A.wp = null; A.think = 0; }
+  }
+  /** 🐕 حارس العلگة: آلي يريد يتحرك وما تقدّم 4 م خلال 15 ث ⇒ يترك الهدف (ويسجّل القطعة صعبة)، ويطلع من المكان */
+  function watchdog(p) {
+    const A = p.ai, want = A.wp && !['hold', 'guard'].includes(A.goal);
+    if (!want) { A.wd = null; return false; }
+    if (!A.wd) { A.wd = { t: X.t, x: p.x, z: p.z }; return false; }
+    if (X.t - A.wd.t < 15) return false;
+    const moved = Math.hypot(p.x - A.wd.x, p.z - A.wd.z); A.wd = { t: X.t, x: p.x, z: p.z };
+    if (moved >= 4) return false;
+    A.ban = A.ban || new Map(); const tgt = A.goal === 'item' || A.goal === 'spec' ? A.item : A.goal === 'bag' ? A.bag : null;
+    if (tgt) { A.ban.set(tgt, X.t + 150); if (A.goal === 'item') tgt.hard = (tgt.hard || 0) + 1; }
+    X.stuckN = (X.stuckN || 0) + 1;
+    // يطلع: نقطة بعيدة 40 م باتجاه ينمشي (أقرب للمنطقة المفتوحة)
+    let best = null; for (let k = 0; k < 16; k++) { const a = X.R() * 6.28, r = 25 + X.R() * 30, qx = p.x + Math.cos(a) * r, qz = p.z + Math.sin(a) * r, y = G.H(qx, qz); if (y - G.SEA < 0.4) continue; const sl = Math.abs(y - p.y) / r; if (!best || sl < best.sl) best = { x: qx, z: qz, sl }; }
+    A.unstuckN = A.lastStuck && Math.hypot(A.lastStuck.x - p.x, A.lastStuck.z - p.z) < 25 ? (A.unstuckN || 0) + 1 : 1; A.lastStuck = { x: p.x, z: p.z };
+    if (A.unstuckN >= 2) { let hi = null; for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, qx = p.x + Math.cos(a) * 28, qz = p.z + Math.sin(a) * 28, y = G.H(qx, qz); if (y - G.SEA > 0.4 && (!hi || y > hi.y)) hi = { x: qx, z: qz, y }; } if (hi) best = hi; } // من الحفرة: لأعلى نقطة حواليه
+    A.goal = 'unstuck'; A.item = null; A.bag = null; A.wp = best ? { x: best.x, z: best.z } : null; A.think = 9; A.stuck = 0; p.chan = null;
+    return false;
   }
   /** 🛻 سياقة الآلي (مبسّطة: يلف باتجاه الهدف، يسرّع لـ 60 كم/س، يبطّئ بالمنحدر، ويوگف قبل الماي) */
   function botDrive(p, dt) {
@@ -546,7 +719,7 @@ export function createMatch(G, sim) {
     if (p.mode === 'fall') { const hs = Math.min(26, d / 2); p.vx = lerp(p.vx, (dx / d) * hs, dt); p.vz = lerp(p.vz, (dz / d) * hs, dt); p.vy = Math.max(-50, p.vy - 9.8 * dt); if (agl < 160 + p.i % 40) { p.mode = 'glide'; p.chute = 1; emit(['mChute', p.i]); } }
     else { const hs = d > 30 ? 15 : d / 2; p.vx = lerp(p.vx, (dx / d) * hs, dt * 1.5); p.vz = lerp(p.vz, (dz / d) * hs, dt * 1.5); p.vy = lerp(p.vy, -3.6, dt * 2); }
     p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt; p.face = Math.atan2(p.vz, p.vx); p.speed = Math.hypot(p.vx, p.vz);
-    if (p.y <= gy + 0.05) { p.y = gy; p.mode = 'walk'; p.chute = 0; p.vx = p.vz = p.vy = 0; p.ai.goal = null; p.ai.wp = null; }
+    if (p.y <= gy + 0.05) { p.y = gy; p.mode = 'walk'; p.chute = 0; p.vx = p.vz = p.vy = 0; p.ai.goal = null; p.ai.wp = null; p.landT = MT.LAND_PROT; }
   }
   function botJump(p) {
     const L = SKY.now(S.t); const pa = SKY.PADS[p.i % SKY.PADS.length];
@@ -567,7 +740,8 @@ export function createMatch(G, sim) {
       if (ph === 'collect') ann('🔎', `الكل نزل! اجمعوا العقد… الشعلات تنفتح بالدقيقة ${MT.FLARES / 60}`, 'info');
       if (ph === 'flares') ann('🎆', 'الشعلات انفتحت! اللي عقده كامل يطلق شعلته — والعجاجة بدت تضيّق', 'gold');
       if (ph === 'dock') X.dock = true; }
-    if (t >= MT.END) { finish('time'); const o = ev; ev = []; return o; }
+    const lifting = X.basket && X.basket.st === 'lift' && X.P.some((p) => p.rider); // (7) اللي بنص الشعاع يلحگ يوصل
+    if (t >= MT.END && !(lifting && t < MT.END + MT.END_GRACE)) { finish('time'); const o = ev; ev = []; return o; }
     X.storm.r = stormR(t);
     // 👁️ عين أبو جاسم: من وقت الشعلات، كل 90 ث يكشف حاملي الملحمي والأسطوري (12 ث) للكل — حتى الصيد ما يوگف
     if (t >= MT.FLARES && t >= (X.eyeNext || MT.FLARES)) { X.eyeNext = t + 90; X.eye = { until: t + 12, marks: X.P.filter((p) => (p.mode === 'walk' || p.mode === 'drive') && Object.keys(p.bag).some((k) => ORD[k].tier >= 2)).map((p) => ({ i: p.i, x: p.x, z: p.z, legend: Object.keys(p.bag).some((k) => ORD[k].tier === 3), team: p.team })) }; emit(['mEye', X.eye.marks.length]); if (X.eye.marks.length) ann('👁️', `عين أبو جاسم: ${X.eye.marks.length} حامل أغراض نادرة انكشفوا عالخريطة!`, 'red'); }
@@ -578,12 +752,12 @@ export function createMatch(G, sim) {
     // انتهاء نافذة القفز: اللي باقي فوك ينطرد
     if (t >= MT.JUMP_END && pl.mode === 'sky' && !X.forced) { X.forced = true; emit(['mForceJump']); sim.forceJump && sim.forceJump(); }
     for (const p of X.P) {
-      p.cd = Math.max(0, p.cd - dt); p.hitT += dt; p.rootT = Math.max(0, p.rootT - dt); if (p.scopeT) p.scopeT = Math.max(0, p.scopeT - dt);
+      p.cd = Math.max(0, p.cd - dt); p.hitT += dt; p.rootT = Math.max(0, p.rootT - dt); if (p.landT) p.landT = Math.max(0, p.landT - dt); if (p.scopeT) p.scopeT = Math.max(0, p.scopeT - dt);
       if ((p.mode === 'walk' || p.mode === 'rope') && p.hitT > MT.REGEN_DELAY) p.bal = Math.min(MT.BAL, p.bal + MT.REGEN * dt);
       if (p.mode === 'walk' && outStorm(p)) p.bal = Math.max(25, p.bal - 3 * dt); // العجاجة تتعب (ما تقتل)
       if (p.mode === 'down') { p.downT -= dt; const mate = X.P.find((q) => q !== p && q.team === p.team && q.mode === 'walk' && D(q, p) < 2.5); if (mate) { p.revT = (p.revT || 0) + dt; if (p.revT >= MT.REVIVE) { p.downT = 0; addPts(mate, 1, 'revive'); mate.stats.revives++; } } if (p.downT <= 0) { p.revT = 0; p.bal = 45; setMode(p, 'walk'); } }
       if (p.mode === 'out') { p.outT -= dt; if (p.outT <= 0 && p.bot) { p.knocks = 0; p.bal = MT.BAL; botJump(p); } else if (p.outT <= 0 && !p.bot && !p.rejumpOK) { p.rejumpOK = true; p.knocks = 0; p.bal = MT.BAL; emit(['mRejump']); } }
-      if (!p.bot) continue;
+      if (!p.bot) { humanChan(p, dt); continue; }
       if (p.mode === 'sky') { const L = SKY.now(S.t); p.x = L.x + p.lx; p.z = L.z + p.lz; p.y = L.y; if (t >= Math.max(MT.LOBBY, p.jumpAt) || t >= MT.JUMP_END) botJump(p); continue; }
       if (p.mode === 'won') { const L = SKY.now(S.t); if (p.lx == null || Math.hypot(p.lx, p.lz) > SKY.R) { const a = X.R() * 6.28; p.lx = Math.cos(a) * 20; p.lz = Math.sin(a) * 20; } p.x = L.x + p.lx; p.z = L.z + p.lz; p.y = L.y; continue; }
       if (p.mode === 'fall' || p.mode === 'glide') { botAir(p, dt); continue; }
@@ -597,11 +771,62 @@ export function createMatch(G, sim) {
     X.traps = X.traps.filter((tr) => !tr.done);
     // عراك الحبل: الآليين على الحبل يضربون أعداءهم اللي وياهم
     if (X.basket && X.basket.st === 'lift') for (const p of X.P) if (p.bot && p.rider && p.cd <= 0) { const e = X.P.find((q) => q.rider && q.team !== p.team); if (e && X.R() < 0.3 + p.skill * 0.3) { p.face = Math.atan2(e.z - p.z, e.x - p.x); hit(p, e, MT.HIT * 0.9, 'rope'); p.cd = MT.HIT_CD; } }
+    stepPathJob();
     stepIsland(dt);
+    beamWind(dt);
     stepSpecial(dt);
+    stepItems(dt);
     // مكافأة الإعلانات الخاصة
     if (!X.said.legend && t > 300 && countLegendLeft() === 0) { X.said.legend = true; ann('🟡', 'كل القطع الأسطورية انلگت! هسه بس بالسرقة…', 'red'); }
     const o = ev; ev = []; return o;
+  }
+
+  /** (5) ريح الشعاع: اللي نازل بالمظلة ما يگدر ينزل ضمن 300 م من شعاع شغّال (الموت ما ينقلك للمعركة) */
+  function beamWind(dt) {
+    const B = X.basket; if (!B || B.dock || (B.st !== 'lower' && B.st !== 'wait' && B.st !== 'lift')) return;
+    for (const p of X.P) {
+      if (p.mode !== 'fall' && p.mode !== 'glide') continue;
+      const d = D(p, B); if (d >= MT.BEAM_CLEAR) continue;
+      const a = d > 0.5 ? Math.atan2(p.z - B.z, p.x - B.x) : p.i, push = Math.min(MT.BEAM_CLEAR - d, 22 * dt);
+      if (p.bot) { p.x += Math.cos(a) * push; p.z += Math.sin(a) * push; if (p.ai.land && Math.hypot(p.ai.land.x - B.x, p.ai.land.z - B.z) < MT.BEAM_CLEAR + 20) p.ai.land = { x: B.x + Math.cos(a) * (MT.BEAM_CLEAR + 40), z: B.z + Math.sin(a) * (MT.BEAM_CLEAR + 40) }; }
+      else { const h = S.hero; h.x += Math.cos(a) * push; h.z += Math.sin(a) * push; if (!X.windSaid || X.t - X.windSaid > 8) { X.windSaid = X.t; emit(['mBeamWind']); } }
+    }
+  }
+  /** (9) (10) (12) الأغراض: الغائب تطيح أغراضه، الكيس الضايع يرجع لمنطقته، وحامل الأسطوري الزايد مكشوف دائماً */
+  function stepItems(dt) {
+    X.itemT = (X.itemT || 0) + dt; if (X.itemT < 1) return; const DT = X.itemT; X.itemT = 0;
+    const B = X.basket;
+    for (const p of X.P) {
+      if (p.mode !== 'walk' || !bagCount(p)) continue;
+      const T = X.teams[p.team], waiting = ((T.flare || (B && B.team === p.team)) && !T.won) || (p.bot && ['hold', 'guard', 'meet'].includes(p.ai.goal)); // ينتظر الشعاع أو يحرس: مو غائب
+      if (!waiting && X.t - p.lastAct > MT.AFK_DROP) { const b = dropBag(p, true); if (b) { b.afk = true; ann('🎒', 'لاعب وگف عن اللعب… أغراضه طاحت بالگاع', 'info'); } p.lastAct = X.t; }
+    }
+    for (const b of X.bags) {
+      const gy = G.H(b.x, b.z), bad = gy - G.SEA < 0.3 || G.water(b.x, b.z, gy + 0.05) || G.slope(b.x, b.z) > 1.0;
+      b.lostT = bad ? (b.lostT || 0) + DT : 0;
+      if (b.lostT >= MT.LOST_BAG) { // يرجع لمنطقة أندر غرض بيه
+        const k = Object.keys(b.items).sort((u, v) => ORD[v].tier - ORD[u].tier)[0], z = ZONE(ORD[k].zones[0]);
+        const s = z ? safeSpot(z.x, z.z, Math.min(z.r, 120)) : null;
+        if (s) { b.x = s.x; b.z = s.z; b.y = G.H(s.x, s.z); b.lostT = 0; b.t = X.t; emit(['mBagBack', k]); ann('🕊️', `طير أبو جاسم رجّع ${Object.keys(b.items).map((q) => ORD[q].icon).join('')} لـ${z.name}`, 'gold'); }
+      }
+    }
+    // 🕊️ قطعة عقد حاول يوصلها أكثر من واحد وعلگوا: طير أبو جاسم ينقلها لأقرب مكان ينوصل بمنطقتها
+    for (const it of X.items) { if (it.taken || (it.hard || 0) < 2) continue; const z = ZONE(ORD[it.order].zones[0]), s = safeSpot(z ? z.x : it.x, z ? z.z : it.z, z ? Math.min(z.r, 150) : 60);
+      it.hard = 0; if (!s) continue; it.x = s.x; it.z = s.z; it.y = G.H(s.x, s.z); X.moved = (X.moved || 0) + 1; emit(['mItemMoved', it.order]); if (it.tier >= 2) ann('🕊️', `طير أبو جاسم نقل ${ORD[it.order].icon} لمكان ينوصل`, 'gold'); }
+    // (12) فريق شايل أسطوري أكثر من حاجته: الحامل مكشوف للكل
+    const legendNeed = need().filter((q) => ORD[q.id].tier === 3).reduce((s, q) => s + q.need, 0);
+    X.exposed = [];
+    if (legendNeed) for (const T of X.teams) { if (T.won) continue; let n = 0; const hold = []; for (const i of T.members) { const p = X.P[i]; if (p.mode === 'out') continue; const c = Object.entries(p.bag).reduce((s, [k, v]) => s + (ORD[k].tier === 3 ? v : 0), 0); if (c) { n += c; hold.push(p); } }
+      if (n > legendNeed) for (const p of hold) X.exposed.push({ i: p.i, x: p.x, z: p.z, legend: true, team: p.team, extra: true }); }
+    X.marks = [...(X.eye ? X.eye.marks : []), ...X.exposed.filter((m) => !(X.eye && X.eye.marks.some((e) => e.i === m.i)))];
+  }
+  /** أرض يابسة مستوية ينوصلها (للكيس الراجع وقطع العقد المنقولة) */
+  function safeSpot(x, z, r) {
+    for (let k = 0; k < 120; k++) { const a = X.R() * 6.28, rr = Math.sqrt(X.R()) * r * (1 + k / 60), qx = x + Math.cos(a) * rr, qz = z + Math.sin(a) * rr, y = G.H(qx, qz);
+      if (y - G.SEA < 0.6 || G.water(qx, qz, y + 0.05) || G.slope(qx, qz) > 0.45 || G.I.reserved(qx, qz)) continue;
+      const [cx, cz] = G.collide(qx, qz, 0.8); if (Math.hypot(cx - qx, cz - qz) > 0.01) continue;
+      if (!G.reachable || G.reachable(qx, qz)) return { x: qx, z: qz }; }
+    return null;
   }
 
   // ================================================================ 💰 النهاية والفلوس
@@ -626,6 +851,7 @@ export function createMatch(G, sim) {
     const p = X && X.P[0], h = S.hero; if (!X || X.over || !p) return null;
     if (p.mode === 'down') return { id: 'mwait', label: `😵 مدوّخ… ${Math.ceil(p.downT)} ث`, r: 0 };
     if (h.mode !== 'walk' || h.air) return null;
+    if (p.chan && p.chan.kind === 'bag') return { id: 'mbagwait', label: `🎒 دا تاخذ الكيس… ${Math.min(99, Math.round((p.chan.t / p.chan.dur) * 100))}%`, r: 0 };
     const B = X.basket;
     if (B && !p.rider && D(p, B) < 3.4 && Math.abs(p.y - B.by) < 3 && (B.st === 'wait' || (B.st === 'lift' && B.t < MT.GRAB))) return { id: 'mboard', label: B.st === 'lift' ? '✨ ادخل الشعاع قبل لا يسكّر!' : '✨ ادخل الشعاع', r: 3.4 };
     if (p.rider && B && B.st === 'wait') return { id: 'munboard', label: `✨ بالشعاع… ${teamComplete(0, true) ? 'الجزيرة تسحبك بعد ثواني' : 'عقدكم ناقص!'}`, r: 0 };
@@ -645,9 +871,9 @@ export function createMatch(G, sim) {
   function interact(id) {
     if (!X || X.over) return false; const p = X.P[0];
     if (id === 'mboard') return board(p);
-    if (id === 'mwait' || id === 'munboard') return true;
+    if (id === 'mwait' || id === 'munboard' || id === 'mbagwait') return true;
     const n = near(); if (!n || n.id !== id) return false;
-    if (id === 'mbag') { p.chan = null; return takeBag(p, n.b); }
+    if (id === 'mbag') { p.chan = { kind: 'bag', b: n.b, t: 0, dur: n.b.from === p.team ? MT.STEAL[0] : MT.STEAL[1] }; emit(['mBagChan', p.chan.dur]); return true; } // (11) ياخذ وقت
     if (id === 'mgive') return give(p, n.q);
     if (id === 'mtake') return give(n.q, p);
     if (id === 'mrevive') { const q = X.P.find((qq) => qq.team === 0 && qq.mode === 'down' && D(qq, p) < 2.6); if (q) { q.revT = MT.REVIVE; } return !!q; }
@@ -662,7 +888,7 @@ export function createMatch(G, sim) {
     const p = X.P[0], T = X.teams[0], h = S.hero;
     if (X.over) return '🏁 خلصت الجولة';
     if (T.won) return `🏆 فريقك رجع للسما (المركز ${T.won})! تفرّج على الباقين ☁️`;
-    if (p.mode === 'out') return p.rejumpOK ? '☁️ تگدر تنط من جديد — امشِ لمنصة 🪂' : `☁️ وگعت 3 مرات… تنط من جديد بعد ${Math.ceil(p.outT)} ث`;
+    if (p.mode === 'out') return p.rejumpOK ? '☁️ تگدر تنط من جديد — امشِ لمنصة 🪂' : isFinite(p.outT) ? `☁️ وگعت 3 مرات… تنط من جديد بعد ${Math.ceil(p.outT)} ث` : '☁️ فات وقت الرجعة — تفرّج على جماعتك، وإذا فازوا تفوز وياهم';
     if (p.mode === 'down') return `😵 مدوّخ ${Math.ceil(p.downT)} ث — زميلك يگدر يگوّمك`;
     if (X.t < MT.LOBBY) return `📜 اقرا العقد بلوحة أبو جاسم — القفز بعد ${Math.ceil(MT.LOBBY - X.t)} ث`;
     if (h.mode === 'sky') return `🪂 نط من منصة! (الكل ينطرد بعد ${Math.max(0, Math.ceil(MT.JUMP_END - X.t))} ث)`;

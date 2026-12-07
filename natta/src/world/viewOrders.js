@@ -44,6 +44,7 @@ export function createOrdersView({ scene, sim }) {
       const glowR = [0, 45, 70, 120][it.tier] * (S.match && S.match.X && S.match.X.night ? (it.tier === 3 ? 2 : 1.4) : 1); // بالليل الأسطوري يلمع أوضح
       o.g.visible = !off && !it.taken && need && d < Math.max(260, glowR);
       if (!o.g.visible) continue;
+      if (o.g.position.x !== it.x || o.g.position.z !== it.z) o.g.position.set(it.x, it.y, it.z); // 🕊️ طير أبو جاسم نقلها
       o.ic.visible = d < 35; o.ic.position.y = (it.how === 'hive' ? 2.3 : it.how === 'fish' ? 2.2 : 1.6) + Math.sin(t * 2 + o.i) * 0.08;
       const pulse = 0.5 + 0.5 * Math.sin(t * (it.tier >= 3 ? 3.2 : 2.2) + o.i);
       o.gl.visible = it.tier > 0 && d < glowR; o.gl.scale.setScalar((1.2 + it.tier * 0.8) * (0.6 + pulse * 0.6) * (1 + d / 60)); o.gl.material.opacity = 0.55 + pulse * 0.45;

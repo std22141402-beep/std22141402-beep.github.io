@@ -27,12 +27,14 @@ export function createWorld(canvas, cfg = {}) {
     else { cam.yaw += inp.dyaw || 0; cam.pitch = clamp(cam.pitch + (inp.dpitch || 0), -1.0, 1.15); if (inp.dyaw) cam.dragT = 1.6; } // تكدر ترفع راسك وتباوع للسما (الكاميرا تنزل وتقرب وراك)؛ بالسيارة الكاميرا ترجع وراك بعد ثانية ونص
     const jx = inp.jx || 0, jy = inp.jy || 0, cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
     const cmd = { mx: cy * jy - sy * jx, mz: sy * jy + cy * jx, cp: cam.pitch, mag: inp.mag || 0, jump: !!inp.jump, sneak: !!inp.sneak, jx, jy, kx: inp.kx, ky: inp.ky, hand: !!inp.hand, brake: !!inp.brake }; // jx/jy الخام للسواقة
+    if (inp.dyaw || inp.dpitch || inp.mag || inp.jump || inp.sneak || inp.hand || inp.kx || inp.ky) S.inputT = S.t; // (9) اللاعب حاضر: يلمس الشاشة حتى لو واكف بمكانه
     const ev = sim.step(dt, cmd);
     if (S.match) for (const e of match.step(dt)) ev.push(e);
     for (const e of ev) if (Array.isArray(e) && e[0] === 'respawn') { cam.yaw = S.hero.face; cam.init = false; view.IV.warm(S.hero.x, S.hero.z, S.hero.y + 3); }
     return ev;
   }
   function interact(id) {
+    S.inputT = S.t;
     if (id === 'scope') { sim.interact('scope'); cam.scopeYaw = 0.0; cam.scopePitch = -0.2; return S.scope; } // التلسكوب يباوع على خليج الفجر
     if (id === 'tea') { sim.interact('tea'); view.pourTea(); return true; }
     if (id === 'chat') { view.talkNpc('tea'); return true; }

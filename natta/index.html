@@ -342,6 +342,8 @@ html.port .lb-start b{font-size:34px}
 .how-grid i{font-style:normal;font-size:24px}.how-grid b{display:block;color:#FFD36B;margin:2px 0}.how-grid span{font-size:12px;font-weight:600;line-height:1.45;opacity:.95}
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08);font-size:15px}
 .set-row.note{font-size:12px;opacity:.85;border:0}
+.set-btns{display:flex;gap:6px}.set-b{font:inherit;font-size:13px;padding:7px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff}
+#updBar{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 190px);left:50%;transform:translateX(-50%);width:min(340px,90vw);padding:11px 12px;border-radius:14px;border:1px solid rgba(255,215,130,.6);background:linear-gradient(#3a2f7a,#24305e);color:#fff;font:inherit;font-size:14px;font-weight:700;z-index:30;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .set-row input{flex:1;max-width:220px;font:inherit;font-size:15px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;-webkit-user-select:text;user-select:text;outline:none}
 .tg{width:52px;height:30px;border-radius:15px;border:0;background:rgba(255,255,255,.2);position:relative}
 .tg i{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:right .15s}
@@ -400,7 +402,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       <div class="mrow"><b>🌦️ الطقس</b><div class="opts" data-k="weather"><button data-v="rnd">عشوائي</button><button data-v="clear">صافي</button><button data-v="rain">مطر</button><button data-v="fog">ضباب</button></div></div>
     </div>
     <div class="lb-hint">↔ اسحب حتى تلف شخصيتك</div>
-    <div id="a2hs" hidden>📲 للعب بملء الشاشة: زر المشاركة <b>⬆︎</b> بسفاري ← «إضافة إلى الشاشة الرئيسية»<button id="a2hsX" aria-label="سكّر">✕</button></div>
+    <div id="a2hs" hidden>📲 ثبّت اللعبة حتى ما يضيع تقدّمك: زر المشاركة <b>⬆︎</b> بسفاري ← «إضافة إلى الشاشة الرئيسية»<button id="a2hsX" aria-label="سكّر">✕</button></div>
+    <button id="updBar" hidden>✨ اكو تحديث جديد للعبة — دوس هنا حتى يتحدّث</button>
   </section>
 
   <section id="ward" class="sheet" hidden><div class="sh-box">
@@ -425,7 +428,11 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     <label class="set-row"><span>✏️ اسمك</span><input id="setName" maxlength="18" placeholder="بطل السما" autocomplete="off"></label>
     <div class="set-row"><span>🔊 الصوت</span><button class="tg" id="setSnd"><i></i></button></div>
     <div class="set-row"><span>🎵 الموسيقى</span><button class="tg" id="setMus"><i></i></button></div>
+    <div class="set-row"><span>💾 نسخة احتياطية</span><span class="set-btns"><button class="set-b" id="bkCopy">انسخ الكود</button><button class="set-b" id="bkLoad">رجّع</button></span></div>
+    <div class="set-row note" id="bkNote">احتفظ بالكود بمكان آمن (رسالة لنفسك). إذا انمسحت اللعبة ترجّع فلوسك وشخصياتك بيه.</div>
+    <div class="set-row note" id="setA2hs" hidden>📲 سفاري يمسح بيانات المواقع اللي ما تنفتح أسبوع. ثبّت اللعبة بالشاشة الرئيسية حتى ما يضيع تقدّمك: زر المشاركة <b>⬆︎</b> ← «إضافة إلى الشاشة الرئيسية».</div>
     <div class="set-row note">📱 الشاشة تدور وحدها: لف التلفون عرضي أو طولي والواجهة تتظبط.</div>
+    <div class="set-row note" id="setVer">🔢 النسخة: …</div>
   </div></section>
 
 
