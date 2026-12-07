@@ -799,6 +799,6 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     updateVeg(x, z, 1e9, 0); refill(x, z); updateGrass(x, z, true);
   }
   const pending = () => want.length + (mapRow < MAPN ? 1 : 0);
-  const api = { update, warm, colorIsland, mapShot, makeBoard, pending, buildSome, selectTerrain, tiles, refill, nearChunks, mid, far, sea, mapRows, mapExtra: null };
+  const api = { update, warm, colorIsland, mapShot, makeBoard, pending, buildSome, selectTerrain, tiles, refill, nearChunks, mid, far, sea, mapRows, mapExtra: null, MEAD };
   return api;
 }

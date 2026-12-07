@@ -407,6 +407,7 @@ ok(r23.length && r23.every((q) => q.into.got && !q.into.bad && q.out.got && !q.o
 // (24) 🕳️ السرداب: تنزل الدرج لگاعه، صندوگه بيه عدّة، أرضية الغرفة تسد النظر، تطلع؛ والروبوت اللي يوگع بيه يطلع من الدرج
 const r24 = await G(() => {
   const W = window.__natta.WD, X = W.match.X, L = window.__lh, G0 = W.G, h = W.S.hero, me = X.P[0];
+  X.t = 600; // (الفحوص الطويلة ما توصل لآخر الجولة)
   const st = G0.CELLARS.find((s) => G0.reachable(s.x, s.z)); if (!st) return { skip: true };
   const cl = st.layout.cellar, c = Math.cos(st.rot), sn = Math.sin(st.rot), TW = (u, v) => [st.x + u * c - v * sn, st.z + u * sn + v * c];
   for (const d of st.layout.doors) d.open = true;
@@ -438,6 +439,7 @@ ok(!r24.skip && r24.n > 10 && Math.abs(r24.top) < 0.1 && r24.down < -2.4 && r24.
 // (25) 🏗️ بنايات المناطق: الشناشيل (الدرج للطابق الثاني)، الدكان (الكبنك يصد وينرفع)، كوخ الركائز (الدرج للسطيحة والكوخ)، السايلو وبرج الصقّار (للسطح)؛ والروبوت يدخل ويطلع من كلهن
 const r25 = await G(() => {
   const W = window.__natta.WD, X = W.match.X, L = window.__lh, G0 = W.G, h = W.S.hero;
+  X.t = 600;
   const S = (f) => G0.I.sites.find(f);
   const go = (st, u, v, secs, tol = 0.3) => { const c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), tx = st.x + u * c - v * sn, tz = st.z + u * sn + v * c; for (let k = 0; k < secs * 30; k++) { const d = Math.hypot(tx - h.x, tz - h.z); if (d < tol) break; W.cam.yaw = Math.atan2(tz - h.z, tx - h.x); W.step(1 / 30, { jy: 1, mag: d < 1 ? 0.45 : 0.75 }); }
     return { u: +((h.x - st.x) * c + (h.z - st.z) * sn).toFixed(2), v: +(-(h.x - st.x) * sn + (h.z - st.z) * c).toFixed(2), y: +(h.y - st.y).toFixed(2) }; };

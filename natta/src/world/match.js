@@ -625,8 +625,13 @@ export function createMatch(G, sim) {
     let bd = 1e9, pick = list[0]; for (const id of list) { const z = ZONE(ORD[id].zones[0]); const d = z ? Math.hypot(z.x - p.x, z.z - p.z) : 0; if (d < bd) { bd = d; pick = id; } } return pick;
   }
   /** 🕳️ گاع الآلي: مثل G.H، بس فوك السرداب يمشي على أرضية الغرفة، وبالفتحة على الدرج */
+  // ⚡ ارتفاع الگاع للآلي من شبكة 0.5 م محفوظة (G.H غالي؛ 100 آلي × 3 مرات بكل خطوة) — بالبيوت اللي بيها سرداب نحسبه بالضبط
+  const HQ = new Map(), HQS = 0.5;
+  function Hq(x, z) { const fx = x / HQS, fz = z / HQS, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+    const c = (a, b) => { const k = (a + 40000) * 80000 + (b + 40000); let h = HQ.get(k); if (h === undefined) { if (HQ.size > 400000) HQ.clear(); h = G.H(a * HQS, b * HQS); HQ.set(k, h); } return h; };
+    const h00 = c(i, j), h10 = c(i + 1, j), h01 = c(i, j + 1), h11 = c(i + 1, j + 1); return (h00 * (1 - u) + h10 * u) * (1 - v) + (h01 * (1 - u) + h11 * u) * v; }
   function botGround(x, z, y) {
-    const h = G.H(x, z); if (y == null) return h; const cel = G.cellarAt(x, z, null); if (!cel) return h;
+    const cel = G.cellarAt(x, z, null), h = cel || G.houseAt(x, z, 1.5) ? G.H(x, z) : Hq(x, z); if (y == null || !cel) return h; // (جوّه وحوالين البنايات: بالضبط)
     const st = cel.st, yy = Math.min(y, st.y + 0.3); if (yy > st.y - 0.6 && !cel.hatch) return st.y;
     const pl = G.platAt(x, z, yy + 0.4); return pl && (pl.step || pl.floor) && pl.y < st.y + 0.01 && pl.y > h ? pl.y : h;
   }
@@ -723,7 +728,7 @@ export function createMatch(G, sim) {
       const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz); if (d < (w.r ? Math.min(0.8, w.r * 0.6) : 0.8)) { p.speed = 0; if (A.goal !== 'hold' && A.goal !== 'guard') A.wp = null; return; }
       let sp = (A.goal === 'fight' || A.goal === 'basket' || A.goal === 'storm' || A.goal === 'evade' || A.goal === 'special' ? 6.3 : 5.9) * lerp(0.9, 1.0, p.skill); // نفس سرعة ركض اللاعب (6.3)
       if (outStorm(p)) sp *= 0.65; if (p.tools.includes('shield')) sp *= 1 - TOOLS.shield.slow;
-      const nx = p.x + (dx / d) * sp * dt, nz = p.z + (dz / d) * sp * dt, ny = botGround(nx, nz, p.y), sl = G.cellarAt(p.x, p.z, null) ? 0 : (ny - G.H(p.x, p.z)) / Math.max(1e-3, sp * dt); // (درج السرداب مو جرف)
+      const nx = p.x + (dx / d) * sp * dt, nz = p.z + (dz / d) * sp * dt, ny = botGround(nx, nz, p.y), sl = G.cellarAt(p.x, p.z, null) ? 0 : (ny - botGround(p.x, p.z)) / Math.max(1e-3, sp * dt); // (درج السرداب مو جرف)
       const climb = A.goal === 'unstuck' && (A.unstuckN || 0) >= 2; // علگ مرتين بنفس المكان: يتسلّق بالحبل (مثل اللاعب)
       if ((sl > 1.4 && !(climb && sl < 8)) || (sl < -1.8 && !climb)) { // جرف (أو هاوية لتحت): يدوّر أقرب اتجاه ينمشي (أقرب ما يكون للهدف) ويلف من جنبه
         A.stuck = (A.stuck || 0) + 1;
@@ -865,7 +870,9 @@ export function createMatch(G, sim) {
     // انتهاء نافذة القفز: اللي باقي فوك ينطرد
     if (t >= MT.JUMP_END && pl.mode === 'sky' && !X.forced) { X.forced = true; emit(['mForceJump']); sim.forceJump && sim.forceJump(); }
     for (const p of X.P) {
-      { const pose = p.pose || 'stand', tg = G.tallGrassAt ? G.tallGrassAt(p.x, p.z) : 0; p.noiseT = Math.max(0, (p.noiseT || 0) - dt); if (p.speed > 4 && G.reedK && G.reedK(p.x, p.z) > 0.4) p.noiseT = 2; p.hidden = pose !== 'stand' && (pose === 'prone' ? tg > 0.12 : tg > 0.45) && !(p.noiseT > 0); }
+      { const pose = p.pose || 'stand'; p.noiseT = Math.max(0, (p.noiseT || 0) - dt); p.reedT = (p.reedT || 0) - dt; // (الحشيش والقصب يكلفون: الواگف ما يحتاج فحص اختباء، وصوت القصب كل 0.4 ث)
+        if (p.speed > 4 && p.reedT <= 0) { p.reedT = 0.4; if (G.reedK && G.reedK(p.x, p.z) > 0.4) p.noiseT = 2; }
+        const tg = pose !== 'stand' && G.tallGrassAt ? G.tallGrassAt(p.x, p.z) : 0; p.hidden = pose !== 'stand' && (pose === 'prone' ? tg > 0.12 : tg > 0.45) && !(p.noiseT > 0); }
       p.cd = Math.max(0, p.cd - dt); p.hitT += dt; p.rootT = Math.max(0, p.rootT - dt); if (p.landT) p.landT = Math.max(0, p.landT - dt); if (p.scopeT) p.scopeT = Math.max(0, p.scopeT - dt);
       if ((p.mode === 'walk' || p.mode === 'rope') && p.hitT > MT.REGEN_DELAY) p.bal = Math.min(MT.BAL, p.bal + MT.REGEN * dt);
       if (p.mode === 'walk' && outStorm(p)) p.bal = Math.max(25, p.bal - 3 * dt); // العجاجة تتعب (ما تقتل)

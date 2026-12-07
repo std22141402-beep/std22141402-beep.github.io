@@ -1190,7 +1190,7 @@
     m.hurtT = Math.max(0, m.hurtT - dt);
     if (state === 'world' && !m.mapOpen && !m.shopOpen && (!m.boardOpen || S3.match)) { // بالسباق الوقت ما يوگف (حتى لو فاتح الطلبات)
       const inp = m.boardOpen ? { jx: 0, jy: 0, mag: 0, dyaw: 0, dpitch: 0 } : valleyInput(dt);
-      const n = Math.max(1, Math.ceil(dt / (1 / 60) - 0.01)), hs = dt / n;
+      const n = Math.min(2, Math.max(1, Math.ceil(dt / (1 / 60) - 0.01))), hs = dt / n; // (لمن الجهاز بطيء: خطوتين بالكثير، حتى ما يدخل بدوّامة: أبطأ ← خطوات أكثر ← أبطأ)
       for (let i = 0; i < n; i++) {
         inp.jump = m.jumpBuf > 0;
         const ev = WD.step(hs, inp); inp.dyaw = 0; inp.dpitch = 0;
@@ -1889,22 +1889,31 @@
     for (let k = 0; X().t < 300 && k < 400; k++) { for (let i = 0; i < 25; i++) WD.step(0.1, {}); put(I.fajr.x + 10, I.fajr.z + 10); say(`⏱️ تجهيز الجولة (البوتات تنزل وتلعب)… ${Math.round(X().t / 3)}٪`); await sleep(0); }
     const spots = [['ساحة الفجر', I.fajr.x + 10, I.fajr.z + 10], ['قرية الطين', zone('village').x, zone('village').z], ['البحيرة', zone('lake').x + zone('lake').r + 20, zone('lake').z], ['الحنطة', zone('wheat').x, zone('wheat').z], ['غابة البلوط', zone('oaks').x, zone('oaks').z], ['ساحة الچنار', G.M.plaza.x, G.M.plaza.z], ['القمة', G.M.x - 6, G.M.z + 4]];
     if (G.CABLE) spots.push(['محطة التلفريك', G.CABLE.stations[0].x + 12, G.CABLE.stations[0].z + 8]);
-    const rows = [], R = WD.view.renderer;
+    const rows = [], R = WD.view.renderer, step0 = WD.step, render0 = WD.render; let jsAcc = 0;
+    WD.step = (...a) => { const t = performance.now(), r = step0(...a); jsAcc += performance.now() - t; return r; }; // ⏱️ وقت المحاكاة والرسم (المعالج) بكل فريم
+    WD.render = (...a) => { const t = performance.now(), r = render0(...a); jsAcc += performance.now() - t; return r; };
+    const measure = async (x, z, secs) => { const ft = [], calls = [], tris = []; let last = performance.now(), on = true; const t0 = last; jsAcc = 0;
+      const tick = (now) => { if (!on) return; ft.push(now - last); last = now; calls.push(R.info.render.calls); tris.push(R.info.render.triangles); WD.cam.yaw += 0.008; put(x, z); requestAnimationFrame(tick); };
+      requestAnimationFrame(tick); await sleep(secs * 1000); on = false;
+      const sec = (last - t0) / 1000, sorted = ft.slice(1).sort((a, b) => a - b), med = (a) => a.slice().sort((p, q) => p - q)[Math.floor(a.length / 2)] || 0;
+      return { fps: Math.round(ft.length / sec), low: Math.round(1000 / (sorted[Math.floor(sorted.length * 0.95)] || 16)), calls: med(calls), ktri: Math.round(med(tris) / 1000), js: Math.round(jsAcc / Math.max(1, ft.length)) }; };
     for (const [name, x, z] of spots) {
       put(x, z); WD.cam.pitch = 0.25; say(`⏱️ ${name}: ننتظر يرسم…`); await sleep(2500);
-      const ft = [], calls = [], tris = []; let last = performance.now(), on = true; const t0 = last;
-      const tick = (now) => { if (!on) return; ft.push(now - last); last = now; calls.push(R.info.render.calls); tris.push(R.info.render.triangles); WD.cam.yaw += 0.008; put(x, z); requestAnimationFrame(tick); };
-      requestAnimationFrame(tick); say(`⏱️ ${name}: نقيس (6 ث)…`); await sleep(6000); on = false;
-      const secs = (last - t0) / 1000, sorted = ft.slice(1).sort((a, b) => a - b), med = (a) => a.slice().sort((p, q) => p - q)[Math.floor(a.length / 2)] || 0;
-      rows.push({ name, fps: Math.round(ft.length / secs), low: Math.round(1000 / (sorted[Math.floor(sorted.length * 0.95)] || 16)), calls: med(calls), ktri: Math.round(med(tris) / 1000) });
+      say(`⏱️ ${name}: نقيس (6 ث)…`); rows.push({ name, ...(await measure(x, z, 6)) });
     }
+    // 🔬 تشخيص: وين يروح الوقت؟ (بغابة البلوط) — بلا ظلال، بلا حشيش، نص الدقة، بلا محاكاة
+    const diag = [], dz = zone('oaks'), pr0 = WD.view.pr; put(dz.x, dz.z); await sleep(2000);
+    const variants = [['عادي', () => {}, () => {}], ['بلا ظلال', () => { R.shadowMap.autoUpdate = false; }, () => { R.shadowMap.autoUpdate = true; }], ['بلا حشيش', () => WD.view.IV.MEAD.setVisible(false), () => WD.view.IV.MEAD.setVisible(true)],
+      ['نص الدقة', () => WD.view.setSize(innerWidth, innerHeight, Math.max(0.5, pr0 / 2)), () => WD.view.setSize(innerWidth, innerHeight, pr0)], ['بلا محاكاة', () => { WD.step = () => []; }, () => { WD.step = step0; }]];
+    for (const [vn, on, off] of variants) { say(`🔬 تشخيص: ${vn}…`); on(); await sleep(800); diag.push({ vn, ...(await measure(dz.x, dz.z, 4)) }); off(); }
+    WD.step = step0; WD.render = render0;
     const avg = Math.round(rows.reduce((a, r) => a + r.fps, 0) / rows.length), low = Math.min(...rows.map((r) => r.low));
     const dev = `${(navigator.userAgent.match(/OS (\d+[_\d]*)/) || [])[1] || ''}`.replace(/_/g, '.'), info = `شاشة ${innerWidth}×${innerHeight} · DPR ${devicePixelRatio} · دقة الرسم ${WD.view.pr.toFixed(2)}${dev ? ' · iOS ' + dev : ''}`;
-    const txt = rows.map((r) => `${r.name}: ${r.fps} فريم/ث (أسوأ ${r.low}) · ${r.calls} رسمة · ${r.ktri}k مثلث`).join('\n') + `\nالمعدل ${avg} فريم/ث · أسوأ ${low}\n${info}`;
-    say(`<b>⏱️ نتيجة قياس السرعة</b><br>${rows.map((r) => `${r.fps >= 50 ? '🟢' : r.fps >= 30 ? '🟡' : '🔴'} ${r.name}: <b>${r.fps}</b> فريم/ث <span style="opacity:.7">(أسوأ ${r.low} · ${r.calls} رسمة · ${r.ktri}k مثلث)</span>`).join('<br>')}<br><b>المعدل ${avg} فريم/ث</b><br><span style="opacity:.7">${info}</span><br><button id="benchCopy" style="margin-top:8px;font:700 14px system-ui;padding:6px 14px;border-radius:10px;border:0;background:#C9A13B;color:#111">📋 انسخ النتيجة</button> <button id="benchX" style="margin-top:8px;font:700 14px system-ui;padding:6px 14px;border-radius:10px;border:0;background:#444;color:#fff">✕</button>`);
+    const txt = rows.map((r) => `${r.name}: ${r.fps} فريم/ث (أسوأ ${r.low}) · ${r.calls} رسمة · ${r.ktri}k مثلث · معالج ${r.js} ms`).join('\n') + `\nالمعدل ${avg} فريم/ث · أسوأ ${low}\n🔬 ` + diag.map((d) => `${d.vn} ${d.fps} (معالج ${d.js} ms)`).join(' · ') + `\n${info}`;
+    say(`<b>⏱️ نتيجة قياس السرعة</b><br>${rows.map((r) => `${r.fps >= 50 ? '🟢' : r.fps >= 30 ? '🟡' : '🔴'} ${r.name}: <b>${r.fps}</b> فريم/ث <span style="opacity:.7">(أسوأ ${r.low} · ${r.calls} رسمة · ${r.ktri}k مثلث · معالج ${r.js} ms)</span>`).join('<br>')}<br><b>المعدل ${avg} فريم/ث</b><br>🔬 ${diag.map((d) => `${d.vn}: <b>${d.fps}</b> <span style="opacity:.7">(${d.js} ms)</span>`).join(' · ')}<br><span style="opacity:.7">${info}</span><br><button id="benchCopy" style="margin-top:8px;font:700 14px system-ui;padding:6px 14px;border-radius:10px;border:0;background:#C9A13B;color:#111">📋 انسخ النتيجة</button> <button id="benchX" style="margin-top:8px;font:700 14px system-ui;padding:6px 14px;border-radius:10px;border:0;background:#444;color:#fff">✕</button>`);
     document.getElementById('benchCopy').onclick = () => { try { navigator.clipboard.writeText(txt); toast('📋 انسخت', 1200); } catch (e) { /* */ } };
     document.getElementById('benchX').onclick = () => box.remove();
-    window.__bench = { rows, avg, low, info };
+    window.__bench = { rows, avg, low, info, diag };
   })();
   window.__natta = { get state() { return state; }, save, goHome, startMatch, Sfx, Music, renderSounds, renderMusic, SKINS, MP, want3D, get r3State() { return r3State; }, openMap, closeMap, get J() { return J; }, startWorld, leaveWorld, worldEvent: (t, a) => onWorldEvent(t, a || []), get WD() { return WD; }, get WS() { return WS; }, get LB() { return LB; }, mtJump, mtAction, drawMap: () => drawFullMap(), refreshLobby, pause, resume };
 })();
