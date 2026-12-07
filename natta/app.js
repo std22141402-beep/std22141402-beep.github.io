@@ -733,6 +733,8 @@
     else if (e.code === 'ArrowLeft' || e.code === 'KeyA') keyL = true;
     else if (e.code === 'ArrowRight' || e.code === 'KeyD') keyR = true;
     else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keySh = true;
+    else if (e.code === 'KeyC' && state === 'world') setPose(POSE.p === 'crouch' ? 'stand' : 'crouch');
+    else if (e.code === 'KeyZ' && state === 'world') setPose(POSE.p === 'prone' ? 'stand' : 'prone');
     else if (e.code === 'KeyQ') keyQ = true;
     else if (e.code === 'KeyE') keyE = true;
     else if (e.code === 'KeyM' && state === 'world' && WS) { if (WS.mapOpen) closeMap(); else openMap(); }
@@ -848,6 +850,9 @@
   const JOY_R = 52;
   const J = { id: null, cx: 0, cy: 0, x: 0, y: 0 }, CAMD = { id: null, x: 0, y: 0, dx: 0, dy: 0, sx: 0, sy: 0 };
   const driving = () => !!(WS && WD && WD.S.hero && WD.S.hero.mode === 'drive');
+  // 🧎 الوضعية: واگف / منحني / منبطح (أزرار للآيفون، وC/Z بالكيبورد)، والميلان (يبيّن وانت منحني)
+  const POSE = { p: 'stand', lean: 0 };
+  function setPose(p) { POSE.p = p; if (p === 'prone') POSE.lean = 0; $('crBtn').classList.toggle('on', p === 'crouch'); $('prBtn').classList.toggle('on', p === 'prone'); $('leanRow').hidden = p !== 'crouch'; if (p !== 'crouch') { POSE.lean = 0; $('lnL').classList.remove('on'); $('lnR').classList.remove('on'); } }
   let keyU = false, keyD = false, keySh = false, keyQ = false, keyE = false, keyHand = false, keyBrake = false;
   const LAND = () => LW > viewH * 1.3; // الشاشة عرضية
   const MINI = { x: () => LW - 60, y: () => (LAND() ? 104 : 150), r: 46 };
@@ -891,7 +896,7 @@
     if (WS) WS.drvCam = 0;
     const dyaw = CAMD.dx * 0.0085 + ((keyE ? 1 : 0) - (keyQ ? 1 : 0)) * 1.9 * dt, dpitch = CAMD.dy * 0.006;
     CAMD.dx = 0; CAMD.dy = 0;
-    return { jx, jy, mag, sneak: keySh, dyaw, dpitch, kx, ky, hand: keyHand || (WS && WS.hand), brake: keyBrake || !!(WS && WS.brake) };
+    return { jx, jy, mag, sneak: keySh, dyaw, dpitch, kx, ky, hand: keyHand || (WS && WS.hand), brake: keyBrake || !!(WS && WS.brake), pose: POSE.p, lean: POSE.lean };
   }
   const uparts = [];
   function sparkleAt(x, y, z, colors, kind = 'star', n = 8, spd = 1) {
@@ -971,7 +976,7 @@
     WS.boardOpen = false; WS.shopOpen = false; $('mboard').hidden = true; $('mshop').hidden = true;
     WD.S.scope = false;
     WS = null; J.id = null; CAMD.id = null; uparts.length = 0;
-    $('jumpBtn').hidden = true; $('jumpBtn').classList.remove('on'); $('actBtn').hidden = true; $('skip').hidden = true; $('dlg').hidden = true;
+    $('jumpBtn').hidden = true; $('posBtns').hidden = true; $('jumpBtn').classList.remove('on'); $('actBtn').hidden = true; $('skip').hidden = true; $('dlg').hidden = true;
     $('vbar').hidden = true; $('g3d').hidden = true; $('vign').hidden = true; $('app').classList.remove('v3d');
   }
   function mtJump() { if (WS && state === 'world') WS.jumpBuf = 0.18; }
@@ -1004,6 +1009,9 @@
     if (type.length > 1 && type[0] === 'm' && type[1] >= 'A' && type[1] <= 'Z') { onMatchEvent(type, a); return; }
     switch (type) {
       case 'jump': if (h.mode === 'walk') Sfx.jump(save.skin); break;
+      case 'pose': if (a[0] !== POSE.p) setPose(a[0]); break; // (النطة توگّفك)
+      case 'palm': if (a[0] === 'top') toast('🌴 فوك النخلة: تشوف بعيد… بس إنت مكشوف', 2000); else if (a[0] === 'slip') { toast('🌴 انضربت! انزلقت من النخلة', 1600); Sfx.thud(); } break;
+      case 'vault': Sfx.thud(); break;
       case 'land': Sfx.step(1); break;
       // 🚙 البكي
       case 'carDoor': Sfx.door(); break;
@@ -1197,7 +1205,10 @@
     const ab = $('actBtn');
     if (state === 'world' && label) { if (ab.hidden || ab.textContent !== label) { ab.textContent = label; ab.hidden = false; } } else if (!ab.hidden) ab.hidden = true;
     const drv = S3.hero.mode === 'drive';
-    $('jumpBtn').hidden = !(state === 'world' && !S3.scope && (S3.hero.mode === 'walk' || drv) && !(S3.summit && S3.summit.phase !== 'wait'));
+    $('jumpBtn').hidden = !(state === 'world' && !S3.scope && (S3.hero.mode === 'walk' || S3.hero.mode === 'palm' || drv) && !(S3.summit && S3.summit.phase !== 'wait'));
+    { const pl = S3.hero.mode === 'palm'; if (m.jbPalm !== pl) { m.jbPalm = pl; if (!drv) $('jumpBtn').innerHTML = pl ? '⬇️<br>انزل' : '🦘<br>نط'; } }
+    $('posBtns').hidden = !(state === 'world' && !S3.scope && S3.hero.mode === 'walk' && !drv && !(S3.summit && S3.summit.phase !== 'wait'));
+    if (S3.hero.mode !== 'walk' && POSE.p !== 'stand') setPose('stand');
     if (m.jbDrive !== drv) { m.jbDrive = drv; $('jumpBtn').innerHTML = drv ? '🅿️<br>فرامل يد' : '🦘<br>نط'; $('jumpBtn').classList.toggle('hb', drv); }
     $('hornBtn').hidden = !(state === 'world' && drv); $('brakeBtn').hidden = !(state === 'world' && drv);
     { // 📜 عدّاد الطلبات على الزر: كم خلّصت من كم
@@ -1297,6 +1308,8 @@
       case 'mBagChan': Sfx.whoosh(); break;
       case 'mDoor': { const h = WD && WD.S.hero, d = h ? Math.hypot(h.x - a[1], h.z - a[2]) : 99; if (d < 30) Sfx.creak(Math.max(0.15, 1 - d / 30)); break; } // 🚪 تسمع الصرير إذا قريب
       case 'mDoorBlocked': toast('🚪 أكو أحد بالباب', 1200); break;
+      case 'mZbl': toast(`🧺 زبيل أكبر! هسه يوسع ${a[0]} قطع`, 2000); Sfx.reward(); break;
+      case 'mBagFull': toast('🧺 زبيلك مليان — أعطِ قطع لزميلك أو دوّر زبيل أكبر بالدواليب', 2400); break;
       case 'mTool': { const T = self.NattaWorld3D.TOOLS[a[0]]; toast(`🧰 أخذت ${T.icon} ${T.name}`, 1800); Sfx.coin(); break; }
       case 'mLocked': toast(`🎆 الشعلات تنفتح بالدقيقة ${self.NattaWorld3D.MT.FLARES / 60} (باقي ${Math.ceil(a[0] / 60)} د)`, 2000); break;
       case 'mDockHint': toast('⛰️ الجزيرة راسية فوك القمة — اطلع ووگف بالشعاع ✨', 2200); break;
@@ -1322,7 +1335,8 @@
     const tk = T.members.map((i) => { const q = X.P[i], n = Object.values(q.bag).reduce((a, b) => a + b, 0); return `<div class="mm${i === 0 ? ' me' : ''}">${i === 0 ? 'إنت' : q.name}${q.mode === 'down' ? ' 😵' : q.mode === 'out' ? ' ☁️' : q.mode === 'won' ? ' 🏆' : ''}${n ? ' 🎒' + n : ''}<i style="width:${Math.round(q.bal)}%;background:${q.bal < 35 ? '#E63946' : '#2A9D8F'}"></i></div>`; }).join('');
     if (WS.mTeam !== tk) { WS.mTeam = tk; $('mTeam').innerHTML = tk; }
     const O = self.NattaWorld3D.orders.byId, TL = self.NattaWorld3D.TOOLS;
-    const bag = Object.entries(p.bag).map(([k, n]) => O[k].icon + (n > 1 ? n : '')).join(' ') || '🎒 فاضي';
+    const nb = Object.values(p.bag).reduce((a, b) => a + b, 0), capN = [6, 9, 12][Math.max(0, (p.zbl || 1) - 1)];
+    const bag = `🧺 ${nb}/${capN}` + (nb ? ' · ' + Object.entries(p.bag).map(([k, n]) => O[k].icon + (n > 1 ? n : '')).join(' ') : ' فاضي'); // الزبيل: كم شايل من سعته
     if (WS.mBag !== bag) { WS.mBag = bag; $('mBag').textContent = bag; }
     const tid = p.tools[p.tool], tb = tid ? TL[tid].icon : '➖'; if (WS.mTool !== tb + p.tools.length) { WS.mTool = tb + p.tools.length; $('toolBtn').innerHTML = `${tb}<small>${p.tools.length ? (p.tool + 1) + '/' + p.tools.length : ''}</small>`; }
     $('atkBtn').textContent = p.tools.includes('stick') ? '🪵' : '👊';
@@ -1696,6 +1710,9 @@
     if (m.fade > 0) { ctx.fillStyle = `rgba(${m.fadeCol},${m.fade})`; ctx.fillRect(-4, -4, LW + 8, viewH + 8); }
   }
   $('jumpBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); Sfx.init(); mtJump(); if (WS) WS.hand = true; $('jumpBtn').classList.add('on'); });
+  $('crBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); Sfx.click(); setPose(POSE.p === 'crouch' ? 'stand' : 'crouch'); });
+  $('prBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); Sfx.click(); setPose(POSE.p === 'prone' ? 'stand' : 'prone'); });
+  for (const [id, v] of [['lnL', -1], ['lnR', 1]]) { $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); POSE.lean = v; $(id).classList.add('on'); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => $(id).addEventListener(ev, () => { if (POSE.lean === v) POSE.lean = 0; $(id).classList.remove('on'); })); } // تمسك الزر: تطلّ
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => $('jumpBtn').addEventListener(ev, () => { if (WS) WS.hand = false; $('jumpBtn').classList.remove('on'); }));
   $('brakeBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); Sfx.init(); if (WS) WS.brake = true; $('brakeBtn').classList.add('on'); });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => $('brakeBtn').addEventListener(ev, () => { if (WS) WS.brake = false; $('brakeBtn').classList.remove('on'); }));
@@ -1740,7 +1757,7 @@
   function goHome() {
     if (WS) leaveWorld();
     clearTimeout(countTimer); state = 'lobby'; show('lobby');
-    $('mres').hidden = true; $('dlg').hidden = true; $('count').hidden = true; $('vbar').hidden = true; $('jumpBtn').hidden = true; $('actBtn').hidden = true;
+    $('mres').hidden = true; $('dlg').hidden = true; $('count').hidden = true; $('vbar').hidden = true; $('jumpBtn').hidden = true; $('posBtns').hidden = true; $('actBtn').hidden = true;
     $('g3d').hidden = !LB.lobby; LB.on = true; LB.sized = false; refreshLobby(); resize();
     Music.setMode('home'); Music.reset();
   }
@@ -1762,7 +1779,7 @@
     J.id = null; CAMD.id = null;
     if (state !== 'world' && state !== 'countdown') return;
     resumeTo = 'world';
-    $('jumpBtn').hidden = true; $('actBtn').hidden = true; $('skip').hidden = true; $('brakeBtn').hidden = true; $('hornBtn').hidden = true;
+    $('jumpBtn').hidden = true; $('posBtns').hidden = true; $('actBtn').hidden = true; $('skip').hidden = true; $('brakeBtn').hidden = true; $('hornBtn').hidden = true;
     clearTimeout(countTimer); $('count').hidden = true; $('vbar').hidden = true; $('dlg').hidden = true; showMatchHud(false);
     state = 'pause'; show('pause'); Sfx.engine(null); Sfx.horn(false); keyL = keyR = false; Music.setMode('pause');
   }

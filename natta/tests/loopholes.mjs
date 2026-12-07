@@ -318,6 +318,84 @@ const r18 = await G(() => {
 });
 ok(r18.hut && r18.reedhut && r18.mudhif && r18.tea && r18.light && r18.tower && r18.khan && r18.botKhan && r18.botIn && r18.botOut, `(18) البنايات تندخل: كوخ ${r18.hut ? '✓' : '✗'}، صريفة ${r18.reedhut ? '✓' : '✗'}، مضيف من طرف لطرف ${r18.mudhif ? '✓' : '✗'}، چايخانة ${r18.tea ? '✓' : '✗'}، المنارة للشرفة ${r18.light ? '✓' : '✗'} (${r18.lightY} م)، برج الحصن للسطح ${r18.tower ? '✓' : '✗'} (${r18.towerY} م)، رواق الخان ${r18.khan ? '✓' : '✗' + JSON.stringify(r18.kdbg)}، الروبوت لغرفة بالخان ${r18.botKhan ? '✓' : '✗'} (${r18.botKhanT} ث)، الروبوت يدخل الكوخ ${r18.botIn ? '✓' : '✗'} ويطلع ${r18.botOut ? '✓' : '✗'}`);
 
+// (19) 🪨 قرية المدرّجات: بيوت حجر تنوصل، ودرج كل بيت يطلّعك لسطحه
+const r19 = await G(() => {
+  const W = window.__natta.WD, G0 = W.G, h = W.S.hero, L = window.__lh;
+  const hs = G0.I.sites.filter((s) => s.kind === 'stone'), st = hs[2];
+  const reach = hs.filter((s) => { const g = s.layout.doors[0], c = Math.cos(s.rot), sn = Math.sin(s.rot), u = g.u + 1.5; return G0.reachable(s.x + u * c - g.v * sn, s.z + u * sn + g.v * c); }).length;
+  const c = Math.cos(st.rot), sn = Math.sin(st.rot), TW = (u, v) => [st.x + u * c - v * sn, st.z + u * sn + v * c];
+  const go = (u, v, secs, tol = 0.25) => { const [tx, tz] = TW(u, v); for (let k = 0; k < secs * 30; k++) { const d = Math.hypot(tx - h.x, tz - h.z); if (d < tol) break; W.cam.yaw = Math.atan2(tz - h.z, tx - h.x); W.step(1 / 30, { jy: 1, mag: d < 1 ? 0.45 : 0.7 }); } return h.y - st.y; };
+  const steps = st.layout.plats.filter((q) => q.step), last = steps[steps.length - 1];
+  { const [x, z] = TW(st.w / 2 + 3, last.v); L.me(x, z, 0); }
+  go(steps[0].u + 0.6, last.v, 6); go(last.u, last.v, 8, 0.2); const roofY = go(last.u, 0, 4);
+  return { n: hs.length, reach, roof: roofY > st.h - 0.2, zone: !!G0.I.zones.find((q) => q.id === 'terraces') };
+});
+ok(r19.n >= 12 && r19.reach === r19.n && r19.roof && r19.zone, `(19) قرية المدرّجات: ${r19.n} بيت حجر، ينوصل ${r19.reach}، والدرج يطلّع للسطح ${r19.roof ? '✓' : '✗'}`);
+
+// (20) 🧎 حركة القتال: سرعات الوضعيات، طول الجسم، النطة من الانبطاح توگّف، القفز فوك سور البستان، والاختباء بالحشيش العالي
+const r20 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, G0 = W.G, h = W.S.hero, me = X.P[0], L = window.__lh;
+  const orc = G0.I.sites.find((s) => s.kind === 'orchard'), oc = Math.cos(orc.rot), os = Math.sin(orc.rot), wv = orc.d / 4; // سور البستان (جهة +u، بعيد عن الباب)
+  const wall = { x: orc.x + (orc.w / 2 - 0.25) * oc - wv * os, z: orc.z + (orc.w / 2 - 0.25) * os + wv * oc, rot: orc.rot - Math.PI / 2 }, c = Math.cos(wall.rot), sn = Math.sin(wall.rot), side = () => (h.x - wall.x) * -sn + (h.z - wall.z) * c;
+  const ox = wall.x - sn * 3, oz = wall.z + c * 3, f = Math.atan2(wall.z - oz, wall.x - ox);
+  L.me(ox - 30 * Math.cos(f), oz - 30 * Math.sin(f), f); W.cam.yaw = f;
+  const spd = (pose) => { let m = 0; for (let i = 0; i < 45; i++) { W.step(1 / 30, { jy: 1, mag: 1, pose }); if (i > 20) m = Math.max(m, h.speed); } return m; };
+  const sp = { stand: spd('stand'), crouch: spd('crouch'), prone: spd('prone') }, bh = h.bh;
+  W.step(1 / 30, { pose: 'prone', jump: true }); const stood = h.pose === 'stand';
+  L.me(ox, oz, f); W.cam.yaw = f; for (let i = 0; i < 90; i++) { W.step(1 / 30, { jy: 1, mag: 0.5 }); if (Math.abs(side()) < 0.75) break; }
+  const s0 = side(); W.step(1 / 30, { jy: 1, mag: 0.6, jump: true }); for (let i = 0; i < 30; i++) W.step(1 / 30, { jy: 1, mag: 0.3 }); const vault = Math.sign(s0) !== Math.sign(side());
+  let gx = null; for (let k = 0; k < 6000 && !gx; k++) { const x = Math.sin(k * 12.9898) * 3000, z = Math.cos(k * 78.233) * 3000; if (G0.tallGrassAt(x, z) > 0.7 && !G0.water(x, z, G0.H(x, z) + 0.05) && G0.slope(x, z) < 0.4) gx = [x, z]; }
+  L.me(gx[0], gx[1], 0); for (let i = 0; i < 10; i++) W.step(1 / 30, { pose: 'crouch' }); const hid = me.hidden; for (let i = 0; i < 10; i++) W.step(1 / 30, { pose: 'stand' }); const seen = !me.hidden;
+  return { sp, bh, stood, vault, hid, seen };
+});
+ok(r20.sp.crouch < 2.6 && r20.sp.prone < 1.0 && r20.sp.stand > 6 && r20.bh < 0.6 && r20.stood && r20.vault && r20.hid && r20.seen, `(20) حركة القتال: سرعة منحني ${r20.sp.crouch.toFixed(1)} ومنبطح ${r20.sp.prone.toFixed(1)} م/ث، الجسم منبطح ${r20.bh} م، النطة توگّف ${r20.stood ? '✓' : '✗'}، القفز فوك السور ${r20.vault ? '✓' : '✗'}، يختفي بالحشيش ${r20.hid ? '✓' : '✗'} وواگف ينشاف ${r20.seen ? '✓' : '✗'}`);
+
+// (21) 🌴 النخلة: تصعد بـ 5 ث، وإذا انضربت فوك تنزلق
+const r21 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, G0 = W.G, h = W.S.hero, L = window.__lh;
+  const gr = G0.I.zones.find((z) => z.id === 'groves'); let pm = null; G0.ensureVeg(gr.x, gr.z);
+  for (let i = -3; i <= 3 && !pm; i++) for (let j = -3; j <= 3 && !pm; j++) pm = G0.vegCell(Math.floor(gr.x / G0.VC) + i, Math.floor(gr.z / G0.VC) + j).items.find((it) => it.t === 'palm');
+  L.me(pm.x + 0.9, pm.z, 0); const n = W.match.near(), up = n && n.id === 'mpalm' && W.match.interact('mpalm');
+  for (let i = 0; i < 100; i++) W.step(1 / 30, {}); const mid = h.palm && h.palm.ph === 'up';
+  for (let i = 0; i < 70; i++) W.step(1 / 30, {}); const top = h.palm && h.palm.ph === 'top', high = h.y - pm.y;
+  W.sim.palmDrop(true); for (let i = 0; i < 40; i++) W.step(1 / 30, {}); const down = h.mode === 'walk' && h.y - G0.H(h.x, h.z) < 0.3;
+  return { up, mid, top, high: +high.toFixed(1), down };
+});
+ok(r21.up && r21.mid && r21.top && r21.high > 6 && r21.down, `(21) النخلة: تصعد ${r21.up ? '✓' : '✗'} (بـ 5 ث ${r21.mid && r21.top ? '✓' : '✗'}، ${r21.high} م)، وتنزلق إذا انضربت ${r21.down ? '✓' : '✗'}`);
+
+// (22) 🧺 الزبيل: 6 قطع، ما تلتقط فوكها، زبيل أكبر 9، التسليم والكيس قد المكان، واللي شايل يصعد بالشعاع
+const r22 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, me = X.P[0], L = window.__lh; L.reset();
+  const ids = X.c.orders.map((q) => q.id); me.zbl = 1; me.bag = {}; me.bag[ids[0]] = 6;
+  const it = X.items.find((q) => !q.taken); const full = !W.match.onPick(it) && !it.taken;
+  const mate = X.P[X.teams[0].members.find((i) => i !== 0)]; mate.bag = {}; mate.zbl = 1; mate.bag[ids[1]] = 4;
+  const sp = L.flat(mate.x, mate.z); L.place(mate, sp.x, sp.z); mate.bag = {}; mate.bag[ids[1]] = 4; L.me(sp.x + 1.2, sp.z, 0);
+  let n = W.match.near(); const gave = n && n.id === 'mgive' && W.match.interact('mgive'); const mateN = Object.values(mate.bag).reduce((a, b) => a + b, 0), meN = Object.values(me.bag).reduce((a, b) => a + b, 0);
+  // كيس بالگاع بيه 5 وزبيلي بيه مكان 2: آخذ 2 والباقي يبقى
+  X.bags.push({ x: sp.x + 1.2, z: sp.z + 0.6, y: me.y, items: { [ids[2]]: 5 }, from: 0, t: X.t }); const b0 = X.bags[X.bags.length - 1];
+  n = W.match.near(); const took = n && n.id === 'mbag' && W.match.interact('mbag'); for (let i = 0; i < 90; i++) L.steps(1);
+  const meN2 = Object.values(me.bag).reduce((a, b) => a + b, 0), left = X.bags.includes(b0) ? Object.values(b0.items).reduce((a, b) => a + b, 0) : 0;
+  me.zbl = 2; const cap9 = [6, 9, 12][me.zbl - 1] === 9;
+  X.bags = X.bags.filter((q) => q !== b0); mate.bag = {}; me.bag = {}; me.zbl = 1;
+  return { full, cap9, gave: !!gave, mateN, meN, took: !!took, meN2, left };
+});
+ok(r22.full && r22.cap9 && r22.gave && r22.mateN === 6 && r22.meN === 4 && r22.meN2 === 6 && r22.left === 3, `(22) الزبيل: مليان ما يلتقط ${r22.full ? '✓' : '✗'}، التسليم قد المكان (${r22.mateN}/6 وبقى عندي ${r22.meN}) ${r22.gave ? '✓' : '✗'}، الكيس: أخذت لحد ${r22.meN2} وبقى ${r22.left} ${r22.took ? '✓' : '✗'}، الزبيل الأكبر 9 ${r22.cap9 ? '✓' : '✗'}`);
+
+// (23) 🌴 الروبوت يدخل بستان مسوّر من بابه ويطلع، بلا ما يعبر السور
+const r23 = await G(() => {
+  const W = window.__natta.WD, X = W.match.X, G0 = W.G, L = window.__lh, foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk');
+  const res = [];
+  for (const orc of G0.I.sites.filter((s) => s.kind === 'orchard').slice(0, 3)) {
+    const c = Math.cos(orc.rot), sn = Math.sin(orc.rot), TW = (u, v) => [orc.x + u * c - v * sn, orc.z + u * sn + v * c];
+    const inWall = () => { const u = (foe.x - orc.x) * c + (foe.z - orc.z) * sn, v = -(foe.x - orc.x) * sn + (foe.z - orc.z) * c; return orc.layout.boxes.some((b) => Math.abs(u - b.u) < b.w / 2 - 0.05 && Math.abs(v - b.v) < b.d / 2 - 0.05); };
+    const run = (tx, tz, secs) => { foe.ai.goal = 'hold'; foe.ai.think = 999; foe.ai.wp = { x: tx, z: tz }; foe.ai.path = null; foe.ai.trueWp = null; foe.rootT = 0; foe.chan = null; let bad = 0, k = 0; for (; k < secs * 30; k++) { L.steps(1); if (inWall()) bad++; if (Math.hypot(foe.x - tx, foe.z - tz) < 1.2) break; } return { got: Math.hypot(foe.x - tx, foe.z - tz) < 1.5, bad, t: +(k / 30).toFixed(1) }; };
+    const [ax, az] = TW(-orc.w / 2 - 6, orc.d / 4), [ix, iz] = TW(orc.w / 6, -orc.d / 6);
+    L.place(foe, ax, az); const into = run(ix, iz, 40); const out = run(ax, az, 40); res.push({ into, out });
+  }
+  foe.ai.think = 0; return res;
+});
+ok(r23.length && r23.every((q) => q.into.got && !q.into.bad && q.out.got && !q.out.bad), `(23) الروبوت يدخل البستان ويطلع من بابه بلا ما يعبر السور ${JSON.stringify(r23.map((q) => [q.into.t, q.out.t]))}`);
+
 // (14) حماية الهبوط: 5 ث ما تنضرب
 const r14 = await G(() => {
   const W = window.__natta.WD, X = W.match.X, L = window.__lh, h = W.S.hero, me = X.P[0];

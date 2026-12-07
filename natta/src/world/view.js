@@ -378,7 +378,9 @@ export function createView(cfg, G, sim) {
     if (S.scope && M.scope && !cam.scopeOn) { cam.scopeOn = true; cam.scopeYaw = M.scope.yaw; cam.scopePitch = -0.12; } if (!S.scope) cam.scopeOn = false;
     if (S.scope) { const sc = M.scope || { x: M.x, y: HS + 1.6, z: M.z }, ex = sc.x, ey = sc.y, ez = sc.z, yaw = cam.scopeYaw, pt = cam.scopePitch; cam.pos.set(ex, ey, ez); cam.tgt.set(ex + Math.cos(yaw) * 100 * Math.cos(pt), ey + Math.sin(pt) * 100, ez + Math.sin(yaw) * 100 * Math.cos(pt)); return; }
     const f = S.focus, story = h.mode === 'lift' || h.mode === 'carry' || h.mode === 'zip' || h.mode === 'basket', glide = h.mode === 'glide' || h.mode === 'skyfall', skyG = h.mode === 'glide' && h.skyGlide, onSky = h.mode === 'sky';
-    _ct.set(f && f.x != null ? f.x : h.x, (f && f.y != null ? f.y : h.y) + (skyG ? 2.3 : story || glide ? 0.9 : h.mode === 'zip' ? 1.6 : 1.42), f && f.z != null ? f.z : h.z); // نباوع على صدر/كتوف إنسان 1.72 م
+    cam.poseH = damp(cam.poseH ?? 1.42, h.mode === 'walk' && h.pose === 'prone' ? 0.55 : h.mode === 'walk' && h.pose === 'crouch' ? 1.0 : 1.42, 6, dt);
+    _ct.set(f && f.x != null ? f.x : h.x, (f && f.y != null ? f.y : h.y) + (skyG ? 2.3 : story || glide ? 0.9 : h.mode === 'zip' ? 1.6 : cam.poseH), f && f.z != null ? f.z : h.z); // نباوع على صدر/كتوف إنسان 1.72 م (ينزل ويّا الانحناء والانبطاح)
+    if (h.mode === 'walk' && h.lean && !f) { const ly = cam.yaw; _ct.x += -Math.sin(ly) * h.lean * 0.6; _ct.z += Math.cos(ly) * h.lean * 0.6; } // ↔️ الميلان: الكاميرا تطلّ ويّاك
     // ☁️ فوك الجزيرة العايمة: الكاميرا تمشي ويّاها بالضبط (بلا تأخير ولا رجفة)، والتنعيم بس لحركتك إنت عليها
     const SKYP = onSky ? { ...G.SKY.now(S.t) } : null; // نسخة (مو مرجع) حتى نحسب الفرق بين فريمين
     if (SKYP && cam.skyP && cam.init) { const ddx = SKYP.x - cam.skyP.x, ddy = SKYP.y - cam.skyP.y, ddz = SKYP.z - cam.skyP.z; cam.tgt.x += ddx; cam.tgt.y += ddy; cam.tgt.z += ddz;  }
@@ -451,7 +453,10 @@ export function createView(cfg, G, sim) {
     } else {
       h.root.position.set(e.x, e.y + P.by, e.z);
       h.turn = dampAngle(h.turn, heroYaw(e.face), e.mode === 'walk' || e.mode === 'sky' ? 11 : e.mode === 'getin' || e.mode === 'getout' ? 9 : 6, dt); h.root.rotation.set(0, h.turn, 0);
-      if (e.mode === 'skyfall') { h.root.rotation.order = 'YXZ'; h.root.rotation.x = e.bodyPitch ?? 1.5; h.root.position.y += 0.9; } else h.root.rotation.order = 'XYZ'; // بطنه للأرض
+      if (e.mode === 'skyfall') { h.root.rotation.order = 'YXZ'; h.root.rotation.x = e.bodyPitch ?? 1.5; h.root.position.y += 0.9; }
+      else { h.prone = damp(h.prone || 0, e.mode === 'walk' && e.pose === 'prone' ? 1 : 0, 7, dt); const ln = e.mode === 'walk' ? e.lean || 0 : 0;
+        if (h.prone > 0.01 || Math.abs(ln) > 0.01) { h.root.rotation.order = 'YXZ'; h.root.rotation.x = 1.42 * h.prone; h.root.rotation.z = ln * 0.32; h.root.position.y += 0.16 * h.prone; } // 🛌 منبطح: بطنه للگاع — ↔️ ميلان
+        else h.root.rotation.order = 'XYZ'; }
     }
     // الوجه: يرمش، ويتخرّع إذا وكع أو عضّه شي
     const scared = e.mode === 'lift' || e.mode === 'carry' || e.stun > 0 || (e.air && e.vy < -7) || e.mode === 'faint';

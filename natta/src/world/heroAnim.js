@@ -71,8 +71,8 @@ export function createHeroAnimator() {
       T.sx = 0.06; T.nx = -0.15;
       return;
     }
-    if (e.mode === 'climb' && S.climbing) { // تسلّق بالحبل: إيد فوك إيد، ورجل تدفع بالجرف
-      const cp = S.climbing.t * 3.4, a = Math.sin(cp), b = Math.sin(cp + 1.6);
+    if ((e.mode === 'climb' && S.climbing) || e.mode === 'palm') { // تسلّق بالحبل (والنخلة بالحزام): إيد فوك إيد، ورجل تدفع
+      const cp = e.mode === 'palm' ? (e.palm && e.palm.ph === 'top' ? 0.3 : (e.palm ? e.palm.t : 0) * 4) : S.climbing.t * 3.4, a = Math.sin(cp), b = Math.sin(cp + 1.6);
       T.bx = -0.2; T.sx = 0.12; T.nx = -0.35; T.py = BODY.hip - 0.12;
       setArm('L', 2.45 + 0.38 * a, 0.22, 0.55 - 0.42 * a); setArm('R', 2.45 - 0.38 * a, 0.22, 0.55 + 0.42 * a);
       setLeg('L', 0.85 + 0.38 * b, 1.25 - 0.38 * b, 0.45, 0.1); setLeg('R', 0.85 - 0.38 * b, 1.25 + 0.38 * b, 0.45, 0.1);

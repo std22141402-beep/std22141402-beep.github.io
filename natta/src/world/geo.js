@@ -7,7 +7,7 @@ import { buildIsland, NATTA_ISLAND } from './island.js';
 import { buildMountain } from './mountain.js';
 import { mountainSites } from './mountainSites.js';
 import { SPECIES, SPECIES_IDS } from './trees.js';
-import { siteLayout, doorLeaf, ENTER } from './houses.js';
+import { siteLayout, doorLeaf, ENTER, SOLID, YARDS } from './houses.js';
 
 const D2R = Math.PI / 180;
 const gk = (cx, cz) => cx * 100003 + cz;
@@ -122,9 +122,9 @@ export function buildGeo(map = NATTA_ISLAND) {
   // ---------------- 🏠 المباني: عوائق مستطيلة (تدور ويه البناية) ودائرية، والأرصفة سطوح تمشي عليها
   const plats = [], platGrid = makeGrid(16);
   /** 🏠 البيوت (للشجر والحشيش: ما ينبتون جوّه البيت، وصوت الخطوة جوّه طين مرصوص) */
-  const HOUSES = I.sites.filter((st) => ENTER.has(st.kind)), hGrid = makeGrid(32); // كل بناية تندخل (بيوت، أكواخ، صرايف، مضيف، چايخانة، منارة)
+  const HOUSES = I.sites.filter((st) => ENTER.has(st.kind) || SOLID.has(st.kind)), hGrid = makeGrid(32); // كل بناية تندخل (بيوت، أكواخ، صرايف، مضيف، چايخانة، منارة)
   for (const st of HOUSES) { const e = Math.hypot(st.w, st.d) / 2 + 2; hGrid.addArea(st, st.x - e, st.z - e, st.x + e, st.z + e); }
-  function houseAt(x, z, pad = 0) { let hit = null; hGrid.each(x, z, 0, (st) => { const c = Math.cos(st.rot || 0), s = Math.sin(st.rot || 0), dx = x - st.x, dz = z - st.z; if (Math.abs(dx * c + dz * s) < st.w / 2 + pad && Math.abs(-dx * s + dz * c) < st.d / 2 + pad) hit = st; }); return hit; }
+  function houseAt(x, z, pad = 0, noYard = false) { let hit = null; hGrid.each(x, z, 0, (st) => { if (noYard && YARDS.has(st.kind)) return; const c = Math.cos(st.rot || 0), s = Math.sin(st.rot || 0), dx = x - st.x, dz = z - st.z; if (Math.abs(dx * c + dz * s) < st.w / 2 + pad && Math.abs(-dx * s + dz * c) < st.d / 2 + pad) hit = st; }); return hit; }
   const addBox = (b) => { b.box = true; b.c = Math.cos(b.rot || 0); b.s = Math.sin(b.rot || 0); const rr = Math.hypot(b.hw, b.hd); colliders.push(b); cgrid.addArea(b, b.x - rr, b.z - rr, b.x + rr, b.z + rr); return b; };
   for (const st of I.sites) {
     st.y = I.H(st.x, st.z);
@@ -136,7 +136,8 @@ export function buildGeo(map = NATTA_ISLAND) {
       for (const d of L.doors) { d.open = true; if (d.noLeaf) continue; const f = doorLeaf(d), [x, z] = Wd(f.u, f.v); d.coll = addBox({ x, z, hw: f.w / 2, hd: f.d / 2, rot, tall: 1, h: f.h, y0: st.y + (d.y || 0), part: 'door', door: d, site: st }); } // 🚪 يصد بس لمن مسدود
       for (const q of L.circles) { const [x, z] = Wd(q.u, q.v); addColl({ x, z, r: q.r, tall: 0, h: q.h, y0: st.y + q.y0, part: q.part }); }
       for (const q of L.plats) { const [x, z] = Wd(q.u, q.v), pl = { x, z, c: Math.cos(rot + (q.r || 0)), s: Math.sin(rot + (q.r || 0)), hw: q.w / 2, hd: q.d / 2, y: st.y + q.y, roof: !!q.roof, step: !!q.step, house: st }; plats.push(pl); const ext = Math.hypot(q.w, q.d) / 2 + 1; platGrid.addArea(pl, x - ext, z - ext, x + ext, z + ext); }
-    } else if (['stall', 'board', 'logs', 'fwall'].includes(k)) addBox({ x: st.x, z: st.z, hw: st.w / 2, hd: st.d / 2, rot, tall: 1, h: st.h, site: st });
+    } else if (SOLID.has(k)) addBox({ x: st.x, z: st.z, hw: st.w / 2, hd: st.d / 2, rot, tall: st.h > 1.6 ? 1 : 0, h: st.h, y0: st.y, part: k, site: st }); // سور/مضخة/عمود: بارتفاعه
+    else if (['stall', 'board', 'logs', 'fwall'].includes(k)) addBox({ x: st.x, z: st.z, hw: st.w / 2, hd: st.d / 2, rot, tall: 1, h: st.h, site: st });
     else if (k === 'garage') { // حيطان من ثلاث جهات (الباب مفتوح صوب الساحة)، والمنضدة والتايرات لاصگة بالحيط
       const c = Math.cos(rot), s = Math.sin(rot), W = (u, v, hw, hd) => addBox({ x: st.x + u * c - v * s, z: st.z + u * s + v * c, hw, hd, rot, tall: 1, h: st.h, site: st });
       W(-st.w / 2 + 0.14, 0, 0.14, st.d / 2); W(0, -st.d / 2 + 0.14, st.w / 2, 0.14); W(0, st.d / 2 - 0.14, st.w / 2, 0.14);
@@ -194,7 +195,7 @@ export function buildGeo(map = NATTA_ISLAND) {
       if (Math.abs(x) > HALF - 20 || Math.abs(z) > HALF - 20 || inValleyBox(x, z)) continue;
       const mr = M.rad(x, z);
       if (mr < M.edge + 5) { if (mr < M.RP + 3 || M.inMaze(x, z) || !clearOfTrail(x, z, 1.4) || bridgeAt(x, z)) continue; }
-      if (I.reserved(x, z) || underZip(x, z) || coverNear2(x, z) || houseAt(x, z, 2.5)) continue; // (ما يتداخل ويّا صخور الكمائن، ولا جوّه البيوت)
+      if (I.reserved(x, z) || underZip(x, z) || coverNear2(x, z) || houseAt(x, z, 2.5, true) || yardWall(x, z, 1.6)) continue; // (ما يتداخل ويّا صخور الكمائن، ولا جوّه البيوت)
       const y = H(x, z), a = y - SEA;
       { const rk = reedK(x, z); if (rk > 0.4) { if (roll < 0.35 + rk) c.items.push({ t: 'reed', x, y: y - 0.1, z, s: 0.75 + rk * 0.35, ry }); continue; } } // 🌾 بقع القصب (للبعيد)
       if (a < 0.35) continue;
@@ -266,7 +267,7 @@ export function buildGeo(map = NATTA_ISLAND) {
   function blockedMeadow(x, z, y) {
     if (Math.abs(x) > HALF - 20 || Math.abs(z) > HALF - 20 || inValleyBox(x, z)) return true;
     const mr = M.rad(x, z); if (mr < M.edge + 5) { if (mr < M.RP + 2 || M.inMaze(x, z) || !clearOfTrail(x, z, 0.5)) return true; }
-    if (I.reserved(x, z) || houseAt(x, z, 0.6)) return true;
+    if (I.reserved(x, z) || houseAt(x, z, 0.6, true) || yardWall(x, z, 0.5)) return true;
     const rd = I.nearRoad(x, z); if (rd && rd.d < rd.hw + (rd.road && rd.road.paved ? 1.1 : 0.35)) return true;
     const rv = I.nearRiver(x, z); if (rv && rv.d < rv.w + 0.4) return true;
     if (I.safari.fieldK(x, z, I.coastS(x, z)) > 0.15) return true;
@@ -378,7 +379,7 @@ export function buildGeo(map = NATTA_ISLAND) {
       if (pv && pv.d < pv.hw + 0.35 && Math.abs(pv.a + SEA - y) < 1.2) return pv.style; // إسفلت / بلاط / حجر
       const pl = platAt(x, z, y + 0.3); if (pl && pl.bridge && Math.abs(pl.y - y) < 0.6) return 'asphalt';
       if (pl && pl.house && Math.abs(pl.y - y) < 0.6) return 'plaza'; // سطح أو درج طين (صوت خطوة صلبة)
-      if (houseAt(x, z)) return 'plaza'; // جوّه البيت: أرض طين مرصوص
+      if (houseAt(x, z, 0, true)) return 'plaza'; // جوّه البيت: أرض طين مرصوص
       const rd = I.nearDirt(x, z);
       if (rd && rd.d < rd.hw + (rd.mud ? 1.2 : 0.3)) return rd.mud ? 'mud' : 'trail';
       if (Math.hypot(x - I.fajr.x, z - I.fajr.z) < 50 || I.paved(x, z)) return 'plaza';
@@ -421,6 +422,15 @@ export function buildGeo(map = NATTA_ISLAND) {
     }
     return [clamp(x, -HALF + 3, HALF - 3), clamp(z, -HALF + 3, HALF - 3)];
   }
+  const YF = (o) => o.site && YARDS.has(o.site.kind);
+  /** قريب من سور بستان؟ (الشجر ما ينبت بالسور) */
+  function yardWall(x, z, r) { const [cx, cz] = collide(x, z, r, YF); return Math.hypot(cx - x, cz - z) > 0.001; }
+  /** 🧱 قمة أعلى عائق (بارتفاعه) بالنقطة: null = ماكو، false = عالي ما ينعبر (فوك 1.65 م من y)، رقم = قمته */
+  function topAt(x, z, y) { let top = null, tall = false;
+    cgrid.each(x, z, 1, (c) => { if (c.y0 == null || (c.door && c.door.open)) return; const t = c.y0 + c.h; if (t <= y + 0.3 || c.y0 >= y + 1.7) return;
+      let inside; if (c.box) { const dx = x - c.x, dz = z - c.z; inside = Math.abs(dx * c.c + dz * c.s) < c.hw && Math.abs(-dx * c.s + dz * c.c) < c.hd; } else inside = Math.hypot(x - c.x, z - c.z) < c.r;
+      if (!inside) return; if (t > y + 1.65) tall = true; else top = Math.max(top ?? -1e9, t); });
+    return tall ? false : top; }
   const tallNear = (x, z, f) => cgrid.each(x, z, 1, (c) => c.tall && f(c));
   // ⛰️ استراحات الجبل: ساحة القمة، وساحة الچنار (إذا موجودة)
   M.rest.push({ id: 'summit', x: M.x - 6, z: M.z + 4, y: M.HS, name: 'قمة الهيبة', face: 0, flag: false, plaza: true });
@@ -489,6 +499,6 @@ export function buildGeo(map = NATTA_ISLAND) {
   return {
     SKY, gate, CAR_F,
     map, HALF, M, V, H, slope, plains, surfaceAt, groundKind: (x, z, y) => { const k = groundKind(x, z, y); return WET.wet && (k === 'grass' || k === 'trail' || k === 'track' || k === 'forest' || k === 'dune' || k === 'sand') ? 'mud' : k; }, wetState: WET, water, collide, colliders, addColl, removeColl: (c) => { cgrid.remove(c); const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }, tallNear, cgrid,
-    veg, reedK, forestAt, houseAt, restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors, cover, meadowCell, MC, tallGrassAt,
+    veg, reedK, forestAt, houseAt, topAt, restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors, cover, meadowCell, MC, tallGrassAt,
   };
 }

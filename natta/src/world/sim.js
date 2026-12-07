@@ -44,7 +44,7 @@ export function createSim(G, opts = {}) {
     e.vx = damp(e.vx, wx * tg + px, ctrl, dt); e.vz = damp(e.vz, wz * tg + pz, ctrl, dt);
     const ox = e.x, oz = e.z;
     let nx = e.x + e.vx * dt, nz = e.z + e.vz * dt;
-    [nx, nz] = G.collide(nx, nz, e.r, o.collFilter, e.y); // العوائق بارتفاعها: تمر من باب، وتمشي فوك سطح
+    [nx, nz] = G.collide(nx, nz, e.r, o.collFilter, e.y, e.bh || 1.7); // العوائق بارتفاعها: تمر من باب، وتمشي فوك سطح (والمنبطح يعبر من تحت الواطي)
     if (!e.air) {
       if (e.surf === 'bridge') { // حبال الجسر: ما توكع من الجنب
         const b = G.bridgeAt(nx, nz);
@@ -237,6 +237,43 @@ export function createSim(G, opts = {}) {
     const s = G.surfaceAt(h.x, h.z, h.y + 0.5), w = G.water(h.x, h.z, s.y + 0.05), floor = w ? Math.max(s.y, w.level - 0.8) : s.y;
     if (h.y <= floor) { h.y = floor; h.vy = 0; h.vx *= 0.2; h.vz *= 0.2; h.rot = 0; h.chute = 0; h.landT = 0.35; h.mode = 'walk'; h.air = false; h.surf = s.kind; h.skyGlide = false; S.sky && (S.sky.landed = { x: h.x, z: h.z }); S.drop = { x: h.x + Math.cos(h.face) * 1.2, z: h.z + Math.sin(h.face) * 1.2, t: 0, face: h.face }; emit(['land', 1]); emit('skyLand'); }
   }
+  /** تگدر توگف هنا؟ (مو تحت شي واطي) */
+  function canStand(h) { const [x, z] = G.collide(h.x, h.z, h.r * 0.9, null, h.y, 1.7); return Math.hypot(x - h.x, z - h.z) < 0.02; }
+  /**
+   * 🧱 القفز فوك جدار واطي (سور بستان، محجر، طاولة): إذا گدامك (≤ 0.95 م) شي قمته بين 0.4 و1.6 م فوك رجلك، وورا عرضه مكان فاضي —
+   * تعبره بحركة وحدة (نص ثانية) بدل النطة
+   */
+  function tryVault(h, c) {
+    const ml = Math.hypot(c.mx || 0, c.mz || 0); const a = ml > 0.2 ? Math.atan2(c.mz, c.mx) : h.face, fx = Math.cos(a), fz = Math.sin(a);
+    let top = null, d0 = 0;
+    for (let d = 0.35; d <= 0.95 && top == null; d += 0.1) { const t = G.topAt(h.x + fx * d, h.z + fz * d, h.y); if (t === false) return false; if (t != null) { top = t; d0 = d; } }
+    if (top == null || top - h.y < 0.4 || top - h.y > 1.6) return false;
+    for (let d = d0 + 0.2; d <= d0 + 2.6; d += 0.1) { const x = h.x + fx * d, z = h.z + fz * d; if (G.topAt(x, z, h.y) != null) continue; const s = G.surfaceAt(x, z, top + 0.2);
+      if (s.y > top + 0.2 || s.y < h.y - 3.5) return false; const [cx, cz] = G.collide(x, z, h.r, null, s.y, 1.7); if (Math.hypot(cx - x, cz - z) > 0.02) continue;
+      h.vault = { x0: h.x, z0: h.z, y0: h.y, x1: x, z1: z, y1: s.y, top, t: 0, dur: 0.32 + d * 0.1 }; h.face = a; h.vx = fx * 2; h.vz = fz * 2; emit('jump'); emit(['vault', top - h.y]); return true; }
+    return false;
+  }
+  function stepVault(h, dt) {
+    const V = h.vault; V.t += dt; const k = Math.min(1, V.t / V.dur), e = smooth(0, 1, k);
+    h.x = lerp(V.x0, V.x1, e); h.z = lerp(V.z0, V.z1, e); const mid = lerp(V.y0, V.y1, 0.5), pk = Math.max(0, V.top + 0.15 - mid); h.y = lerp(V.y0, V.y1, e) + pk * Math.sin(Math.PI * k); h.speed = 2; h.landT = k > 0.85 ? 0.2 : 0;
+    if (k >= 1) { h.vault = null; const s = G.surfaceAt(h.x, h.z, h.y + 0.3); h.y = s.y; h.surf = s.kind; h.plat = s.plat; h.air = false; h.vy = 0; h.peak = h.y; }
+  }
+  /**
+   * 🌴 تسلّق النخلة (مثل صعّادي النخل بالحزام والحبل): 5 ثواني تصعد، وفوك تشوف بعيد بس إنت مكشوف.
+   * النطة = تنزل (ثانية ونص)، وإذا انضربت فوك تنزلق لتحت مرة وحدة.
+   */
+  function climbPalm(pm) { const h = S.hero; if (h.mode !== 'walk' || h.air) return false;
+    Object.assign(h, { mode: 'palm', vx: 0, vz: 0, speed: 0, pose: 'stand', bh: 1.7, lean: 0 }); h.palm = { ...pm, t: 0, ph: 'up', x0: h.x, z0: h.z, y0: h.y }; h.face = Math.atan2(pm.z - h.z, pm.x - h.x); emit(['palm', 'up']); return true; }
+  function palmDrop(fast = false) { const h = S.hero; if (h.mode !== 'palm' || !h.palm) return; if (h.palm.ph === 'up' || h.palm.ph === 'top') { h.palm.ph = fast ? 'slip' : 'down'; h.palm.t = 0; h.palm.yT = h.y; emit(['palm', fast ? 'slip' : 'down']); } }
+  function stepPalm(h, c, dt) {
+    const P = h.palm; P.t += dt; h.speed = 0;
+    const at = (k) => { const e = smooth(0, 1, k); return { x: lerp(P.x0, P.tx, e), z: lerp(P.z0, P.tz, e), y: lerp(P.y0, P.y0 + P.h, k) }; }; // (الجذع مايل: الحبل يمشي وياه)
+    if (P.ph === 'up') { const k = Math.min(1, P.t / 5), q = at(k); h.x = q.x; h.z = q.z; h.y = q.y; h.hopPh = (h.hopPh || 0) + dt * 6; if (k >= 1) { P.ph = 'top'; emit(['palm', 'top']); } if (c.jump && P.t > 0.4) palmDrop(); return; }
+    if (P.ph === 'top') { h.hopPh = 0; if (c.jump) palmDrop(); return; }
+    const dur = P.ph === 'slip' ? 0.7 : 1.5, k = Math.min(1, P.t / dur), yb = G.H(P.x0, P.z0);
+    h.y = lerp(P.yT, yb, P.ph === 'slip' ? k * k : k); const q = at(Math.max(0, (h.y - P.y0) / P.h)); h.x = q.x; h.z = q.z;
+    if (k >= 1) { h.mode = 'walk'; h.palm = null; h.x = P.x0; h.z = P.z0; h.y = yb; h.air = false; h.vy = 0; h.peak = h.y; if (P.ph === 'slip') { h.landT = 0.4; h.stun = 0.8; } emit(['palm', 'ground']); }
+  }
   function stepHero(h, c, dt) {
     if (h.mode === 'basket') { h.speed = 0; return; }
     if (h.mode === 'down') { h.vx = h.vz = 0; h.speed = 0; h.air = false; h.y = Math.max(G.H(h.x, h.z), h.y - dt * 4); return; } // 😵 مدوّخ (الجولة) // 🧺 بالسلّة: stepFlare يشيلك
@@ -246,16 +283,22 @@ export function createSim(G, opts = {}) {
     if (h.mode === 'faint') { h.faintT += dt; if (h.faintT > 1.6) respawn(h, 'faint'); return; }
     if (h.mode === 'zip') return stepZip(h, dt);
     if (h.mode === 'climb') return stepClimb(h, dt);
+    if (h.mode === 'palm') return stepPalm(h, c, dt);
     if (h.mode === 'getin' || h.mode === 'drive' || h.mode === 'getout') return stepDriver(h, c, dt);
     if (h.mode === 'fish') { if ((c.mag || 0) > 0.3) { h.mode = 'walk'; S.fishing = null; emit('fishStop'); } else return stepFish(h, dt); }
-    if (h.mode !== 'walk') return stepAirborneStory(h, c, dt);
+    if (h.mode !== 'walk') { h.pose = 'stand'; h.bh = 1.7; h.lean = 0; return stepAirborneStory(h, c, dt); }
+    // 🧎 الوضعية (انحناء / انبطاح) والميلان: تغيّر السرعة وطول الجسم (التصادم وخط النظر)
+    { const want = c.pose || 'stand'; if (want !== (h.pose || 'stand')) { if (want === 'stand' && (h.pose === 'crouch' || h.pose === 'prone') && !canStand(h)) { /* سقف واطي: يبقى */ } else { h.pose = want; h.poseT = 0; emit(['pose', want]); } } }
+    h.poseT = (h.poseT || 0) + dt; h.bh = h.pose === 'prone' ? 0.55 : h.pose === 'crouch' ? 1.15 : 1.7;
+    h.lean = damp(h.lean || 0, h.pose === 'prone' || (h.speed || 0) > 2.6 ? 0 : clamp(c.lean || 0, -1, 1), 10, dt);
+    if (h.vault) return stepVault(h, dt);
     if (S.scope) { h.vx = h.vz = 0; h.speed = 0; return; }
     let mag = clamp(c.mag || 0, 0, 1);
     if (h.stun > 0) { h.stun -= dt; mag = 0; }
-    const run = mag > 0.62 && !c.sneak;
-    h.sneak = !!c.sneak && mag > 0.08;
+    const low = h.pose === 'crouch' || h.pose === 'prone' || c.sneak, run = mag > 0.62 && !low;
+    h.sneak = h.pose === 'crouch' || (!!c.sneak && mag > 0.08); // (منحني حتى وهو واگف)
     // دفعة خفيفة = مشي، أكثر = ركض، للآخر = ركض سريع (مثل ببجي)
-    let spd = mag < 0.08 ? 0 : run ? (mag >= 0.9 ? SPEED.sprint : lerp(SPEED.jog, SPEED.run, clamp((mag - 0.62) / 0.26, 0, 1))) : h.sneak ? 0.9 : lerp(SPEED.walkMin, SPEED.walk, clamp((mag - 0.08) / 0.5, 0, 1));
+    let spd = mag < 0.08 ? 0 : run ? (mag >= 0.9 ? SPEED.sprint : lerp(SPEED.jog, SPEED.run, clamp((mag - 0.62) / 0.26, 0, 1))) : h.pose === 'prone' ? 0.9 * Math.min(1, mag * 1.6) : h.pose === 'crouch' ? lerp(0.8, 2.4, clamp((mag - 0.08) / 0.8, 0, 1)) : h.sneak ? 0.9 : lerp(SPEED.walkMin, SPEED.walk, clamp((mag - 0.08) / 0.5, 0, 1));
     h.sprint = spd >= SPEED.sprint - 0.01;
     G.ensureVeg(h.x, h.z);
     const w = G.water(h.x, h.z, h.y); h.water = w ? w.kind : null;
@@ -270,6 +313,8 @@ export function createSim(G, opts = {}) {
     if (S.summit && S.summit.wind > 0) { pushX = S.summit.wind * 1.6; pushZ = S.summit.wind * 0.48; }
     if (w && w.kind === 'torrent' && !h.air) { pushX += w.dx * 3.4; pushZ += w.dz * 3.4; h.inTorrent += dt; if (h.inTorrent > 0.9) { emit('swept'); hurt(h, 12, 'water'); if (h.mode === 'walk') respawn(h, 'swept'); return; } }
     else h.inTorrent = 0;
+    if (c.jump && !h.air && h.stun <= 0 && h.pose && h.pose !== 'stand') { if (canStand(h)) { h.pose = 'stand'; emit(['pose', 'stand']); } c = { ...c, jump: false }; } // النطة من الانحناء/الانبطاح: توگف بس
+    if (c.jump && !h.air && h.stun <= 0 && tryVault(h, c)) return;
     if (c.jump && !h.air && h.stun <= 0) {
       h.air = true; h.vy = SPEED.jumpV; h.peak = h.y; h.mantled = false; emit('jump');
       const hs = Math.hypot(h.vx, h.vz); if (hs > 0.4 && hs < SPEED.jumpH) { h.vx *= SPEED.jumpH / hs; h.vz *= SPEED.jumpH / hs; } // دفعة النطة لقدّام
@@ -834,7 +879,7 @@ export function createSim(G, opts = {}) {
     const it = S.contract && S.contract.items[ch.i];
     if (!it || it.taken || h.mode !== 'walk' || h.air || Math.hypot(h.x - it.x, h.z - it.z) > 3.2) { S.chan = null; emit(['chanStop']); return; }
     ch.t += dt; if (ch.t < ch.dur) return;
-    S.chan = null; if (S.match) { S.match.onPick(it); emit(['cpick', it.order, 1, 1, false]); return; }
+    S.chan = null; if (S.match) { if (S.match.onPick(it)) emit(['cpick', it.order, 1, 1, false]); else emit(['mBagFull']); return; } // 🧺 الزبيل مليان: يبقى بمكانه
     it.taken = true; const C = S.contract, q = C.c.orders.find((o) => o.id === it.order);
     C.got[it.order] = Math.min(q.need, C.got[it.order] + 1);
     const full = cDone(); if (full && !S.flare) S.flare = { st: 'ready' }; // 🎆 أخذت الشعلة الذهبية
@@ -940,5 +985,5 @@ export function createSim(G, opts = {}) {
     car.driven = false; car.engine = false; const d = doorWorld();
     Object.assign(h, { mode: 'walk', x: d.x, z: d.z, y: G.H(d.x, d.z), vx: 0, vz: 0, vy: 0, air: false, drive: 0, speed: 0 }); emit('carDoor'); emit('carOff'); return true;
   }
-  return { S, ents, beasts, gz, merchant, enterSky, forceJump, useCarAt, parkCar, kickOut, car, loadContract, contractTarget, cDone, fireFlare, boardBasket, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
+  return { S, ents, beasts, gz, merchant, enterSky, forceJump, useCarAt, parkCar, kickOut, climbPalm, palmDrop, car, loadContract, contractTarget, cDone, fireFlare, boardBasket, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
 }

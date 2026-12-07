@@ -15,6 +15,7 @@ import { toWorld } from './houses.js';
 
 const BEAM_R = 3.4; // نص قطر الشعاع على الأرض
 export const MT = {
+  ZBL: [6, 9, 12], // 🧺 الزبيل: سعته من قطع العقد (3 مستويات — الأكبر تلگاه بالدواليب والصناديق)
   LOBBY: 60, JUMP_END: 150, FLARES: 960, DOCK: 2160, END: 2400, // ⏱️ جولة 40 دقيقة: ~13 دقيقة جمع قبل الشعلات (والأغراض متفرّقة)، ورسو القمة بالدقيقة 36
   BAL: 100, REGEN: 10, REGEN_DELAY: 3.5, DOWN: 6, REVIVE: 3, OUT: 40, KNOCKS: 3,
   HIT: 18, HIT_CD: 0.7, HIT_R: 2.4,
@@ -93,7 +94,7 @@ export function createMatch(G, sim) {
     const nT0 = Math.floor(100 / size), copies = (ord, need) => (ord.tier === 3 ? 3 : ord.tier === 2 ? Math.min(14, Math.ceil(nT0 * 0.5)) : need * Math.min(26, nT0)); // الأسطوري وحده النادر الحقيقي (3 قطع = 3 فايزين)
     const items = spawnContract(G, c, seed, copies, 0.85, null, 9, false, (x, z) => G.reachable(x, z) && !G.houseAt(x, z, 1.5)); // متفرّقة بكل مناطق الطلب: يحتاج بحث وتخطيط // بقلب المنطقة الأساسية لكل طلب (بؤر صراع، والعقد يبقى متقارب)
     // 🧰 صناديق أدوات متفرّقة
-    const crates = []; { const RR = rng(seed ^ 0x5bd1); for (let k = 0; k < 140 && crates.length < 90; k++) { const x = (RR() - 0.5) * (G.HALF * 1.7), z = (RR() - 0.5) * (G.HALF * 1.7), y = G.H(x, z); if (y - G.SEA < 0.6 || G.water(x, z, y + 0.05) || G.slope(x, z) > 0.6 || G.I.reserved(x, z) || G.houseAt(x, z, 1.5)) continue; { const [cx2, cz2] = G.collide(x, z, 0.9); if (Math.hypot(cx2 - x, cz2 - z) > 0.01) continue; const vc = G.vegCell(Math.floor(x / G.VC), Math.floor(z / G.VC)); if (vc.colls.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1.1)) continue; } /* ما يتداخل ويّا شجرة أو بناية */ crates.push({ x, y, z, tool: TOOL_IDS[Math.floor(RR() * TOOL_IDS.length)], taken: false }); } }
+    const crates = []; { const RR = rng(seed ^ 0x5bd1); for (let k = 0; k < 140 && crates.length < 90; k++) { const x = (RR() - 0.5) * (G.HALF * 1.7), z = (RR() - 0.5) * (G.HALF * 1.7), y = G.H(x, z); if (y - G.SEA < 0.6 || G.water(x, z, y + 0.05) || G.slope(x, z) > 0.6 || G.I.reserved(x, z) || G.houseAt(x, z, 1.5)) continue; { const [cx2, cz2] = G.collide(x, z, 0.9); if (Math.hypot(cx2 - x, cz2 - z) > 0.01) continue; const vc = G.vegCell(Math.floor(x / G.VC), Math.floor(z / G.VC)); if (vc.colls.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 1.1)) continue; } /* ما يتداخل ويّا شجرة أو بناية */ { const zb = RR(); crates.push({ x, y, z, tool: TOOL_IDS[Math.floor(RR() * TOOL_IDS.length)], taken: false, zbl: zb < 0.08 ? (zb < 0.02 ? 3 : 2) : 0 }); } } }
     { // 🏠 البيوت: الأبواب (قسم مسدود، والبوابة أغلب الأحيان مفتوحة)، ودولاب أو صندوق بيه عدّة (30%) — تفتّشه وانت جوّه الغرفة
       const RH = rng(seed ^ 0x40d5);
       for (const st of G.I.sites) { if (!st.layout) continue; const L = st.layout, c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0);
@@ -101,7 +102,7 @@ export function createMatch(G, sim) {
         for (const b of L.boxes) { if (b.part !== 'cupboard' && b.part !== 'chest') continue; if (RH() > (b.y0 > 2 ? 0.75 : 0.3)) continue; // صندوق المنارة فوك: أغلب الأحيان بيه
           const rm = L.rooms.find((r) => Math.abs(b.u - r.u) < r.w / 2 + 0.2 && Math.abs(b.v - r.v) < r.d / 2 + 0.2) || { u: 0, v: 0 };
           let u = b.u, v = b.v; if (b.w < b.d) u += Math.sign(rm.u - b.u || 1) * (b.w / 2 + 0.55); else v += Math.sign(rm.v - b.v || 1) * (b.d / 2 + 0.55);
-          crates.push({ x: st.x + u * c - v * sn, y: st.y + b.y0, z: st.z + u * sn + v * c, tool: TOOL_IDS[Math.floor(RH() * TOOL_IDS.length)], taken: false, house: b.part, high: b.y0 > 2 }); } } }
+          crates.push({ x: st.x + u * c - v * sn, y: st.y + b.y0, z: st.z + u * sn + v * c, tool: TOOL_IDS[Math.floor(RH() * TOOL_IDS.length)], taken: false, house: b.part, high: b.y0 > 2, zbl: (() => { const z = RH(); return z < 0.2 ? (z < 0.05 ? 3 : 2) : 0; })() }); } } }
     // 🛻 30 بكب بالمناطق الحيوية (البكب الأول = سيارة الكراج الفيزيائية)
     const cars = []; { const RR = rng(seed ^ 0xca75), hubs0 = ['fajr', 'village', 'mudhif', 'huts', 'light', 'groves', 'safari', 'fort', 'wheat', 'bay', 'plateau', 'lake', 'pearl', 'oaks', 'thyme', 'valley', 'falls', 'marsh', 'kohl', 'shadows'];
       const hubs = [...c.orders.flatMap((q) => ORD[q.id].zones), ...hubs0]; // بكبات أكثر يم مناطق العقد
@@ -141,6 +142,7 @@ export function createMatch(G, sim) {
   const teamHave = (t, onlyRiders = false) => { const o = {}; for (const q of need()) o[q.id] = 0; for (const i of X.teams[t].members) { const p = X.P[i]; if (onlyRiders && !p.rider) continue; if (p.mode === 'out') continue; for (const k in p.bag) if (k in o) o[k] += p.bag[k]; } return o; };
   const teamComplete = (t, onlyRiders = false) => { const h = teamHave(t, onlyRiders); return need().every((q) => h[q.id] >= q.need); };
   const bagCount = (p) => Object.values(p.bag).reduce((a, b) => a + b, 0);
+  const cap = (p) => MT.ZBL[Math.max(0, Math.min(2, (p.zbl || 1) - 1))], space = (p) => Math.max(0, cap(p) - bagCount(p));
   const carrierOf = (t) => { let best = null, bv = -1; for (const i of X.teams[t].members) { const p = X.P[i]; if (p.mode === 'out' || p.mode === 'won') continue; const v = Object.entries(p.bag).reduce((s, [k, n]) => s + (ORD[k] ? TIERS[ORD[k].tier].unit * n : 0), 0) + (p.bot ? 0 : 0.5); if (v > bv) { bv = v; best = p; } } return best; };
   const ground = (p) => p.mode === 'walk' || p.mode === 'down';
   /** 🌾 مختبي بالحشيش الطويل (واكف أو يمشي بهدوء): ما ينشاف إلا من قريب */
@@ -164,6 +166,7 @@ export function createMatch(G, sim) {
   /** مزامنة اللاعب (المحاكاة تمشي البطل) */
   function syncPlayer() {
     const p = X.P[0], h = S.hero; if (!h) return;
+    p.pose = h.mode === 'walk' ? h.pose || 'stand' : 'stand'; p.lean = h.mode === 'walk' ? h.lean || 0 : 0;
     const m = h.mode;
     const old = p.mode;
     const mm = m === 'sky' ? 'sky' : m === 'skyfall' ? 'fall' : m === 'glide' ? 'glide' : m === 'basket' ? 'rope' : m === 'drive' || m === 'getin' || m === 'getout' ? 'drive' : 'walk';
@@ -179,7 +182,7 @@ export function createMatch(G, sim) {
   function addToBag(p, id, n = 1) { p.bag[id] = (p.bag[id] || 0) + n; }
   /** التقاط غرض عقد (اللاعب عبر التفتيش بالمحاكاة، والآلي هنا) */
   function pickItem(p, it) {
-    if (it.taken) return false; it.taken = true; addToBag(p, it.order); p.stats.picks++; addPts(p, MT.PTS[it.tier], 'pick'); act(p);
+    if (it.taken || space(p) <= 0) return false; it.taken = true; addToBag(p, it.order); p.stats.picks++; addPts(p, MT.PTS[it.tier], 'pick'); act(p);
     chat(p, `لگيت ${ORD[it.order].icon}!`);
     if (it.tier === 3) ann('🟡', `${ORD[it.order].icon} قطعة أسطورية انلگت! (${countLegendLeft()} باقية بالجزيرة)`, 'gold');
     afterBagChange(p); return true;
@@ -198,17 +201,19 @@ export function createMatch(G, sim) {
     afterBagChange(p); return b;
   }
   function takeBag(p, b) {
-    const i = X.bags.indexOf(b); if (i < 0) return false; X.bags.splice(i, 1);
-    let legend = false;
-    for (const [k, n] of Object.entries(b.items)) { addToBag(p, k, n); const pt = MT.PTS[ORD[k].tier] * n; if (b.from !== p.team) { addPts(p, Math.round(pt * 1.5), 'steal'); p.stats.steals += n; } if (ORD[k].tier === 3 && b.from !== p.team) legend = true; }
+    const i = X.bags.indexOf(b); if (i < 0 || space(p) <= 0) return false;
+    let legend = false, room = space(p); const taken = {};
+    for (const [k, n0] of Object.entries(b.items).sort((x, y) => ORD[y[0]].tier - ORD[x[0]].tier)) { if (room <= 0) break; const n = Math.min(n0, room); room -= n; taken[k] = n; b.items[k] -= n; if (!b.items[k]) delete b.items[k]; } // 🧺 قد ما يوسع زبيلك (الأندر أول)
+    if (!Object.keys(b.items).length) X.bags.splice(i, 1);
+    for (const [k, n] of Object.entries(taken)) { addToBag(p, k, n); const pt = MT.PTS[ORD[k].tier] * n; if (b.from !== p.team) { addPts(p, Math.round(pt * 1.5), 'steal'); p.stats.steals += n; } if (ORD[k].tier === 3 && b.from !== p.team) legend = true; }
     if (legend) ann('⚡', 'قطعة أسطورية غيّرت إيد!', 'red');
     if (p.bot && b.from !== p.team) p.ai.calmUntil = X.t + 25;
     act(p); afterBagChange(p); return true;
   }
   /** يعطي كل أغراضه لزميل (الحامل) */
   function give(from, to) {
-    if (!from || !to || from.team !== to.team || from === to) return false; let n = 0;
-    for (const [k, c] of Object.entries(from.bag)) { addToBag(to, k, c); n += c; } from.bag = {};
+    if (!from || !to || from.team !== to.team || from === to) return false; let n = 0, room = space(to);
+    for (const [k, c] of Object.entries(from.bag).sort((x, y) => ORD[y[0]].tier - ORD[x[0]].tier)) { if (room <= 0) break; const m = Math.min(c, room); room -= m; addToBag(to, k, m); n += m; from.bag[k] -= m; if (!from.bag[k]) delete from.bag[k]; } // 🧺 قد ما يوسع زبيله
     if (n) { emit(['mGive', from.i, to.i, n]); afterBagChange(to); } return n > 0;
   }
   function afterBagChange(p) {
@@ -226,7 +231,13 @@ export function createMatch(G, sim) {
   const LEGACY = (o) => o.y0 == null, HOUSEP = (o) => o.y0 != null;
   function los(a, b) {
     const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d < 3.2) return true; // الضرب بالإيد/العصا: قريب، ما يحتاج فحص
-    const ya = a.y + 1.3, yb = b.y + 1.3, n = Math.ceil(d / 1.2);
+    const ya = a.y + EYE[a.pose || 'stand'], yb = b.y + BODY[b.pose || 'stand'], n = Math.ceil(d / 1.2);
+    if (a.lean) { const L = a.lean * 0.5; a = { x: a.x - Math.sin(a.face) * L, z: a.z + Math.cos(a.face) * L, y: a.y }; return los2(a, b, ya, yb); } // ↔️ الميلان: تطلّ من ورا الساتر
+    return los2(a, b, ya, yb);
+  }
+  const EYE = { stand: 1.3, crouch: 0.85, prone: 0.3 }, BODY = { stand: 1.1, crouch: 0.75, prone: 0.25 };
+  function los2(a, b, ya, yb) {
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), n = Math.ceil(d / 1.2);
     for (let k = 1; k < n; k++) { const t = k / n, x = a.x + dx * t, z = a.z + dz * t, y = ya + (yb - ya) * t;
       if (G.H(x, z) > y - 0.2) return false;
       { const [cx, cz] = G.collide(x, z, 0.05, LEGACY); if (Math.hypot(cx - x, cz - z) > 0.01 && G.H(x, z) + 2.5 > y) return false; }
@@ -242,11 +253,13 @@ export function createMatch(G, sim) {
     if (!b || b.mode !== 'walk' && b.mode !== 'rope' && b.mode !== 'drive') return false;
     if (b.mode === 'drive' && carSpeed(b) > MT.CAR_HIT_V) return false; // (1) السايق ينضرب إذا السيارة واكفة أو بطيئة
     if (landSafe(b) || (a && landSafe(a))) return false;
+    if (kind === 'hit' && a && Math.abs(a.y - b.y) > 2.2) return false; // ما توصل بإيدك لواحد فوك نخلة أو سطح
     { const B = X.basket; if (B && (B.st === 'wait' || B.st === 'lower') && D(b, B) < MT.GUARD_R && Math.abs(b.y - B.gy) < 4) { if (!a.bot || !b.bot) emit(['mGuarded', a.i, b.i]); return false; } } // 🛡️ حرس أبو جاسم: يم الشعاع ممنوع الضرب (والناقص ينطرد بعد 5 ث)
     const shield = b.tools.includes('shield') ? TOOLS.shield.block : 0;
     b.bal -= dmg * (1 - shield); b.hitT = 0; b.lastHitBy = a.i; act(a);
     emit(['mHit', a.i, b.i, kind, Math.round(b.bal)]);
     if (b.bal <= 0) knock(b, a);
+    if (b.i === 0 && S.hero.mode === 'palm') sim.palmDrop(true); // 🌴 انضربت فوك النخلة: تنزلق
     return true;
   }
   function knock(b, a) {
@@ -309,7 +322,7 @@ export function createMatch(G, sim) {
     if (ok) { p.cd = T.cd || 1; act(p); if (T.uses) { p.tools.splice(p.tool, 1); p.tool = 0; } }
     return ok;
   }
-  function nearestEnemy(p, r, front = false) { let best = null, bd = r; for (const q of X.P) { if (q.team === p.team || q.mode !== 'walk') continue; const d = D(p, q); if (d > bd) continue; if (front) { const a = Math.atan2(q.z - p.z, q.x - p.x) - p.face; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.7) continue; } if (landSafe(q) || !los(p, q)) continue; bd = d; best = q; } return best; }
+  function nearestEnemy(p, r, front = false) { let best = null, bd = r; for (const q of X.P) { if (q.team === p.team || q.mode !== 'walk') continue; const d = D(p, q); if (d > bd || (q.hidden && d > 6)) continue; if (front) { const a = Math.atan2(q.z - p.z, q.x - p.x) - p.face; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.7) continue; } if (landSafe(q) || !los(p, q)) continue; bd = d; best = q; } return best; }
   function inSmoke(x, z) { return X.smokes.some((s) => Math.hypot(s.x - x, s.z - z) < TOOLS.smoke.r); }
 
   // ================================================================ 🎆 الشعلات والسلّة
@@ -501,8 +514,8 @@ export function createMatch(G, sim) {
         // الحامل انضرب: يبتعد شوية عن الضارب (وبعدين يرجع)
         { const car1 = carrierOf(p.team); if (car1 === p && p.hitT < 2 && p.lastHitBy != null) { const q = X.P[p.lastHitBy]; if (q && D(p, q) < 6) { A.goal = 'evade'; A.wp = { x: p.x + (p.x - q.x) * 2.5, z: p.z + (p.z - q.z) * 2.5 }; return; } } }
         const fx = mineB ? B0.x : F.x, fz = mineB ? B0.z : F.z, car0 = carrierOf(p.team);
-        if (mineB && (B0.st === 'wait' || (B0.st === 'lift' && B0.t < MT.GRAB)) && (car0 === p || T.ride === 'all' || !teamComplete(p.team, true))) { A.goal = 'basket'; A.wp = { x: B0.x, z: B0.z }; return; }
-        if (car0 !== p && bagCount(p) && car0) { A.goal = 'give'; A.target = car0.i; A.wp = { x: car0.x, z: car0.z }; return; }
+        if (mineB && (B0.st === 'wait' || (B0.st === 'lift' && B0.t < MT.GRAB)) && (car0 === p || bagCount(p) > 0 || T.ride === 'all' || !teamComplete(p.team, true))) { A.goal = 'basket'; A.wp = { x: B0.x, z: B0.z }; return; }
+        if (car0 !== p && bagCount(p) && car0 && space(car0) > 0) { A.goal = 'give'; A.target = car0.i; A.wp = { x: car0.x, z: car0.z }; return; }
         const e = X.P.find((q) => q.team !== p.team && q.mode === 'walk' && car0 && D(q, car0) < 9);
         if (e && car0 !== p) { A.goal = 'fight'; A.target = e.i; A.wp = { x: e.x, z: e.z }; A.fightT = 0; return; }
         A.goal = car0 === p ? 'hold' : 'guard'; A.wp = car0 === p ? { x: fx, z: fz } : { x: fx + Math.cos(p.i * 1.7) * 6, z: fz + Math.sin(p.i * 1.7) * 6 }; return;
@@ -511,16 +524,17 @@ export function createMatch(G, sim) {
     const B = X.basket;
     if (B && (B.st === 'wait' || (B.st === 'lift' && B.t < MT.GRAB)) && D(p, B) < 140) {
       const mine = teamComplete(p.team) && !T.won, car = carrierOf(p.team);
-      const iRide = mine && (car === p || T.ride === 'all');
+      const iRide = mine && (car === p || bagCount(p) > 0 || T.ride === 'all'); // 🧺 كل واحد شايل قطع عقد يصعد (الزبيل ما يوسع كلشي)
       if (iRide || (!mine && p.aggro > 0.6 && X.P.some((q) => q.rider && q.team !== p.team))) { A.goal = 'basket'; A.wp = { x: B.x, z: B.z }; return; }
-      if (mine && T.ride === 'carrier') { A.goal = 'guard'; A.wp = { x: B.x + Math.cos(p.i) * 8, z: B.z + Math.sin(p.i) * 8 }; return; }
+      if (mine && T.ride === 'carrier' && !bagCount(p)) { A.goal = 'guard'; A.wp = { x: B.x + Math.cos(p.i) * 8, z: B.z + Math.sin(p.i) * 8 }; return; }
     }
     // 3) الختام: الحامل يطلع للقمة، وإذا كلهم يصعدون يطلعون وياه؛ والباقين يحرسونه بالطريق
-    if (X.dock && teamComplete(p.team) && !T.won) { const car = carrierOf(p.team); if (car !== p && bagCount(p) && D(p, car) < 2000) { A.goal = 'give'; A.target = car.i; A.wp = { x: car.x, z: car.z }; return; } if (car === p || T.ride === 'all') { A.goal = 'dock'; A.wp = { x: M.x + Math.cos(0.9) * 6, z: M.z + Math.sin(0.9) * 6 }; return; } A.goal = 'guard'; A.wp = { x: car.x + Math.cos(p.i) * 7, z: car.z + Math.sin(p.i) * 7 }; return; }
+    if (X.dock && teamComplete(p.team) && !T.won) { const car = carrierOf(p.team); if (car !== p && bagCount(p) && space(car) > 0 && D(p, car) < 2000) { A.goal = 'give'; A.target = car.i; A.wp = { x: car.x, z: car.z }; return; } if (car === p || bagCount(p) > 0 || T.ride === 'all') { A.goal = 'dock'; A.wp = { x: M.x + Math.cos(0.9) * 6, z: M.z + Math.sin(0.9) * 6 }; return; } A.goal = 'guard'; A.wp = { x: car.x + Math.cos(p.i) * 7, z: car.z + Math.sin(p.i) * 7 }; return; }
     // 4) فريقي كامل: اعطِ للحامل، والحامل يطلق شعلة؛ والباقين يحرسونه
     if (teamComplete(p.team) && !T.won) {
       const car = carrierOf(p.team);
-      if (car !== p && bagCount(p)) { A.goal = 'give'; A.target = car.i; A.wp = { x: car.x, z: car.z }; return; }
+      if (car !== p && bagCount(p) && space(car) > 0) { A.goal = 'give'; A.target = car.i; A.wp = { x: car.x, z: car.z }; return; }
+      if (car !== p && bagCount(p)) { A.goal = 'guard'; A.wp = { x: car.x + Math.cos(p.i * 1.7) * 5, z: car.z + Math.sin(p.i * 1.7) * 5 }; return; } // زبيل الحامل مليان: أمشي وياه وأصعد وياه
 
       if (car === p) {
         // الحامل يطلق الشعلة أول ما ينفتح وقتها (إلا إذا عدو لازگ بيه 15 م: يبتعد أول)، والزملاء يتجمّعون يمّها
@@ -543,9 +557,9 @@ export function createMatch(G, sim) {
     if (outStorm(p) && !busyRare && Math.hypot(p.x - X.storm.x, p.z - X.storm.z) > X.storm.r + 60) { A.goal = 'storm'; A.wp = { x: X.storm.x + (X.R() - 0.5) * X.storm.r * 0.5, z: X.storm.z + (X.R() - 0.5) * X.storm.r * 0.5 }; return; }
     // 5) فريقي مو كامل، بس عندي أغراض وزميلي الحامل قريب: أعطيه (نجمع عند الحامل)
     const car = carrierOf(p.team);
-    if (car && car !== p && bagCount(p) >= 2 && D(p, car) < 60) { A.goal = 'give'; A.target = car.i; A.wp = { x: car.x, z: car.z }; return; }
+    if (car && car !== p && bagCount(p) >= 2 && space(car) > 0 && D(p, car) < 60) { A.goal = 'give'; A.target = car.i; A.wp = { x: car.x, z: car.z }; return; }
     // 5ج) بيدي قطعة أسطورية والحامل غيري: أوصلها إله (أغلى شي بالعقد، ما نخليه يتمشى وحده)
-    if (car && car !== p && D(p, car) < 2600 && X.t > MT.JUMP_END + 60 && Object.keys(p.bag).some((k) => ORD[k].tier === 3)) { A.goal = 'give'; A.target = car.i; A.wp = { x: car.x, z: car.z }; return; }
+    if (car && car !== p && D(p, car) < 2600 && X.t > MT.JUMP_END + 60 && Object.keys(p.bag).some((k) => ORD[k].tier === 3) && space(car) > 0) { A.goal = 'give'; A.target = car.i; A.wp = { x: car.x, z: car.z }; return; }
     // 🎯 الطلب الخاص: إذا عندي القطعة وصّلها لأقرب بسطة، وإذا قريبة مني (350 م) روح خذها
     const SP = X.special;
     if (SP && !SP.done) {
@@ -562,9 +576,14 @@ export function createMatch(G, sim) {
     const sense = (X.night ? 0.7 : 1) * (X.weather === 'fog' && p.y > M.HS - 200 ? 0.6 : 1);
     if (p.aggro > 0.3) {
       let tgt = null, td = 22 * sense * (0.6 + p.aggro);
-      for (const q of X.P) { if (q.team === p.team || q.mode !== 'walk' || inSmoke(q.x, q.z)) continue; const d = D(p, q); if (d > td) continue; const prize = Object.keys(q.bag).filter((k) => needIds.has(k)).reduce((m, k) => Math.max(m, ORD[k].tier + 1), 0); const revenge = p.lastHitBy === q.i && p.hitT < 6; if (!revenge && (prize < 3 || (prize < 4 && p.aggro < 0.45) || X.t < (A.calmUntil || 0))) continue; if (q.sneak && d > 7) continue; if (hid(q, d)) continue; td = d; tgt = q; }
+      for (const q of X.P) { if (q.team === p.team || q.mode !== 'walk' || inSmoke(q.x, q.z)) continue; const d = D(p, q); if (d > (q.noiseT > 0 ? Math.max(td, 30) : td) || (q.hidden && d > 6)) continue; /* 🌾 منحني/منبطح بالحشيش أو القصب ما ينشاف (إلا إذا ركض بالقصب: صوته) */ const prize = Object.keys(q.bag).filter((k) => needIds.has(k)).reduce((m, k) => Math.max(m, ORD[k].tier + 1), 0); const revenge = p.lastHitBy === q.i && p.hitT < 6; if (!revenge && (prize < 3 || (prize < 4 && p.aggro < 0.45) || X.t < (A.calmUntil || 0))) continue; if (q.sneak && d > 7) continue; if (hid(q, d)) continue; td = d; tgt = q; }
       if (tgt) { A.goal = 'fight'; A.target = tgt.i; A.wp = { x: tgt.x, z: tgt.z }; return; }
     }
+    // 6ب) 🧺 زبيلي مليان: أعطي زميل بزبيله مكان (القريب)، أو أدوّر زبيل أكبر قريب، وإلا أحرس الحامل
+    if (space(p) <= 0) { const mate = T.members.map((i) => X.P[i]).filter((q) => q !== p && q.mode === 'walk' && space(q) > 0 && D(p, q) < 900).sort((a, b) => D(p, a) - D(p, b))[0];
+      const zc = X.crates.filter((c) => !c.taken && !c.high && c.zbl > (p.zbl || 1) && D(p, c) < 150).sort((a, b) => D(p, a) - D(p, b))[0];
+      if (zc) { A.goal = 'crate'; A.crate = zc; A.wp = { x: zc.x, z: zc.z }; return; }
+      if (mate) { A.goal = 'give'; A.target = mate.i; A.wp = { x: mate.x, z: mate.z }; return; } }
     // 7) كيس بالگاع بيه شي نحتاجه
     { let bb = null, bd = 60 * sense; for (const b of X.bags) { const d = D(p, b); if (A.ban && A.ban.get(b) > X.t) continue; if (d < bd && Object.keys(b.items).some((k) => needIds.has(k))) { bd = d; bb = b; } } if (bb) { A.goal = 'bag'; A.bag = bb; A.wp = { x: bb.x, z: bb.z }; return; } }
     // 8) غرض نحتاجه وأشوفه (قريب، أو يلمع من بعيد)
@@ -577,7 +596,7 @@ export function createMatch(G, sim) {
       if (A.goal === 'hunt' && A.wp && D(p, A.wp) > 25 && X.t - (A.huntT || X.t) < 60) return;
       if ((goneNL.length && (nearDone || p.aggro > 0.7)) || (gone.length && (nearDone || p.aggro > 0.85))) { let tgt = null, td = (goneNL.length ? 90 : 70) * sense * (X.night ? 1.6 : 1); /* الأسطوري يلمع على ظهر حامله */ for (const q of X.P) { if (q.team === p.team || q.mode !== 'walk' || inSmoke(q.x, q.z)) continue; const d = D(p, q); if (hid(q, d)) continue; if (d < td && gone.some((id) => q.bag[id])) { td = d; tgt = q; } } if (tgt) { A.goal = 'fight'; A.target = tgt.i; A.wp = { x: tgt.x, z: tgt.z }; A.fightT = 0; return; } } }
     // 9) صندوق أدوات قريب
-    if (p.tools.length < 3) { let bc = null, bd = 50; for (const c of X.crates) { if (c.taken || c.high) continue; const d = D(p, c); if (d < bd) { bd = d; bc = c; } } if (bc) { A.goal = 'crate'; A.crate = bc; A.wp = { x: bc.x, z: bc.z }; return; } }
+    { let bc = null, bd = 50; for (const c of X.crates) { if (c.taken || c.high) continue; const want = c.zbl ? c.zbl > (p.zbl || 1) : p.tools.length < 3; if (!want) continue; const d = D(p, c) * (c.zbl ? (space(p) <= 2 ? 0.3 : 0.6) : 1); if (d < bd) { bd = d; bc = c; } } if (bc) { A.goal = 'crate'; A.crate = bc; A.wp = { x: bc.x, z: bc.z }; return; } }
     // 10) خطة الفريق: كل طلب ناقص ينعطى للعضو الأقرب لمنطقته (الأندر أول)، وكل عضو يمشي طابوره؛ وإذا خلص يساعد بالباقي
     const gone = (id) => !X.items.some((it) => it.order === id && !it.taken) && !X.bags.some((b) => b.items[id]);
     const list = [...needIds].filter((id) => !gone(id)); if (!list.length) { A.goal = 'roam'; A.wp = { x: X.storm.x + (X.R() - 0.5) * 400, z: X.storm.z + (X.R() - 0.5) * 400 }; return; }
@@ -615,11 +634,11 @@ export function createMatch(G, sim) {
     return { inn: { u: best.u - nu * sgn * 1.0, v: best.v - nv * sgn * 1.0 }, out: { u: best.u + nu * sgn * (ext ? 1.8 : 1.1), v: best.v + nv * sgn * (ext ? 1.8 : 1.1) }, ext }; }
   /** 🏠 الآلي لزگ بحايط بيت: يطلع من الغرفة لبابها، ومن الحوش للبوابة، وبرّا يلف من الزوايا (أقصر لفّة) — سلسلة نقاط يمشيها وحدة وحدة */
   function houseDetour(p, w) {
-    const A = p.ai, st = G.houseAt(p.x, p.z, 1.2) || G.houseAt(w.x, w.z, 0); if (!st || !st.layout) return false;
-    const L = st.layout, gate = L.doors.find((q) => q.gate) || L.doors[0], c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), hw = L.W / 2, hd = L.D / 2;
+    const A = p.ai, st = G.houseAt(p.x, p.z, 1.2) || G.houseAt(w.x, w.z, 0); if (!st) return false;
+    const L = st.layout || { W: st.w, D: st.d, doors: [], rooms: [] }, gate = L.doors.find((q) => q.gate) || L.doors[0], c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), hw = L.W / 2, hd = L.D / 2; // (سور/مضخة بلا داخل: بس لفّة)
     const loc = (q) => { const dx = q.x - st.x, dz = q.z - st.z; return { u: dx * c + dz * sn, v: -dx * sn + dz * c }; };
     const tw = A.wp && !A.wp.detour ? A.wp : A.trueWp || w; A.trueWp = tw;
-    const me = loc(p), tg = loc(tw), zm = houseZone(st, me), zt = houseZone(st, tg);
+    const me = loc(p), tg = loc(tw), zm = st.layout ? houseZone(st, me) : 'out', zt = st.layout ? houseZone(st, tg) : 'out';
     const cut = (a, b) => { const ex = hw + 0.15, ez = hd + 0.15; let t0 = 0, t1 = 1; const du = b.u - a.u, dv = b.v - a.v; // المقطع يعبر البيت؟ (slab)
       for (const [o, d, e] of [[a.u, du, ex], [a.v, dv, ez]]) { if (Math.abs(d) < 1e-9) { if (Math.abs(o) >= e) return false; continue; } let s0 = (-e - o) / d, s1 = (e - o) / d; if (s0 > s1) [s0, s1] = [s1, s0]; t0 = Math.max(t0, s0); t1 = Math.min(t1, s1); if (t0 >= t1) return false; } return true; };
     const K = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => ({ u: a * (hw + 2.2), v: b * (hd + 2.2) })), dd = (a, b) => Math.hypot(a.u - b.u, a.v - b.v);
@@ -628,8 +647,10 @@ export function createMatch(G, sim) {
         for (let n = 0; n < 4 && cut(K[j], T); n++) { const nj = (j + dir) % 4; cost += dd(K[j], K[nj]); j = nj; seq.push(K[j]); }
         if (cut(K[j], T)) continue; cost += dd(K[j], T); if (cost < bc) { bc = cost; best = seq; } } }
       return best || [K.slice().sort((a, b) => dd(P, a) + dd(a, T) - dd(P, b) - dd(b, T))[0]]; };
-    const gn = [gate.nu || 0, gate.nv || 0], gs = Math.sign(gate.u * gn[0] + gate.v * gn[1]) || 1;
-    const gOut = { u: gate.u + gn[0] * gs * 1.8, v: gate.v + gn[1] * gs * 1.8 }, gIn = { u: gate.u - gn[0] * gs * (gate.din || 1.4), v: gate.v - gn[1] * gs * (gate.din || 1.4) }; // (din: عمق ممر البوابة — الخان)
+    const exts = L.doors.filter((d) => !d.y && (Math.abs(d.u) >= hw - 0.4 || Math.abs(d.v) >= hd - 0.4)); // بوابات على برّا: نختار الأقرب للطريق (البستان إله أربعة)
+    const gBest = exts.length > 1 ? exts.slice().sort((a, b) => Math.hypot(a.u - me.u, a.v - me.v) + Math.hypot(a.u - tg.u, a.v - tg.v) - Math.hypot(b.u - me.u, b.v - me.v) - Math.hypot(b.u - tg.u, b.v - tg.v))[0] : gate;
+    const g0 = gBest || { u: hw, v: 0, nu: 1, nv: 0 }, gn = [g0.nu || 0, g0.nv || 0], gs = Math.sign(g0.u * gn[0] + g0.v * gn[1]) || 1;
+    const gOut = { u: g0.u + gn[0] * gs * 1.8, v: g0.v + gn[1] * gs * 1.8 }, gIn = { u: g0.u - gn[0] * gs * (g0.din || 1.4), v: g0.v - gn[1] * gs * (g0.din || 1.4) }; // (din: عمق ممر البوابة — الخان)
     if (zm === zt && zm !== 'out') return false; // نفس المكان جوّه: يزحف على الحايط (الحوش مفتوح)
     const seq = []; let cur = zm, from = me;
     if (typeof zm === 'number') { const rd = roomDoor(st, zm, tg); if (!rd) return false; seq.push(rd.inn, rd.out); cur = rd.ext ? 'out' : 'yard'; from = rd.out; } // من الغرفة لبابها
@@ -655,7 +676,7 @@ export function createMatch(G, sim) {
       if (A.goal === 'item' && A.item && !A.item.taken && D(p, A.item) < 2.2) { if (!p.chan) p.chan = { kind: 'item', it: A.item, t: 0, dur: TIERS[A.item.tier].chan }; }
       else if (A.goal === 'bag' && A.bag && X.bags.includes(A.bag) && D(p, A.bag) < 2.2) { if (!p.chan) p.chan = { kind: 'bag', b: A.bag, t: 0, dur: A.bag.from === p.team ? MT.STEAL[0] : MT.STEAL[1] }; } // (11)
       else if (A.goal === 'spec' && A.item && !A.item.taken && D(p, A.item) < 2.2) { if (!p.chan) p.chan = { kind: 'spec', it: A.item, t: 0, dur: 1.5 }; }
-      else if (A.goal === 'crate' && A.crate && !A.crate.taken && D(p, A.crate) < 2.2) { A.crate.taken = true; if (p.tools.length < 3) p.tools.push(A.crate.tool); A.goal = null; }
+      else if (A.goal === 'crate' && A.crate && !A.crate.taken && D(p, A.crate) < 2.2) { A.crate.taken = true; if (A.crate.zbl) p.zbl = Math.max(p.zbl || 1, A.crate.zbl); else if (p.tools.length < 3) p.tools.push(A.crate.tool); A.goal = null; }
       else if (A.goal === 'give') { const c = X.P[A.target]; if (c && D(p, c) < 2.4) { give(p, c); A.goal = null; } else if (c) A.wp = { x: c.x, z: c.z }; }
       else if (A.goal === 'fight') { const q = X.P[A.target]; A.fightT = (A.fightT || 0) + dt; if (!q || q.mode !== 'walk' || A.fightT > 12) { A.goal = null; A.fightT = 0; A.calmUntil = X.t + 20 + X.R() * 25; } else { A.wp = { x: q.x, z: q.z }; const d = D(p, q); p.face = Math.atan2(q.z - p.z, q.x - p.x); if (d < MT.HIT_R * 0.9 && p.cd <= 0 && X.R() < 0.6 + p.skill * 0.4) attack(p, p.tools.includes('stick') ? 'stick' : null); else if (d > 8 && d < 24 && p.tools.includes('sling') && p.cd <= 0 && X.R() < 0.02) attack(p, 'sling'); else if (d < 8 && p.tools.includes('net') && p.cd <= 0 && X.R() < 0.01) { p.tool = p.tools.indexOf('net'); useTool(p); } } }
       else if (A.goal === 'basket') { if (X.basket && D(p, X.basket) < 3) board(p); }
@@ -817,6 +838,7 @@ export function createMatch(G, sim) {
     // انتهاء نافذة القفز: اللي باقي فوك ينطرد
     if (t >= MT.JUMP_END && pl.mode === 'sky' && !X.forced) { X.forced = true; emit(['mForceJump']); sim.forceJump && sim.forceJump(); }
     for (const p of X.P) {
+      { const pose = p.pose || 'stand', tg = G.tallGrassAt ? G.tallGrassAt(p.x, p.z) : 0; p.noiseT = Math.max(0, (p.noiseT || 0) - dt); if (p.speed > 4 && G.reedK && G.reedK(p.x, p.z) > 0.4) p.noiseT = 2; p.hidden = pose !== 'stand' && (pose === 'prone' ? tg > 0.12 : tg > 0.45) && !(p.noiseT > 0); }
       p.cd = Math.max(0, p.cd - dt); p.hitT += dt; p.rootT = Math.max(0, p.rootT - dt); if (p.landT) p.landT = Math.max(0, p.landT - dt); if (p.scopeT) p.scopeT = Math.max(0, p.scopeT - dt);
       if ((p.mode === 'walk' || p.mode === 'rope') && p.hitT > MT.REGEN_DELAY) p.bal = Math.min(MT.BAL, p.bal + MT.REGEN * dt);
       if (p.mode === 'walk' && outStorm(p)) p.bal = Math.max(25, p.bal - 3 * dt); // العجاجة تتعب (ما تقتل)
@@ -915,6 +937,14 @@ export function createMatch(G, sim) {
   /** 🚪 أقرب باب لـ p (بنفس طابق البيت) */
   function doorNear(p, r) { const st = G.houseAt(p.x, p.z, 2.5); if (!st || !st.layout) return null; const c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0); let best = null, bd = r;
     for (const d of st.layout.doors) { if (d.noLeaf || Math.abs(p.y - st.y - (d.y || 0)) > 1.2) continue; const x = st.x + d.lu * c - d.lv * sn, z = st.z + d.lu * sn + d.lv * c, dd = Math.hypot(p.x - x, p.z - z); if (dd < bd) { bd = dd; best = { d, x, z, st }; } } return best; }
+  /** 🌴 أقرب نخلة (جذعها) ضمن r — نفس شكل الرسم: palmGeo ارتفاعه 5.75 × 2.4 × الحجم، ومايل 1.1 لجهة ry */
+  const PALM_SITES = G.I.sites.filter((q) => q.kind === 'palm');
+  function palmNear(p, r) { let best = null, bd = r; const look = (it, s, ry, y) => { const d = Math.hypot(it.x - p.x, it.z - p.z); if (d >= bd || Math.abs(p.y - y) > 1.2) return; bd = d; best = { x: it.x, z: it.z, y, s, ry }; };
+    for (const q of PALM_SITES) look(q, q.s || 1, 0, q.y);
+    const VC = G.VC, ci = Math.floor(p.x / VC), cj = Math.floor(p.z / VC); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = G.vegCell(ci + i, cj + j); for (const it of c.items) if (it.t === 'palm') look(it, it.s, it.ry || 0, it.y); }
+    if (!best) return null; const H = 5.75 * 2.4 * best.s, h = H - 1.7, f = h / H, lx = 1.1 * 2.4 * best.s * Math.pow(f, 1.6), c = Math.cos(best.ry), sn = Math.sin(best.ry);
+    const tx = best.x + lx * c, tz = best.z - lx * sn, ax = p.x - best.x, az = p.z - best.z, al = Math.hypot(ax, az) || 1; // الكتف لاصگ بالجذع من جهتك
+    return { ...best, h: h - (p.y - best.y), tx: tx + (ax / al) * 0.38, tz: tz + (az / al) * 0.38 }; }
   function near() {
     const p = X && X.P[0], h = S.hero; if (!X || X.over || !p) return null;
     if (p.mode === 'down') return { id: 'mwait', label: `😵 مدوّخ… ${Math.ceil(p.downT)} ث`, r: 0 };
@@ -931,8 +961,9 @@ export function createMatch(G, sim) {
       else if (q.mode === 'walk' && bagCount(q)) { bd = d; best = { id: 'mtake', label: `🎒 خذ أغراض ${q.name}`, r: 2.6, q }; } }
     if (X.special && !X.special.done) for (const it of X.special.items) { if (it.taken) continue; const d = D(p, it); if (d < 2.4 && d < bd) { bd = d; best = { id: 'mspec', label: `🎯 خذ ${ORD[X.special.id].icon} (الطلب الخاص)`, r: 2.4, it }; } }
     for (const c of X.cars) { if (c.linked || c.driver >= 0 || c.dead) continue; const d = D(p, c); if (d < 3.6 && d < bd) { bd = d; best = { id: 'mcar', label: '🛻 اركب البكب', r: 3.6, c }; } }
-    for (const c of X.crates) { if (c.taken || p.tools.length >= 3 || (c.house && Math.abs(p.y - c.y) > 1.5)) continue; const d = D(p, c); if (d < 2.4 && d < bd) { bd = d; best = { id: 'mcrate', label: `${c.house === 'cupboard' ? '🗄️ من الدولاب:' : c.house === 'chest' ? '🧳 من الصندوق:' : '🧰'} خذ ${TOOLS[c.tool].icon} ${TOOLS[c.tool].name}`, r: 2.4, c }; } }
+    for (const c of X.crates) { if (c.taken || (c.zbl ? c.zbl <= (p.zbl || 1) : p.tools.length >= 3) || (c.house && Math.abs(p.y - c.y) > 1.5)) continue; const d = D(p, c); if (d < 2.4 && d < bd) { bd = d; best = { id: 'mcrate', label: `${c.house === 'cupboard' ? '🗄️ من الدولاب:' : c.house === 'chest' ? '🧳 من الصندوق:' : '🧰'} خذ ${c.zbl ? `🧺 زبيل أكبر (${MT.ZBL[c.zbl - 1]} قطع)` : `${TOOLS[c.tool].icon} ${TOOLS[c.tool].name}`}`, r: 2.4, c }; } }
     if (!best) { const dn = doorNear(p, 1.7); if (dn) best = { id: 'mdoor', label: dn.d.open ? '🚪 سد الباب' : '🚪 افتح الباب', r: 1.7, dn }; }
+    if (!best && h.mode === 'walk' && (h.pose || 'stand') === 'stand') { const pm = palmNear(p, 1.3); if (pm) best = { id: 'mpalm', label: '🌴 اصعد النخلة (5 ث)', r: 1.3, pm }; }
     const T = X.teams[0];
     if (!best && teamComplete(0) && !T.won && !T.flare && !X.dock) best = { id: 'flare', label: X.t < MT.FLARES ? `🎆 الشعلة تنفتح بعد ${Math.ceil(MT.FLARES - X.t)} ث` : '🎆 أطلق الشعلة الذهبية', r: 0 };
     return best;
@@ -950,8 +981,9 @@ export function createMatch(G, sim) {
     if (id === 'mcar') { // السيارة الفيزيائية تنتقل لمكان هالبكب (والبكب القديم يرجع يتوقف بمكانها)
       const old = X.cars.find((c) => c.linked); if (old) { const pc = sim.car; Object.assign(old, { x: pc.x, z: pc.z, yaw: pc.yaw, y: G.H(pc.x, pc.z), linked: false }); }
       n.c.linked = true; sim.useCarAt(n.c.x, n.c.z, n.c.yaw); act(p); return true; }
+    if (id === 'mpalm') { const ok = sim.climbPalm(n.pm); if (ok) act(p); return ok; }
     if (id === 'mdoor') { const { d, x, z } = n.dn; if (d.open && X.P.some((q) => (q.mode === 'walk' || q.mode === 'down') && Math.hypot(q.x - x, q.z - z) < 0.75)) { emit(['mDoorBlocked']); return false; } d.open = !d.open; emit(['mDoor', d.open, x, z]); act(p); return true; }
-    if (id === 'mcrate') { n.c.taken = true; p.tools.push(n.c.tool); emit(['mTool', n.c.tool]); act(p); return true; }
+    if (id === 'mcrate') { n.c.taken = true; if (n.c.zbl) { p.zbl = Math.max(p.zbl || 1, n.c.zbl); emit(['mZbl', MT.ZBL[p.zbl - 1]]); } else { p.tools.push(n.c.tool); emit(['mTool', n.c.tool]); } act(p); return true; }
     return false;
   }
   function objective() {
@@ -966,7 +998,7 @@ export function createMatch(G, sim) {
     if (p.rider) return '✨ الجزيرة دا تسحبك بالشعاع… اللي عقده ناقص يطيح!';
     if (teamComplete(0)) {
       if (X.dock) return '⛰️ العقد كامل! الجزيرة راسية فوك القمة — اطلع ووگف بالشعاع ✨';
-      if (T.flare) return B && B.team === 0 ? (B.st === 'wait' ? `✨ الشعاع نزل! ${T.ride === 'all' ? 'كلكم وگفوا بيه' : 'الحامل يوگف بيه وانتو احموه'}` : '☁️ الجزيرة جاية لشعلتكم — احموا الحامل!') : '🎆 شعلتكم بالطابور… الجزيرة تجاوب شعلة وحدة بالمرة';
+      if (T.flare) return B && B.team === 0 ? (B.st === 'wait' ? `✨ الشعاع نزل! ${T.ride === 'all' ? 'كلكم وگفوا بيه' : 'اللي شايلين قطع العقد يوگفون بيه، والباقين يحمونهم'}` : '☁️ الجزيرة جاية لشعلتكم — احموا الحامل!') : '🎆 شعلتكم بالطابور… الجزيرة تجاوب شعلة وحدة بالمرة';
       return X.t < MT.FLARES ? `📦 العقد كامل! الشعلات تنفتح بعد ${Math.ceil(MT.FLARES - X.t)} ث — اختبوا واحموا الأغراض` : '🎆 العقد كامل! أطلق الشعلة الذهبية';
     }
     if (outStorm(p)) return '🌪️ إنت بالعجاجة! ارجع للنص';

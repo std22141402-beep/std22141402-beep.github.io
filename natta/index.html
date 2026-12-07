@@ -117,6 +117,13 @@ body{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 30%,#2237
 #playJump{margin-top:-4px;font-size:16px;padding:10px 20px}
 #jumpBtn{position:absolute;z-index:5;right:calc(env(safe-area-inset-right) + 20px);bottom:calc(env(safe-area-inset-bottom) + 118px);width:80px;height:80px;border-radius:50%;border:3px solid rgba(255,255,255,.8);background:rgba(36,48,94,.38);color:#fff;font:inherit;font-size:15px;line-height:1.05;font-weight:900;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;text-shadow:0 1px 2px rgba(0,0,0,.4)}
 #jumpBtn.on{background:rgba(255,183,3,.8);transform:scale(.94)}
+#posBtns{position:absolute;z-index:5;right:calc(env(safe-area-inset-right) + 33px);bottom:calc(env(safe-area-inset-bottom) + 208px);display:flex;flex-direction:column;gap:8px;align-items:center}
+#posBtns>button{width:54px;height:54px;border-radius:50%;border:3px solid rgba(255,255,255,.8);background:rgba(36,48,94,.42);color:#fff;font-size:20px;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0}
+#posBtns>button small{font-size:9px;font-weight:800;margin-top:1px}
+#posBtns>button.on{background:rgba(255,183,3,.85)}
+#leanRow{display:flex;gap:6px;direction:ltr}#leanRow[hidden]{display:none}
+#leanRow button{width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(36,48,94,.42);color:#fff;font-size:15px}
+#leanRow button.on{background:rgba(255,183,3,.85)}
 #jumpBtn.hb{font-size:12px;background:rgba(214,40,57,.42)}
 #jumpBtn.hb.on{background:rgba(214,40,57,.85)}
 #hornBtn{position:absolute;z-index:5;right:calc(env(safe-area-inset-right) + 108px);bottom:calc(env(safe-area-inset-bottom) + 132px);width:52px;height:52px;border-radius:50%;border:3px solid rgba(255,255,255,.75);background:rgba(36,48,94,.38);color:#fff;font-size:22px;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -356,6 +363,8 @@ html.land #mres .mbox,html.land #mboard .bwrap,html.land #mapv{max-height:100%}
 html.land #jumpBtn{width:70px;height:70px;bottom:calc(env(safe-area-inset-bottom) + 20px);right:calc(env(safe-area-inset-right) + 22px)}
 html.land #mbtns{right:calc(env(safe-area-inset-right) + 104px);bottom:calc(env(safe-area-inset-bottom) + 16px);gap:7px}
 html.land #mbtns button{width:52px;height:52px;font-size:21px}
+html.land #posBtns{right:calc(env(safe-area-inset-right) + 166px);bottom:calc(env(safe-area-inset-bottom) + 16px)}
+html.land #posBtns>button{width:46px;height:46px;font-size:17px}
 html.land #actBtn{bottom:calc(env(safe-area-inset-bottom) + 100px);right:calc(env(safe-area-inset-right) + 14px);padding:9px 14px;font-size:14px}
 html.land #brakeBtn{right:calc(env(safe-area-inset-right) + 104px);bottom:calc(env(safe-area-inset-bottom) + 22px);width:60px;height:60px}
 html.land #hornBtn{right:calc(env(safe-area-inset-right) + 172px);bottom:calc(env(safe-area-inset-bottom) + 26px)}
@@ -444,6 +453,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   <div id="glLost" hidden>⏳ نرجّع الرسم… رحلتك محفوظة 💾</div>
   <button id="skip" hidden>تخطّى ⏩</button>
   <button id="jumpBtn" hidden aria-label="نطة">🦘<br>نط</button>
+  <div id="posBtns" hidden><div id="leanRow" hidden><button id="lnL" aria-label="ميلان يسار">◀</button><button id="lnR" aria-label="ميلان يمين">▶</button></div><button id="prBtn" aria-label="انبطاح">🛌<small>انبطح</small></button><button id="crBtn" aria-label="انحناء">🧎<small>انحني</small></button></div>
   <button id="hornBtn" hidden aria-label="هورن">📯</button>
   <div id="fallHud" hidden></div>
   <button id="brakeBtn" hidden aria-label="بريك">🛑<br>بريك</button>
