@@ -332,7 +332,7 @@ export function buildIsland(def, M, valleyDef) {
   }
 
   // ================================================================ المباني: ساحة الفجر، القرية، الأكواخ، الهور، المنارة، الحصن، الشاطئ، البحيرة
-  const sites = []; // { kind, x, z, rot, w, d, h, ... } (الارتفاع ينحسب بالجغرافيا)
+  const sites = []; let KHAN_AT = null; // { kind, x, z, rot, w, d, h, ... } (الارتفاع ينحسب بالجغرافيا)
   const pads = [], pIdx = segIndex(32); // تسوية مستطيلة تحت كل بناية
   const addSite = (s, pad = true) => { sites.push(s); if (pad && s.w) { const p = { x: s.x, z: s.z, c: Math.cos(s.rot || 0), s: Math.sin(s.rot || 0), hw: s.w / 2 + 0.6, hd: s.d / 2 + 0.6, a: null }; pads.push(p); s.pad = p; pIdx.add(mkSeg(p, p), Math.hypot(p.hw, p.hd) + 4.5); } /* القطر: الزوايا تتمازج هم */ return s; };
   const preAll = (x, z) => pavedA(x, z, waterA(x, z, riverA(x, z, roadA(x, z, siteA(x, z, baseA(x, z) + scarpA(x, z))))));
@@ -383,7 +383,7 @@ export function buildIsland(def, M, valleyDef) {
   }
   { // 🏰 أطلال الحصن: سور مربع بأبراج، مكسّر
     const F = FORT, S2 = 17;
-    for (const [cx, cz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) addSite({ kind: 'ftower', x: F.x + cx * S2, z: F.z + cz * S2, r: 3.2, h: 6 + R() * 3 }, false);
+    for (const [cx, cz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) addSite({ kind: 'ftower', x: F.x + cx * S2, z: F.z + cz * S2, r: 3.2, w: 6.4, d: 6.4, rot: Math.atan2(-cz, -cx), h: 6 + R() * 3 }, false); // (الباب صوب ساحة الحصن)
     const walls = [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]];
     walls.forEach(([[ax, az], [bx, bz]], i) => {
       const x0 = F.x + ax * S2, z0 = F.z + az * S2, x1 = F.x + bx * S2, z1 = F.z + bz * S2;
@@ -395,8 +395,25 @@ export function buildIsland(def, M, valleyDef) {
     for (let k = 0; k < 3; k++) addSite({ kind: 'boat', x: shPearl.x + 8, z: shPearl.z - 25 + k * 14, rot: k * 0.6 }, false);
     const la = Math.atan2(90, 240), dl = { x: LAKE.x + Math.cos(la) * (LAKE.r - 8), z: LAKE.z + Math.sin(la) * (LAKE.r - 8) }; addSite({ kind: 'pier', x: dl.x, z: dl.z, rot: la + Math.PI, w: 26, d: 2.4, h: 0, lake: true }, false); // رصيف يدخل بالبحيرة
   }
+  { // 🐪 خان الطريق: أرض مستوية بين 75 و140 م عن طريق، بعيدة عن باقي المناطق، والبوابة صوب الطريق
+    const far = [[FAJR, 650], [VILLAGE, VILLAGE.r + 450], [HUTS, 450], [LIGHT, 550], [FORT, 550], [LAKE, LAKE.r + 350], [MARSH, MARSH.r + 300], [PEARL, 550], [SAFARI.center, 650], [VAL, 500], [GROVES, GROVES.r + 250], [WHEAT, WHEAT.r + 200], [PLATEAU, PLATEAU.r + 200], [SHADOWS, SHADOWS.r * 0.95], [OAKS, OAKS.r * 0.95], [GULLS, 500], [FALLS, 450], [{ x: 1900, z: 1900 }, 800], [{ x: 1550, z: -1950 }, 600]];
+    const segs = []; for (const rd of roads) for (let i = 1; i < rd.pts.length; i++) segs.push([rd.pts[i - 1], rd.pts[i]]);
+    const roadPt = (x, z) => { let best = null, bd = 1e9; for (const [a, b] of segs) { const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2)), px = a.x + dx * t, pz = a.z + dz * t, d = Math.hypot(x - px, z - pz); if (d < bd) { bd = d; best = { x: px, z: pz, d }; } } return best; };
+    let best = null;
+    for (let x = -HALF + 400; x < HALF - 400; x += 60) for (let z = -HALF + 400; z < HALF - 400; z += 60) {
+      if (Math.hypot(x - MX, z - MZ) < MTN_R + 260 || coastS(x, z) < 260) continue;
+      if (far.some(([q, r]) => Math.hypot(x - q.x, z - q.z) < r)) continue;
+      let lo = 1e9, hi = -1e9; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = preAll(x + i * 28, z + j * 28); lo = Math.min(lo, a); hi = Math.max(hi, a); }
+      if (lo < 3 || hi - lo > 7) continue;
+      const rp = roadPt(x, z); if (!rp || rp.d < 75 || rp.d > 140) continue;
+      const score = hi - lo + Math.abs(rp.d - 95) * 0.04; if (!best || score < best.score) best = { x, z, score, rp };
+    }
+    if (best) { const { x, z, rp } = best; KHAN_AT = { x, z, rot: Math.atan2(rp.z - z, rp.x - x) }; FLATS.push({ x, z, r: 33, fall: 32, a: preAll(x, z) });
+      addSite({ kind: 'khan', x, z, rot: Math.atan2(rp.z - z, rp.x - x), w: 40, d: 40, h: 7.2 });
+      addSite({ kind: 'well', x: x + Math.cos(Math.atan2(rp.z - z, rp.x - x) + 0.6) * 30, z: z + Math.sin(Math.atan2(rp.z - z, rp.x - x) + 0.6) * 30, r: 1.1 }, false); }
+  }
   { // 🌴 بيوت متفرقة (حسب دراسة البنايات): مزارع بالبساتين والحقول والبرّية — بيت حوش، وأحياناً بيت صغير أو اثنين يمّه. بكل الجزيرة إلا الجبل والغابات والهور
-    const away = [[FAJR, 320], [VILLAGE, VILLAGE.r + 200], [HUTS, 240], [LIGHT, 220], [FORT, 220], [LAKE, LAKE.r + 90], [MARSH, MARSH.r + 60], [PEARL, 200], [SAFARI.center, 380], [VAL, 300]]; // (الوادي محفور بعدين: بلا بيوت بيه)
+    const away = [...(KHAN_AT ? [[KHAN_AT, 160]] : []), [FAJR, 320], [VILLAGE, VILLAGE.r + 200], [HUTS, 240], [LIGHT, 220], [FORT, 220], [LAKE, LAKE.r + 90], [MARSH, MARSH.r + 60], [PEARL, 200], [SAFARI.center, 380], [VAL, 300]]; // (الوادي محفور بعدين: بلا بيوت بيه)
     const woods = [[SHADOWS, 0.72], [OAKS, 0.72]];
     const slopeOK = (x, z, e) => { const c = preAll(x, z); if (c < 1.6) return false; for (const [dx, dz] of [[e, 0], [-e, 0], [0, e], [0, -e], [e, e], [-e, -e], [e, -e], [-e, e]]) { const q = preAll(x + dx, z + dz); if (q < 1.2 || Math.abs(q - c) > e * 0.16) return false; } return true; };
     const okAt = (x, z, w) => { if (Math.abs(x) > HALF - 140 || Math.abs(z) > HALF - 140 || coastS(x, z) < 90) return false;
@@ -538,6 +555,7 @@ export function buildIsland(def, M, valleyDef) {
     { id: 'falls', name: 'شلال المرايا', icon: '💦', x: FALLS.x, z: FALLS.z, r: 130 },
     { id: 'falcons', name: 'جبل الصقور', icon: '🦅', x: 1900, z: 1900, r: 760 },
     { id: 'valley', name: 'وادي الغزلان', icon: '🦌', x: VAL.x, z: VAL.z, r: VAL.r },
+    ...(KHAN_AT ? [{ id: 'khan', name: 'خان الطريق', icon: '🐪', x: KHAN_AT.x, z: KHAN_AT.z, r: 110, sub: 'خان قوافل بطابقين حوالين حوش' }] : []),
   ];
   ZONES.sort((a, b) => a.r - b.r);
   function zoneAt(x, z) {
@@ -551,7 +569,7 @@ export function buildIsland(def, M, valleyDef) {
     return { id: 'wild', name: 'البرّية', icon: '🍃' };
   }
   // نقاط الاستراحة (نار مخيّم) بكل منطقة: بمكان مفتوح يم الطريق
-  const REST_AT = { fajr: [FAJR.x - 22, FAJR.z - 16], village: [VILLAGE.x + 14, VILLAGE.z + 10], light: [LIGHT.x - 24, LIGHT.z - 12], lake: [LAKE.x + 290, LAKE.z + 60], huts: [HUTS.x - 6, HUTS.z + 8], mudhif: [MARSH.x + 40, MARSH.z + 146], wheat: [WHEAT.x + 10, WHEAT.z + 14], fort: [FORT.x + 26, FORT.z + 4], oaks: [-1600, -238], pearl: [PEARL.x + 40, PEARL.z + 10], thyme: [-1300, 1712], plateau: [PLATEAU.x + 10, PLATEAU.z], birds: [ISLET.x, ISLET.z], gulls: [GULLS.x - 40, GULLS.z - 30], falls: [FALLS.x - 30, FALLS.z - 20], falcons: [1650, 1460], kohl: [1300, -1500], groves: [GROVES.x, GROVES.z + 14] };
+  const REST_AT = { fajr: [FAJR.x - 22, FAJR.z - 16], village: [VILLAGE.x + 14, VILLAGE.z + 10], light: [LIGHT.x - 24, LIGHT.z - 12], lake: [LAKE.x + 290, LAKE.z + 60], huts: [HUTS.x - 6, HUTS.z + 8], mudhif: [MARSH.x + 40, MARSH.z + 146], wheat: [WHEAT.x + 10, WHEAT.z + 14], fort: [FORT.x + 26, FORT.z + 4], oaks: [-1600, -238], pearl: [PEARL.x + 40, PEARL.z + 10], thyme: [-1300, 1712], plateau: [PLATEAU.x + 10, PLATEAU.z], birds: [ISLET.x, ISLET.z], gulls: [GULLS.x - 40, GULLS.z - 30], falls: [FALLS.x - 30, FALLS.z - 20], falcons: [1650, 1460], kohl: [1300, -1500], groves: [GROVES.x, GROVES.z + 14], ...(KHAN_AT ? { khan: [KHAN_AT.x + Math.cos(KHAN_AT.rot + 0.5) * 34, KHAN_AT.z + Math.sin(KHAN_AT.rot + 0.5) * 34] } : {}) };
   const rest = [];
   for (const zz of ZONES) { const p = REST_AT[zz.id]; if (!p) continue; const face = Math.atan2(MZ - p[1], MX - p[0]); rest.push({ id: 'z_' + zz.id, x: p[0] - Math.cos(face) * 3.4, z: p[1] - Math.sin(face) * 3.4, fx: p[0], fz: p[1], name: zz.name, icon: zz.icon, face, flag: false, fire: true }); } // تصحى يم النار وإنت تباوع للجبل
   rest.sort((a, b) => (b.id === 'z_fajr') - (a.id === 'z_fajr')); // ساحة الفجر أول وحدة (البداية)

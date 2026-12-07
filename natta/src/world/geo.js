@@ -133,7 +133,7 @@ export function buildGeo(map = NATTA_ISLAND) {
       const L = siteLayout(st), c = Math.cos(rot), s = Math.sin(rot), Wd = (u, v) => [st.x + u * c - v * s, st.z + u * s + v * c];
       st.layout = L;
       for (const b of L.boxes) { const [x, z] = Wd(b.u, b.v); addBox({ x, z, hw: b.w / 2, hd: b.d / 2, rot: rot + (b.r || 0), tall: b.y0 + b.h > 1.6 ? 1 : 0, h: b.h, y0: st.y + b.y0, part: b.part, site: st }); }
-      for (const d of L.doors) { d.open = true; if (d.noLeaf) continue; const f = doorLeaf(d), [x, z] = Wd(f.u, f.v); d.coll = addBox({ x, z, hw: f.w / 2, hd: f.d / 2, rot, tall: 1, h: f.h, y0: st.y, part: 'door', door: d, site: st }); } // 🚪 يصد بس لمن مسدود
+      for (const d of L.doors) { d.open = true; if (d.noLeaf) continue; const f = doorLeaf(d), [x, z] = Wd(f.u, f.v); d.coll = addBox({ x, z, hw: f.w / 2, hd: f.d / 2, rot, tall: 1, h: f.h, y0: st.y + (d.y || 0), part: 'door', door: d, site: st }); } // 🚪 يصد بس لمن مسدود
       for (const q of L.circles) { const [x, z] = Wd(q.u, q.v); addColl({ x, z, r: q.r, tall: 0, h: q.h, y0: st.y + q.y0, part: q.part }); }
       for (const q of L.plats) { const [x, z] = Wd(q.u, q.v), pl = { x, z, c: Math.cos(rot + (q.r || 0)), s: Math.sin(rot + (q.r || 0)), hw: q.w / 2, hd: q.d / 2, y: st.y + q.y, roof: !!q.roof, step: !!q.step, house: st }; plats.push(pl); const ext = Math.hypot(q.w, q.d) / 2 + 1; platGrid.addArea(pl, x - ext, z - ext, x + ext, z + ext); }
     } else if (['stall', 'board', 'logs', 'fwall'].includes(k)) addBox({ x: st.x, z: st.z, hw: st.w / 2, hd: st.d / 2, rot, tall: 1, h: st.h, site: st });
@@ -143,7 +143,7 @@ export function buildGeo(map = NATTA_ISLAND) {
       W(-1.2, -st.d / 2 + 0.55, 2.3, 0.42); W(-3.9, st.d / 2 - 0.62, 0.7, 0.5); W(2.6, st.d / 2 - 0.45, 0.9, 0.3);
     } else if (k === 'fuel') addBox({ x: st.x, z: st.z, hw: st.w / 2, hd: st.d / 2, rot, tall: 1, h: st.h, site: st });
     else if (k === 'fountain') addColl({ x: st.x, z: st.z, r: st.r });
-    else if (k === 'well' || k === 'ftower') addColl({ x: st.x, z: st.z, r: st.r, tall: k === 'ftower' ? 1 : 0 });
+    else if (k === 'well') addColl({ x: st.x, z: st.z, r: st.r, tall: 0 });
     else if (k === 'lamp' || k === 'signpost') addColl({ x: st.x, z: st.z, r: 0.14 });
     else if (k === 'palm') addColl({ x: st.x, z: st.z, r: 0.3, tall: 1, tree: 1 });
     else if (k === 'gate') for (const sd of [-1, 1]) addColl({ x: st.x - Math.sin(rot) * sd * 4.6, z: st.z + Math.cos(rot) * sd * 4.6, r: 0.55, tall: 1 });

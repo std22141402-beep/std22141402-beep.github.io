@@ -184,8 +184,83 @@ export function lighthouseLayout(st) {
   return { ...K, W: 5.8, D: 5.8, H: TOP };
 }
 
+/** درج لولبي حوالين عمود (المنارة وأبراج الحصن): n درجة (0.3 م)، آخر 6 بالربع (u+، v+) تحت فتحة السطح */
+function spiralStairs(K, n) { const a0 = 82.5 - 15 * n;
+  for (let k = 1; k <= n; k++) { const a = ((a0 + 15 * k) * Math.PI) / 180, u = 0.95 * Math.cos(a), v = 0.95 * Math.sin(a); K.plats.push({ u, v, w: 1.1, d: 0.3, y: k * 0.3, step: true, r: a }); }
+  return a0; }
+
+/**
+ * 🏰 برج الحصن: مكسّر بس ينصعد — فتحة باب صوب ساحة الحصن (+u)، درج لولبي، وفوك سطح بشرّافات (تتستر وترمي من بينها)
+ */
+export function ftowerLayout(st) {
+  const K = kit(0.6), R = st.r, TOP = Math.round(st.h / 0.3) * 0.3, n = Math.round(TOP / 0.3) - 1, Ri = R - 0.3;
+  const ring = (r, y0, h, part, th, gaps, fn) => { const N = 16, L = 2 * r * Math.tan(Math.PI / N) + 0.05; for (let i = 0; i < N; i++) { const a = (i / N) * 2 * Math.PI, g = gaps(i); if (g === false) continue; const [yy0, hh] = fn ? fn(i, y0, h) : [y0, h]; K.B(r * Math.cos(a), r * Math.sin(a), th, L, yy0, hh, part, a); } };
+  ring(Ri, 0, TOP, 'fstone', 0.6, () => true, (i, y0, h) => (i === 0 ? [2.2, TOP - 2.2] : [y0, h])); // الحايط (فوك الباب عتبة)
+  K.doors.push({ u: R - 0.3, v: 0, nu: 1, nv: 0, gate: true, noLeaf: true, lu: R - 0.3, lv: 0, w: 1.1, top: 2.2 });
+  K.circles.push({ u: 0, v: 0, r: 0.4, y0: 0, h: TOP, part: 'column' });
+  spiralStairs(K, n);
+  ring(1.6, 2.4, TOP + 1.0 - 2.4, 'fstone', 0.15, () => true, (i, y0, h) => (i >= 7 && i <= 9 ? [y0, TOP - y0] : [y0, h])); // محجر الدرج (فتحة للسطح صوب -u)
+  const G = R, Hh = 1.6; for (const [u, v, w, d] of [[-G / 2, 0, G, 2 * G], [G / 2, -G / 2, G, G], [(Hh + G) / 2, G / 2, G - Hh, G], [Hh / 2, (Hh + G) / 2, Hh, G - Hh]]) K.plats.push({ u, v, w, d, y: TOP, roof: true });
+  ring(R - 0.25, TOP, 1.5, 'merlon', 0.5, () => true, (i, y0) => (i % 2 ? [y0, 0.9] : [y0, 1.6])); // شرّافات: عالية وواطية بالتناوب
+  K.B(0, -(R - 1.0), 0.8, 0.5, TOP, 0.55, 'chest');
+  K.rooms.push({ u: 0, v: 0, w: 2 * Ri - 0.6, d: 2 * Ri - 0.6, name: 'البرج' });
+  return { ...K, W: 2 * R, D: 2 * R, H: TOP };
+}
+
+/**
+ * 🐪 خان الطريق (مثل خان مرجان وخان الربع): مربع 40 م بطابقين حوالين حوش، رواق (شرفة) بالطابق الثاني على الحوش،
+ * غرف بأبواب على الطابقين، شبابيك رمي بالطابق الثاني على برّا، درجين للرواق، بوابة كبيرة على +u، وسطح.
+ */
+export const KHAN = { S: 40, T: 0.7, CD: 4.0, FH: 3.6, H2: 7.2, N: 7, GW: 3.6, GTOP: 3.2, GAL: 2.0 };
+export function khanLayout(st) {
+  const { S, T, CD, FH, H2, N, GW, GTOP, GAL } = KHAN, K = kit(0.3), h = S / 2, ci = h - T - CD, cw = (2 * ci) / N, ow = h - T / 2;
+  const B = K.B;
+  // حايط بفتحات بأكثر من طابق: ops = [{at, w, holes: [[y0, y1], ...]}] — بين الفتحات صلب لفوك، وبالفتحة الصلب = عكس الثقوب
+  const wallM = (axis, fixed, a, b, ops, H, th, part) => { let cur = a; const seg = (s0, s1, y0, y1) => { if (s1 - s0 < 0.01 || y1 - y0 < 0.01) return; const c = (s0 + s1) / 2, L = s1 - s0; if (axis === 'v') B(fixed, c, th, L, y0, y1 - y0, part); else B(c, fixed, L, th, y0, y1 - y0, part); };
+    for (const o of ops.slice().sort((p, q) => p.at - q.at)) { const s0 = o.at - o.w / 2, s1 = o.at + o.w / 2; seg(cur, s0, 0, H); let y = 0; for (const [y0, y1] of o.holes) { seg(s0, s1, y, y0); y = y1; } seg(s0, s1, y, H); cur = s1; }
+    seg(cur, b, 0, H); };
+  const cells = (side) => [...Array(N).keys()].map((i) => -ci + (i + 0.5) * cw).filter((c, i) => !(side === 0 && i === (N - 1) / 2)); // جهة البوابة: الغرفة الوسطى ممر
+  // الجهات الأربع: 0 = +u (البوابة)، 1 = +v، 2 = -u، 3 = -v. كل جهة نبنيها بإحداثي (a على طولها، n للداخل/الخارج)
+  const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  SIDES.forEach(([su, sv], side) => {
+    const axis = su ? 'v' : 'u', P = (n, a) => (su ? [n * su, a] : [a, n * sv]), sgn = su || sv;
+    // الحايط الخارجي: شبابيك رمي بالطابق الثاني لكل غرفة، والبوابة بجهة 0
+    const outOps = cells(side).map((c) => ({ at: c, w: 0.7, holes: [[FH + 1.0, FH + 2.0]] })); if (side === 0) outOps.push({ at: 0, w: GW, holes: [[0, GTOP]] });
+    wallM(axis, ow * sgn, -h, h, outOps, H2 + 1.0, T, 'brick');
+    // حايط الغرف على الحوش: باب لكل غرفة بالطابقين (والممر بجهة البوابة)
+    const inOps = cells(side).map((c) => ({ at: c, w: 1.1, holes: [[0, 2.2], [FH, FH + 2.2]] })); if (side === 0) inOps.push({ at: 0, w: GW, holes: [[0, GTOP], [FH, FH + 2.2]] });
+    wallM(axis, (ci + 0.15) * sgn, -ci - 0.3, ci + 0.3, inOps, H2, 0.3, 'brick');
+    // قواطع بين الغرف
+    for (let k = 1; k < N; k++) { const a = -ci + k * cw, [u, v] = P(ci + 0.3 + (CD - 0.3) / 2, a); if (su) B(u, v, CD - 0.3, 0.3, 0, H2, 'brick'); else B(u, v, 0.3, CD - 0.3, 0, H2, 'brick'); }
+    // الأرضيات والأبواب والغرف لكل غرفة
+    cells(side).forEach((c) => { const [ru, rv] = P(ci + 0.3 + (CD - 0.3) / 2, c), rw = su ? CD - 0.3 : cw - 0.3, rd = su ? cw - 0.3 : CD - 0.3;
+      K.plats.push({ u: ru, v: rv, w: rw + 0.3, d: rd + 0.3, y: FH, roof: true }); K.plats.push({ u: ru, v: rv, w: rw + 0.3, d: rd + 0.3, y: H2, roof: true }); // أرضية الطابق الثاني، والسطح
+      const [du, dv] = P(ci + 0.15, c), dn = su ? { nu: 1, nv: 0 } : { nu: 0, nv: 1 };
+      K.doors.push({ u: du, v: dv, ...dn, lu: du, lv: dv, w: 1.1, top: 2.2 }, { u: du, v: dv, ...dn, lu: du, lv: dv, w: 1.1, top: 2.2, y: FH });
+      K.rooms.push({ u: ru, v: rv, w: rw, d: rd, name: 'غرفة الخان' });
+      const [cu, cv] = P(h - T - 0.55, c + cw / 2 - 0.9), up = (Math.abs(c * 7.3) + side) % 2 > 1; // صندوق بزاوية الغرفة (تحت أو فوك)
+      if (su) B(cu, cv, 0.5, 0.8, up ? FH : 0, 0.55, 'chest'); else B(cu, cv, 0.8, 0.5, up ? FH : 0, 0.55, 'chest'); });
+    // ممر البوابة: أرضية فوكه وغرفة
+    if (side === 0) { const [ru, rv] = P(ci + 0.3 + (CD - 0.3) / 2, 0); K.plats.push({ u: ru, v: rv, w: CD, d: cw, y: FH, roof: true }, { u: ru, v: rv, w: CD, d: cw, y: H2, roof: true }); }
+    // الرواق: أرضية بعرض 2 م على الحوش بالطابق الثاني، محجر على حافته (فتحة للدرج بنص جهة 2 و 1)، وأعمدة تحته
+    const [gu, gv] = P(ci - GAL / 2 + 0.15, 0); K.plats.push(su ? { u: gu, v: gv, w: GAL + 0.3, d: 2 * ci, y: FH, roof: true } : { u: gu, v: gv, w: 2 * ci - 2 * GAL, d: GAL + 0.3, y: FH, roof: true }); // (يغطي لحد نص حايط الغرف: ما تطيح بالعتبة)
+    const stairSide = side === 1 || side === 2, pe = ci - GAL + 0.08, gapA = stairSide ? [-0.8, 0.8] : null;
+    const paraRun = (a0, a1) => { if (a1 - a0 < 0.05) return; const [u, v] = P(pe, (a0 + a1) / 2); if (su) B(u, v, 0.16, a1 - a0, FH, 1.0, 'para'); else B(u, v, a1 - a0, 0.16, FH, 1.0, 'para'); };
+    const A1 = ci - GAL, A0 = -A1; if (gapA) { paraRun(A0, gapA[0]); paraRun(gapA[1], A1); } else paraRun(A0, A1); // (لحد زاوية الحوش بس: الرواق يدور متصل)
+    for (let k = 0; k <= N; k++) { const a = -ci + k * cw; if (Math.abs(a) > ci - GAL + 0.1 && !su) continue; const [u, v] = P(pe, a); B(u, v, 0.45, 0.45, 0, FH - 0.3, 'pier'); }
+    // الدرج: من الحوش للرواق (11 درجة × 0.3)، عمودي على الحافة بنص الجهة 1 و 2
+    if (stairSide) for (let k = 1; k <= 11; k++) { const n = ci - GAL - (11 - k + 0.5) * 0.5, [u, v] = P(n, 0); if (su) B(u, v, 0.5, 1.4, 0, k * 0.3, 'stair'); else B(u, v, 1.4, 0.5, 0, k * 0.3, 'stair'); K.plats.push(su ? { u, v, w: 0.5, d: 1.4, y: k * 0.3, step: true } : { u, v, w: 1.4, d: 0.5, y: k * 0.3, step: true }); }
+  });
+  // الزوايا: كتل طابوق مصمتة، وفوكها سطح
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const c = ci + 0.3 + (h - T - ci - 0.3) / 2, w = h - T - ci - 0.3; B(a * c, b * c, w, w, 0, H2, 'brick'); K.plats.push({ u: a * c, v: b * c, w, d: w, y: H2, roof: true }); }
+  // أبراج الزوايا برّا (زينة صلبة)
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) K.circles.push({ u: a * (h - 0.5), v: b * (h - 0.5), r: 2.2, y0: 0, h: H2 + 2.4, part: 'ktower' });
+  K.doors.push({ u: h, v: 0, nu: 1, nv: 0, gate: true, noLeaf: true, lu: ow, lv: 0, w: GW, top: GTOP, din: T + CD + 0.5 });
+  return { ...K, W: S, D: S, H: H2 };
+}
+
 /** البنايات اللي تندخل، ومخطط كل وحدة */
-export const ENTER = new Set(['house', 'hut', 'reedhut', 'mudhif', 'teahouse', 'lighthouse']);
+export const ENTER = new Set(['house', 'hut', 'reedhut', 'mudhif', 'teahouse', 'lighthouse', 'ftower', 'khan']);
 export function siteLayout(st) {
   switch (st.kind) {
     case 'house': return houseLayout(st);
@@ -193,6 +268,8 @@ export function siteLayout(st) {
     case 'reedhut': case 'mudhif': return archLayout(st);
     case 'teahouse': return teaLayout(st);
     case 'lighthouse': return lighthouseLayout(st);
+    case 'ftower': return ftowerLayout(st);
+    case 'khan': return khanLayout(st);
     default: return null;
   }
 }

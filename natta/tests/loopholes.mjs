@@ -300,6 +300,15 @@ const r18 = await G(() => {
   { const st = S('lighthouse'); st.layout.doors[0].open = true; put(st, 5, 0); go(st, 2.0, 0, 5); go(st, 1.9, -1.6, 5);
     for (let k = 1; k <= 57; k++) { const a = ((-52.5 + 15 * k) * Math.PI) / 180; go(st, 0.95 * Math.cos(a), 0.95 * Math.sin(a), 3, 0.25); }
     go(st, -0.6, 1.0, 3); go(st, -0.9, 0, 3); const p = go(st, -2.1, 0, 4, 0.15); res.light = p.y > 17 && p.u < -1.9; res.lightY = +p.y.toFixed(1); }
+  { const st = S('ftower'); put(st, st.r + 3, 0); go(st, st.r - 0.6, 0, 5); go(st, 1.9, -1.4, 5); const n = Math.round(st.layout.H / 0.3) - 1, a0 = 82.5 - 15 * n;
+    for (let k = 1; k <= n; k++) { const a = ((a0 + 15 * k) * Math.PI) / 180; go(st, 0.95 * Math.cos(a), 0.95 * Math.sin(a), 3, 0.25); }
+    go(st, -0.6, 1.0, 3); go(st, -0.9, 0, 3); const p = go(st, -2.2, 0, 4, 0.15); res.tower = p.y > st.layout.H - 0.1 && p.u < -1.9; res.towerY = +p.y.toFixed(1); }
+  { const st = S('khan'); if (st) { put(st, st.w / 2 + 4, 0); const p1 = go(st, 10, 0, 8), p2 = go(st, -6.5, 0, 6), p3 = go(st, -13.0, 0, 6); go(st, -14.2, 0, 3); const p = go(st, -14.2, 6, 4); res.khan = p.y > 3.5 && p.u < -13.5; res.kdbg = [p1, p2, p3, p].map((q) => [+q.u.toFixed(1), +q.v.toFixed(1), +q.y.toFixed(1)]); } else res.khan = false; }
+  { // الروبوت: من برّا لغرفة بالخان من البوابة وبابها
+    const st = S('khan'), foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'), c = Math.cos(st.rot), sn = Math.sin(st.rot), TW = (u, v) => [st.x + u * c - v * sn, st.z + u * sn + v * c];
+    const rm = st.layout.rooms.find((r) => r.u < -15), [ax, az] = TW(st.w / 2 + 6, 8), [rx, rz] = TW(rm.u, rm.v);
+    L.place(foe, ax, az); foe.rootT = 0; foe.ai.goal = 'hold'; foe.ai.think = 999; foe.ai.wp = { x: rx, z: rz }; foe.ai.path = null; foe.ai.trueWp = null; let k = 0; for (; k < 60 * 30; k++) { L.steps(1); if (Math.hypot(foe.x - rx, foe.z - rz) < 1.0) break; }
+    res.botKhan = Math.hypot(foe.x - rx, foe.z - rz) < 1.3; res.botKhanT = +(k / 30).toFixed(1); foe.ai.think = 0; }
   { // الروبوت: من برّا لجوّه الكوخ (الباب مسدود: يفتحه) ويطلع
     const st = S('hut'), foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'), c = Math.cos(st.rot || 0), sn = Math.sin(st.rot || 0), TW = (u, v) => [st.x + u * c - v * sn, st.z + u * sn + v * c];
     st.layout.doors[0].open = false; const [ax, az] = TW(-st.w / 2 - 3, 0.5), [ix, iz] = TW(-0.5, 0.3);
@@ -307,7 +316,7 @@ const r18 = await G(() => {
     L.place(foe, ax, az); res.botIn = run(ix, iz, 30); res.botOut = run(ax, az, 30); foe.ai.think = 0; }
   return res;
 });
-ok(r18.hut && r18.reedhut && r18.mudhif && r18.tea && r18.light && r18.botIn && r18.botOut, `(18) البنايات تندخل: كوخ ${r18.hut ? '✓' : '✗'}، صريفة ${r18.reedhut ? '✓' : '✗'}، مضيف من طرف لطرف ${r18.mudhif ? '✓' : '✗'}، چايخانة ${r18.tea ? '✓' : '✗'}، المنارة للشرفة ${r18.light ? '✓' : '✗'} (${r18.lightY} م)، الروبوت يدخل الكوخ ${r18.botIn ? '✓' : '✗'} ويطلع ${r18.botOut ? '✓' : '✗'}`);
+ok(r18.hut && r18.reedhut && r18.mudhif && r18.tea && r18.light && r18.tower && r18.khan && r18.botKhan && r18.botIn && r18.botOut, `(18) البنايات تندخل: كوخ ${r18.hut ? '✓' : '✗'}، صريفة ${r18.reedhut ? '✓' : '✗'}، مضيف من طرف لطرف ${r18.mudhif ? '✓' : '✗'}، چايخانة ${r18.tea ? '✓' : '✗'}، المنارة للشرفة ${r18.light ? '✓' : '✗'} (${r18.lightY} م)، برج الحصن للسطح ${r18.tower ? '✓' : '✗'} (${r18.towerY} م)، رواق الخان ${r18.khan ? '✓' : '✗' + JSON.stringify(r18.kdbg)}، الروبوت لغرفة بالخان ${r18.botKhan ? '✓' : '✗'} (${r18.botKhanT} ث)، الروبوت يدخل الكوخ ${r18.botIn ? '✓' : '✗'} ويطلع ${r18.botOut ? '✓' : '✗'}`);
 
 // (14) حماية الهبوط: 5 ث ما تنضرب
 const r14 = await G(() => {

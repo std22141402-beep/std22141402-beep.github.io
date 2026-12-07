@@ -440,8 +440,26 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     } else if (k === 'fwall') {
       const n = Math.max(2, Math.round(st.w / 2));
       for (let i = 0; i < n; i++) { const hh = st.h * (0.6 + 0.4 * hash2(st.x + i, st.z)); P.push(paint(tf(new BoxGeometry(st.w / n + 0.05, hh, st.d), -st.w / 2 + (i + 0.5) * st.w / n, hh / 2, 0), (c, x, y, z) => mix(c, '#8E8576', '#B8AE9B', 0.4 + hash2(Math.round(x * 2 + st.x), Math.round(y * 2)) * 0.5))); }
-    } else if (k === 'ftower') {
-      P.push(paint(tf(new CylinderGeometry(st.r * 0.92, st.r, st.h, 12), 0, st.h / 2, 0), (c, x, y, z) => mix(c, '#8E8576', '#B8AE9B', 0.4 + hash2(Math.round(x * 2 + z), Math.round(y * 2)) * 0.5)));
+    } else if (k === 'ftower') { // 🏰 برج حجر مجوّف: باب صوب الساحة، درج لولبي، سطح بشرّافات
+      const L = st.layout || siteLayout(st), stone = (c, x, y, z) => mix(c, '#8E8576', '#B8AE9B', 0.4 + hash2(Math.round(x * 2 + z), Math.round(y * 2)) * 0.5), R = st.r, TOP = L.H, gap = 0.42;
+      P.push(paint(tf(new CylinderGeometry(R * 0.97, R, 2.2, 20, 1, true, Math.PI / 2 + gap / 2, 2 * Math.PI - gap), 0, 1.1, 0), stone));
+      P.push(paint(tf(new CylinderGeometry(R * 0.92, R * 0.97, TOP - 2.2, 20, 1, true), 0, 2.2 + (TOP - 2.2) / 2, 0), stone));
+      P.push(paint(tf(new CylinderGeometry(R * 0.92 - 0.6, R * 0.97 - 0.6, TOP, 20, 1, true), 0, TOP / 2, 0), stone)); // الوجه الداخلي
+      P.push(paint(tf(new CircleGeometry(R - 0.5, 20), 0, 0.03, 0, -Math.PI / 2, 0, 0), '#7E766A'), cyl(0.4, 0.4, TOP, '#9A917F', 0, TOP / 2, 0, 10));
+      for (const q of L.plats) if (q.step) P.push(paint(tf(new BoxGeometry(q.w, 0.25, 0.46), q.u, q.y - 0.125, q.v, 0, -q.r, 0), stone));
+      P.push(paint(tf(new RingGeometry(1.6, R, 28), 0, TOP, 0, -Math.PI / 2, 0, 0), stone), paint(tf(new CircleGeometry(1.6, 16, 0, Math.PI * 1.5), 0, TOP, 0, -Math.PI / 2, 0, 0), stone));
+      P.push(paint(tf(new CylinderGeometry(1.65, 1.65, TOP - 2.4, 16, 1, true), 0, 2.4 + (TOP - 2.4) / 2, 0), stone)); // بير الدرج
+      for (const b of L.boxes) if (b.part === 'merlon' || (b.part === 'fstone' && b.y0 >= TOP - 0.01)) P.push(paint(tf(new BoxGeometry(b.w, b.h, b.d), b.u, b.y0 + b.h / 2, b.v, 0, -(b.r || 0), 0), stone));
+      for (const b of L.boxes) if (b.part === 'fstone' && b.y0 < TOP && b.y0 + b.h > TOP + 0.5 && Math.hypot(b.u, b.v) < 2) P.push(paint(tf(new BoxGeometry(b.w, 1.0, b.d), b.u, TOP + 0.5, b.v, 0, -(b.r || 0), 0), stone)); // محجر فتحة الدرج
+      P.push(box(0.8, 0.55, 0.5, '#6B4A2E', 0, TOP + 0.275, -(R - 1.0)));
+    } else if (k === 'khan') { // 🐪 خان الطريق: طابوق أصفر، طابقين، رواق بأعمدة، درجين، بوابة بإيوان، أبراج زوايا
+      const L = st.layout || siteLayout(st), brick = (c, x, y, z) => { const row = Math.floor(y / 0.25), b = Math.floor((x + z + (row % 2) * 0.3 + 100) / 0.6); return mix(c, '#C49A6A', '#DDB98A', 0.35 + hash2(b, row) * 0.5); };
+      const COL = { chest: '#6B4A2E', para: '#B98D62', pier: '#B08355', stair: '#A88964' };
+      for (const b of L.boxes) P.push(paint(tf(new BoxGeometry(b.w, b.h, b.d), b.u, b.y0 + b.h / 2, b.v), COL[b.part] || brick));
+      for (const q of L.plats) if (q.roof) P.push(paint(tf(new BoxGeometry(q.w, 0.3, q.d), q.u, q.y - 0.15, q.v), q.y > 5 ? '#B69068' : '#9C7A56'));
+      for (const q of L.circles) P.push(paint(tf(new CylinderGeometry(q.r * 0.9, q.r, q.h, 14), q.u, q.h / 2, q.v), brick), paint(tf(new ConeGeometry(q.r * 0.95, 1.6, 14), q.u, q.h + 0.8, q.v), '#8E6A44'));
+      P.push(paint(tf(new BoxGeometry(st.w - 9.4, 0.04, st.d - 9.4), 0, 0.02, 0), (c, x, y, z) => mix(c, '#BCA27C', '#CDB591', hash2(Math.floor(x), Math.floor(z))))); // أرضية الحوش طابوق فرشي
+      const gw = 3.6, gu = st.w / 2; P.push(box(1.0, 8.6, 1.4, '#B98D62', gu + 0.3, 4.3, -gw / 2 - 0.7), box(1.0, 8.6, 1.4, '#B98D62', gu + 0.3, 4.3, gw / 2 + 0.7), box(1.0, 1.6, gw + 2.8, '#B98D62', gu + 0.3, 8.0, 0)); // إيوان البوابة
     } else if (k === 'campfire') {
       for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; P.push(tf(paint(new DodecahedronGeometry(0.22, 0), '#8A857B'), Math.cos(a) * 0.75, 0.12, Math.sin(a) * 0.75)); }
     } else if (k === 'square') {
@@ -457,7 +475,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     if (!s.doors) { s.doors = []; const L = s.st.layout; if (!L) return;
       for (const d of L.doors) { const key = d.w.toFixed(2) + '_' + d.top; let g = DOOR_GEO.get(key); if (!g) { g = new BoxGeometry(0.08, d.top - 0.02, d.w - 0.06); DOOR_GEO.set(key, g); }
         const piv = new Group(), m = new Mesh(g, DOOR_MAT); m.castShadow = true; m.position.y = d.top / 2;
-        if (d.nu) { piv.position.set(d.lu, 0, d.lv - d.w / 2 + 0.02); m.position.z = (d.w - 0.04) / 2; } else { piv.position.set(d.lu - d.w / 2 + 0.02, 0, d.lv); m.rotation.y = Math.PI / 2; m.position.x = (d.w - 0.04) / 2; }
+        if (d.nu) { piv.position.set(d.lu, d.y || 0, d.lv - d.w / 2 + 0.02); m.position.z = (d.w - 0.04) / 2; } else { piv.position.set(d.lu - d.w / 2 + 0.02, d.y || 0, d.lv); m.rotation.y = Math.PI / 2; m.position.x = (d.w - 0.04) / 2; }
         piv.add(m); s.grp.add(piv); const openA = d.nu ? -Math.PI / 2 : Math.PI / 2; piv.rotation.y = d.open ? openA : 0; s.doors.push({ d, piv, openA }); } }
     for (const q of s.doors) { const tgt = q.d.open ? q.openA : 0, cur = q.piv.rotation.y; if (Math.abs(tgt - cur) > 1e-3) q.piv.rotation.y = cur + (tgt - cur) * Math.min(1, dt * 7); }
   }
@@ -636,7 +654,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     o.setLineDash([]);
     for (const rv of I.rivers) { o.strokeStyle = '#3F93C8'; o.lineWidth = size / 340; o.beginPath(); rv.pts.forEach((p, i) => { const [u, v] = P(p.x, p.z); i ? o.lineTo(u, v) : o.moveTo(u, v); }); o.stroke(); }
     if (api.mapExtra) api.mapExtra(o, P, size); // 🛣️ الطرق المعبّدة ومسار السفاري
-    for (const st2 of I.sites) if (['house', 'hut', 'reedhut', 'mudhif', 'teahouse', 'lighthouse'].includes(st2.kind)) { const [u, v] = P(st2.x, st2.z); o.fillStyle = '#7A4A2A'; o.fillRect(u - 1.5, v - 1.5, 3, 3); }
+    for (const st2 of I.sites) if (['house', 'hut', 'reedhut', 'mudhif', 'teahouse', 'lighthouse', 'khan', 'ftower'].includes(st2.kind)) { const [u, v] = P(st2.x, st2.z); o.fillStyle = '#7A4A2A'; o.fillRect(u - 1.5, v - 1.5, 3, 3); }
     mapCanvas = out;
     return { canvas: out, x0: -HALF, x1: HALF, z0: -HALF, z1: HALF };
   }
@@ -655,7 +673,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     if (mapRow < MAPN && !left) mapRows(budget * 0.15);
     waterT += dt; for (const m of waters) { m.normalMap.offset.set(waterT * 0.01, waterT * 0.006); }
     fires.forEach((f, fi) => { const k = 0.85 + Math.sin(t * 13 + fi * 1.7) * 0.1 + Math.sin(t * 23 + fi) * 0.06; f.children.slice(0, 3).forEach((c, i) => { c.scale.set(1, k + i * 0.05, 1); c.rotation.y = t * (1 + i); }); });
-    for (const s of siteObjs) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); s.grp.visible = d < (s.st.kind === 'lighthouse' ? 4000 : s.st.kind === 'house' ? 1200 : s.st.kind === 'mudhif' ? 1600 : 700); if (s.near && s.grp.visible) { const n = d < 200; if (s.near.visible !== n) { s.near.visible = n; s.far.visible = !n; } if (n) houseDoors(s, dt); } else if (s.st.layout && s.grp.visible && d < 200) houseDoors(s, dt); }
+    for (const s of siteObjs) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); s.grp.visible = d < (s.st.kind === 'lighthouse' ? 4000 : s.st.kind === 'house' ? 1200 : s.st.kind === 'khan' ? 2500 : s.st.kind === 'mudhif' ? 1600 : 700); if (s.near && s.grp.visible) { const n = d < 200; if (s.near.visible !== n) { s.near.visible = n; s.far.visible = !n; } if (n) houseDoors(s, dt); } else if (s.st.layout && s.grp.visible && d < 200) houseDoors(s, dt); }
     for (const n of npcs) { n.head.rotation.y = Math.sin(t * 0.6 + n.root.position.x) * 0.35; }
     for (const f of fallsFx) f.m.material.map.offset.y = -t * 0.9;
     const snap = (26000 / 1400) * 11; sea.position.x = Math.round(cam.x / snap) * snap; sea.position.z = Math.round(cam.z / snap) * snap;
