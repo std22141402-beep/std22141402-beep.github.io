@@ -140,6 +140,7 @@ export function buildIsland(def, M, valleyDef) {
   const VAL = { x: valleyDef.x + 60, z: valleyDef.z, r: 210 }; // مصطبة وادي الغزلان
   const VILLAGE = { x: 1150, z: -820, r: 230 }, HUTS = { x: 560, z: -1580, r: 70 }, LAKE = { x: 900, z: -2350, r: 250 }, FORT = { x: -2500, z: -2000 };
   const GROVES = { x: FAJR.x - 300, z: 640, r: 340 }, WHEAT = { x: -1500, z: -1650, r: 520 };
+  const SHADOWS = { x: 400, z: -1150, r: 950 }, OAKS = { x: -1700, z: -250, r: 750 };
 
   // ---------------- تسوية الأرض تحت المعالم (ساحة، مصاطب، قمم صغيرة)
   const FLATS = []; // { x, z, r, fall, a } : تسوية دائرية
@@ -394,6 +395,30 @@ export function buildIsland(def, M, valleyDef) {
     for (let k = 0; k < 3; k++) addSite({ kind: 'boat', x: shPearl.x + 8, z: shPearl.z - 25 + k * 14, rot: k * 0.6 }, false);
     const la = Math.atan2(90, 240), dl = { x: LAKE.x + Math.cos(la) * (LAKE.r - 8), z: LAKE.z + Math.sin(la) * (LAKE.r - 8) }; addSite({ kind: 'pier', x: dl.x, z: dl.z, rot: la + Math.PI, w: 26, d: 2.4, h: 0, lake: true }, false); // رصيف يدخل بالبحيرة
   }
+  { // 🌴 بيوت متفرقة (حسب دراسة البنايات): مزارع بالبساتين والحقول والبرّية — بيت حوش، وأحياناً بيت صغير أو اثنين يمّه. بكل الجزيرة إلا الجبل والغابات والهور
+    const away = [[FAJR, 320], [VILLAGE, VILLAGE.r + 200], [HUTS, 240], [LIGHT, 220], [FORT, 220], [LAKE, LAKE.r + 90], [MARSH, MARSH.r + 60], [PEARL, 200], [SAFARI.center, 380], [VAL, 300]]; // (الوادي محفور بعدين: بلا بيوت بيه)
+    const woods = [[SHADOWS, 0.72], [OAKS, 0.72]];
+    const slopeOK = (x, z, e) => { const c = preAll(x, z); if (c < 1.6) return false; for (const [dx, dz] of [[e, 0], [-e, 0], [0, e], [0, -e], [e, e], [-e, -e], [e, -e], [-e, e]]) { const q = preAll(x + dx, z + dz); if (q < 1.2 || Math.abs(q - c) > e * 0.16) return false; } return true; };
+    const okAt = (x, z, w) => { if (Math.abs(x) > HALF - 140 || Math.abs(z) > HALF - 140 || coastS(x, z) < 90) return false;
+      if (Math.hypot(x - MX, z - MZ) < MTN_R + 90) return false;
+      for (const [q, r] of away) if (Math.hypot(x - q.x, z - q.z) < r) return false;
+      for (const [q, k] of woods) if (Math.hypot(x - q.x, z - q.z) < q.r * k) return false;
+      if (SAFARI.fieldK(x, z, 1) > 0.05) return false;
+      return freeOf(x, z, w) && slopeOK(x, z, w * 0.75); };
+    const farms = [], STEP = 360;
+    for (let gx = -HALF + 220; gx < HALF - 150; gx += STEP) for (let gz = -HALF + 220; gz < HALF - 150; gz += STEP) {
+      for (let t = 0; t < 6; t++) {
+        const x = gx + (R() - 0.5) * STEP * 0.8, z = gz + (R() - 0.5) * STEP * 0.8;
+        if (farms.some((f) => Math.hypot(f.x - x, f.z - z) < 250) || !okAt(x, z, 10)) continue;
+        const g = (dx, dz) => preAll(x + dx, z + dz), sx = g(5, 0) - g(-5, 0), sz = g(0, 5) - g(0, -5), rot = Math.atan2(-sz, -sx); // البوابة صوب النازل
+        addSite({ kind: 'house', x, z, rot, w: 12.8 + R() * 1.2, d: 12 + R() * 1.4, h: 3.2, floors: 1, tint: R(), farm: true }); farms.push({ x, z });
+        const extra = R() < 0.35 ? (R() < 0.3 ? 2 : 1) : 0; // بيت صغير يمّه (بيت الفلاح الثاني، أو مخزن)
+        for (let k = 0, tries = 0; k < extra && tries < 12; tries++) { const a = rot + (R() < 0.5 ? 1 : -1) * (1.2 + R() * 0.6) + (k ? Math.PI : 0), r = 20 + R() * 8, hx = x + Math.cos(a) * r, hz = z + Math.sin(a) * r;
+          if (!okAt(hx, hz, 7)) continue; addSite({ kind: 'house', x: hx, z: hz, rot: rot + Math.round(R() * 2 - 1) * Math.PI / 2, w: 7 + R() * 1.6, d: 8 + R() * 1.4, h: 3, floors: 1, tint: R(), farm: true }); k++; }
+        break;
+      }
+    }
+  }
   // ارتفاع كل تسوية = ارتفاع الأرض بنصها
   for (const p of pads) p.a = preAll(p.x, p.z);
   { const gp = sites.find((st) => st.kind === 'garage').pad; for (const st of sites) if (st.kind === 'apron' || st.kind === 'fuel') st.pad.a = gp.a; } // الكراج وساحته بمستوى واحد (بلا عتبة للسيارة)
@@ -422,7 +447,6 @@ export function buildIsland(def, M, valleyDef) {
 
   // ================================================================ الغطاء النباتي: كثافة ونوع حسب المكان (القرار بالجغرافيا)
   const ZONEW = (z0, x, z) => smooth(z0.r, z0.r * 0.6, Math.hypot(x - z0.x, z - z0.z));
-  const SHADOWS = { x: 400, z: -1150, r: 950 }, OAKS = { x: -1700, z: -250, r: 750 };
   /** يرجّع { t: احتمال شجرة، pine/oak/palm/olive أوزان، b: احتمال شجيرة، rock، reed } */
   let zmap = null; const zoneById = (id) => { if (!zmap) zmap = Object.fromEntries(ZONES.map((q) => [q.id, q])); return zmap[id]; };
   function flora(x, z, a, s, sl) {
