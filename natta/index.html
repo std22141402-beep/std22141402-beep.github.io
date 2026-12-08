@@ -360,6 +360,47 @@ html.port .lb-start b{font-size:34px}
 html.land #mres .mbox,html.land #mboard .bwrap,html.land #mapv{max-height:100%}
 
 /* 📱↔ العرضي داخل الجولة: أزرار أصغر وأوطى، والخريطة الصغيرة فوك */
+/* 🔫 القتال: زر الرمي (تسحب منه وتصوّب)، المنظار، التعبئة، العلاج، الأسلحة، الدم والدرع */
+#cbt{position:absolute;inset:0;z-index:5;pointer-events:none}
+#cbt button{pointer-events:auto;position:absolute;border-radius:50%;border:3px solid rgba(255,255,255,.85);color:#fff;font-weight:900;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;touch-action:none;-webkit-user-select:none;user-select:none}
+#fireBtn,#fireL{width:84px;height:84px;font-size:34px;background:rgba(190,40,40,.5);right:calc(env(safe-area-inset-right) + 104px);bottom:calc(env(safe-area-inset-bottom) + 150px)}
+#fireL{left:calc(env(safe-area-inset-left) + 18px);right:auto;bottom:calc(env(safe-area-inset-bottom) + 260px);width:66px;height:66px;font-size:26px}
+#fireBtn.on,#fireL.on{background:rgba(255,80,60,.85);transform:scale(.94)}#fireBtn.empty{background:rgba(90,90,90,.55)}
+#adsBtn{width:56px;height:56px;font-size:22px;background:rgba(36,48,94,.5);right:calc(env(safe-area-inset-right) + 118px);bottom:calc(env(safe-area-inset-bottom) + 246px)}
+#adsBtn small{font-size:9px;margin-top:1px}#adsBtn.on{background:rgba(255,183,3,.85);color:#24305e}
+#relBtn{width:44px;height:44px;font-size:18px;background:rgba(36,48,94,.5);right:calc(env(safe-area-inset-right) + 198px);bottom:calc(env(safe-area-inset-bottom) + 166px)}
+#healBtn{width:50px;height:50px;font-size:21px;background:rgba(36,94,60,.55);right:calc(env(safe-area-inset-right) + 194px);bottom:calc(env(safe-area-inset-bottom) + 222px)}
+#healBtn small{position:absolute;bottom:-13px;font-size:10px;background:rgba(20,26,54,.8);border-radius:6px;padding:1px 4px}#healBtn.on{background:rgba(42,157,143,.9)}
+#healWheel{pointer-events:auto;position:absolute;right:calc(env(safe-area-inset-right) + 252px);bottom:calc(env(safe-area-inset-bottom) + 190px);display:flex;flex-direction:column;gap:5px;background:rgba(20,26,54,.82);border-radius:14px;padding:7px;border:2px solid rgba(255,255,255,.35)}
+#healWheel button{position:static;width:auto;height:auto;border-radius:10px;border:0;background:#33407a;font-size:13px;padding:7px 10px;flex-direction:row;gap:6px;justify-content:flex-start}#healWheel button:disabled{opacity:.4}
+#gunBar{pointer-events:auto;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 52px);display:flex;gap:6px}
+#gunBar .gs{position:relative;min-width:86px;border-radius:12px;border:2px solid rgba(255,255,255,.35);background:rgba(20,26,54,.66);color:#fff;font:800 12px inherit;font-family:inherit;padding:4px 8px 3px;text-align:center;line-height:1.25}
+#gunBar .gs.on{border-color:#F4D35E;background:rgba(36,48,94,.85)}#gunBar .gs b{display:block;font-size:15px;font-variant-numeric:tabular-nums}#gunBar .gs.low b{color:#ff9e9e}
+#gunBar .gs i{position:absolute;top:-9px;left:6px;font-style:normal;font-size:10px;background:#24305e;border:1px solid rgba(255,255,255,.4);border-radius:6px;padding:0 4px}
+#hpBox{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 104px);display:flex;gap:6px;align-items:center;pointer-events:none}
+#hpBox .bars{width:min(46vw,230px)}#hpBox .hp{position:relative;height:13px;border-radius:7px;background:rgba(0,0,0,.45);overflow:hidden;border:1.5px solid rgba(255,255,255,.6)}
+#hpBox .hp i{position:absolute;inset:0 auto 0 0;width:100%;background:#F1F1F1;transition:width .15s}#hpBox .hp.low i{background:#FF5A5F}#hpBox .hp.down i{background:#C0392B}
+#hpBox .hp b{position:absolute;inset:0;font-size:10px;color:#24305e;text-align:center;line-height:11px;mix-blend-mode:normal}
+#hpBox .en{height:4px;margin-top:2px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden}#hpBox .en i{display:block;height:100%;width:0;background:#FFB703}
+#hpBox .arm{min-width:30px;font-size:13px;font-weight:900;color:#fff;background:rgba(20,26,54,.66);border-radius:8px;padding:2px 4px;text-align:center}#hpBox .arm.w{color:#ffcf6b}#hpBox .arm.x{opacity:.35}
+#kfeed{position:absolute;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 112px);display:flex;flex-direction:column;gap:3px;align-items:flex-start;pointer-events:none;max-width:44vw}
+#kfeed div{background:rgba(20,26,54,.62);color:#fff;font-size:11px;font-weight:800;border-radius:8px;padding:2px 7px}#kfeed div.me{background:rgba(190,40,40,.75)}#kfeed div.mine{background:rgba(42,120,90,.8)}
+#cbtProg{position:absolute;left:50%;top:58%;transform:translateX(-50%);width:150px;text-align:center;pointer-events:none}#cbtProg i{display:block;height:6px;border-radius:4px;background:#FFD23F;width:0;margin-bottom:3px;box-shadow:0 0 0 2px rgba(0,0,0,.35)}#cbtProg b{color:#fff;font-size:12px;text-shadow:0 1px 3px #000}
+.lb-kit{display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:6px;font-size:12px;font-weight:800;color:#FFE7A8}
+.lb-kit button{border:1px solid rgba(255,215,130,.35);background:rgba(18,22,52,.7);color:#cfd3ef;font:inherit;border-radius:10px;padding:5px 8px}.lb-kit button.on{background:linear-gradient(#FFD36B,#F29B2B);color:#3a1d00}.lb-kit em{font-style:normal;opacity:.8}
+#actBtn.mc{left:50%;right:auto;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 130px)}
+#mbtns.mc{right:calc(env(safe-area-inset-right) + 30px);bottom:calc(env(safe-area-inset-bottom) + 345px)}#mbtns.mc #atkBtn{display:none}
+html.land #actBtn.mc{left:50%;right:auto;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 112px)}
+html.land #mbtns.mc{right:calc(env(safe-area-inset-right) + 104px);bottom:calc(env(safe-area-inset-bottom) + 16px)}
+html.land #fireBtn{right:calc(env(safe-area-inset-right) + 20px);bottom:calc(env(safe-area-inset-bottom) + 100px);width:74px;height:74px;font-size:30px}
+html.land #fireL{bottom:calc(env(safe-area-inset-bottom) + 150px);left:calc(env(safe-area-inset-left) + 14px)}
+html.land #adsBtn{right:calc(env(safe-area-inset-right) + 104px);bottom:calc(env(safe-area-inset-bottom) + 132px);width:50px;height:50px;font-size:20px}
+html.land #relBtn{right:calc(env(safe-area-inset-right) + 108px);bottom:calc(env(safe-area-inset-bottom) + 192px);width:42px;height:42px;font-size:16px}
+html.land #healBtn{right:calc(env(safe-area-inset-right) + 234px);bottom:calc(env(safe-area-inset-bottom) + 22px);width:46px;height:46px;font-size:19px}
+html.land #healWheel{right:calc(env(safe-area-inset-right) + 288px);bottom:calc(env(safe-area-inset-bottom) + 14px)}
+html.land #gunBar{bottom:calc(env(safe-area-inset-bottom) + 40px)}html.land #gunBar .gs{min-width:78px;padding:3px 6px 2px}
+html.land #hpBox{bottom:calc(env(safe-area-inset-bottom) + 84px)}
+html.land #kfeed{top:calc(env(safe-area-inset-top) + 66px);left:calc(env(safe-area-inset-left) + 12px)}
 html.land #jumpBtn{width:70px;height:70px;bottom:calc(env(safe-area-inset-bottom) + 20px);right:calc(env(safe-area-inset-right) + 22px)}
 html.land #mbtns{right:calc(env(safe-area-inset-right) + 104px);bottom:calc(env(safe-area-inset-bottom) + 16px);gap:7px}
 html.land #mbtns button{width:52px;height:52px;font-size:21px}
@@ -400,6 +441,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     </nav>
     <button class="lb-news" id="lbNews"><i id="lbNewsI">☁️</i><span><b id="lbNewsT"></b><small id="lbNewsS"></small></span></button>
     <div class="lb-play">
+      <div class="lb-kit" id="lbKit"><span>🔫 عدّتك:</span><button data-g="m416">🦅 الصقر</button><button data-g="ump">🐝 الزنبور</button><button data-g="kar">🎯 البرنو</button><em>+ الفرد</em></div>
       <div class="lb-mode" id="lbMode"><button data-v="solo">فردي</button><button data-v="duo">ثنائي</button><button data-v="squad">رباعي</button></div>
       <button class="lb-start" id="lbStart"><b>ابدأ</b><small><span id="lbModeTxt">رباعي</span> · 100 لاعب · 40 دقيقة</small></button>
     </div>
@@ -418,7 +460,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     <div class="how-grid">
       <div><i>🪂</i><b>انزل</b><span>تنط من جزيرة السما. دفع خفيف تطير لبعيد، دفع كامل تغطس، وافتح المظلة وين ما تريد.</span></div>
       <div><i>📜</i><b>اجمع العقد</b><span>أبو جاسم يطلب أغراض معيّنة (عادي، نادر، ملحمي، أسطوري). زر «طلباتي» يبيّن شنو ضل ويتتبّعه.</span></div>
-      <div><i>🤼</i><b>اصطدم بلا سلاح</b><span>اضرب وادفع حتى توگّعه ويطيح كيسه، أو اسرق. والأدوات: عصا، مقلاع، شبكة، عجاجة، فخ، منظار، درع.</span></div>
+      <div><i>🔫</i><b>عدّتك</b><span>سلاحين تختارهم باللوبي (الصقر، الزنبور، البرنو) + الفرد، ودرع مستوى 1. اضغط زر الرمي واسحب منه حتى تصوّب، و🔭 للمنظار.</span></div>
+      <div><i>🩸</i><b>الدم</b><span>100 وما يرجع وحده: ضماد وإسعاف وصندوق طبي، والطاقة ترجّعه بهدوء. بالفرق: الوگعة تنزف، وصاحبك ينعشك أو يسحبك ورا ساتر.</span></div>
+      <div><i>🧱</i><b>السواتر</b><span>الطين والطابوق والحجر والجذع توگّف الطلقة. الخشب والقصب تعبرها الطلقة وتنقص، والحشيش والقصب يخبّيك بس ما يحميك.</span></div>
+      <div><i>🛻</i><b>المركبات</b><span>البجي والبيكب والستوتة بالطرق، والمشحوف بالهور، والزورق بالبحر. إلها دم وتنفجر، والسايق ينضرب، والراكب يرمي بالمسدس والرشاشة.</span></div>
       <div><i>🌿</i><b>اكمن</b><span>الحشيش الطويل والصخور جنب طريق القمة تخبّيك — محد يشوفك إلا من قريب.</span></div>
       <div><i>🎆</i><b>أطلق الشعلة</b><span>من الدقيقة 16: كمّلتوا العقد؟ أطلقوا الشعلة الذهبية وأبو جاسم ينزّل السلّة.</span></div>
       <div><i>☁️</i><b>ارجع للسما</b><span>بس 3 فرق ترجع وتقبض. اختاروا: الحامل وحده يصعد والجماعة تحميه، أو كلكم.</span></div>
@@ -430,6 +475,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     <label class="set-row"><span>✏️ اسمك</span><input id="setName" maxlength="18" placeholder="بطل السما" autocomplete="off"></label>
     <div class="set-row"><span>🔊 الصوت</span><button class="tg" id="setSnd"><i></i></button></div>
     <div class="set-row"><span>🎵 الموسيقى</span><button class="tg" id="setMus"><i></i></button></div>
+    <div class="set-row"><span>🎯 رمي تلقائي (لمن المؤشر على عدو، مو للقناص)</span><button class="tg" id="setAuto"><i></i></button></div>
+    <div class="set-row"><span>👈 زر رمي ثاني باليسار</span><button class="tg" id="setFireL"><i></i></button></div>
+    <div class="set-row"><span>🧭 مساعدة التصويب</span><button class="tg" id="setAssist"><i></i></button></div>
+    <div class="set-row"><span>📱 التصويب بالجيروسكوب (تميّل التلفون)</span><button class="tg" id="setGyro"><i></i></button></div>
     <div class="set-row"><span>💾 نسخة احتياطية</span><span class="set-btns"><button class="set-b" id="bkCopy">انسخ الكود</button><button class="set-b" id="bkLoad">رجّع</button></span></div>
     <div class="set-row note" id="bkNote">احتفظ بالكود بمكان آمن (رسالة لنفسك). إذا انمسحت اللعبة ترجّع فلوسك وشخصياتك بيه.</div>
     <div class="set-row note" id="setA2hs" hidden>📲 سفاري يمسح بيانات المواقع اللي ما تنفتح أسبوع. ثبّت اللعبة بالشاشة الرئيسية حتى ما يضيع تقدّمك: زر المشاركة <b>⬆︎</b> ← «إضافة إلى الشاشة الرئيسية».</div>
@@ -482,6 +531,14 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   <div id="mstorm"></div><div id="mrain"></div>
   <div id="mhud" hidden><div class="mtop"><span class="tm" id="mTime">40:00</span><span id="mPhase">☁️</span><span id="mWins">🏆 0/3</span><span class="st" id="mStorm"></span></div><div class="mteam" id="mTeam"></div><div class="mbag" id="mBag"></div></div>
   <div id="mbtns" hidden><button id="atkBtn" aria-label="ضربة">👊</button><button id="toolBtn" aria-label="أداة">➖<small></small></button><button id="toolNext" aria-label="بدّل الأداة">🔄</button></div>
+  <div id="cbt" hidden>
+    <button id="fireBtn" aria-label="رمي"><span id="fireIc">🔫</span></button><button id="fireL" aria-label="رمي" hidden>🔫</button>
+    <button id="adsBtn" aria-label="منظار">🔭<small id="adsTxt"></small></button><button id="relBtn" aria-label="تعبئة">🔄</button>
+    <button id="healBtn" aria-label="علاج">💊<small id="healN"></small></button><div id="healWheel" hidden></div>
+    <div id="gunBar"></div>
+    <div id="hpBox"><span class="arm" id="armH"></span><div class="bars"><div class="hp"><i id="hpFill"></i><b id="hpTxt">100</b></div><div class="en"><i id="enFill"></i></div></div><span class="arm" id="armV"></span></div>
+    <div id="kfeed"></div><div id="cbtProg" hidden><i></i><b></b></div>
+  </div>
   <div id="pingBar" hidden><button data-ping="item">🎒 غرض</button><button data-ping="enemy">⚠️ عدو</button><button data-ping="come">📣 تعالوا</button><button data-ping="guard">🛡️ احموني</button><button id="specBtn" hidden>👁️ تفرّج</button><button id="clipBtn" hidden>🎬 اللقطة</button></div>
   <section id="mres" hidden><div class="mbox"><h2>🏁 نهاية السباق</h2><div class="big" id="mResIcon">🏆</div><div class="rk" id="mResRank"></div><div class="msub" id="mResSub"></div><table id="mResTbl"></table><button class="btn primary big" id="mResAgain">⚔️ جولة ثانية</button><button class="btn" id="mResHome">🏠 الرئيسية</button></div></section>
   <section id="mboard" hidden>

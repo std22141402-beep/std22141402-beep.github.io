@@ -76,7 +76,7 @@ await shot('03-settings');
 await page.tap('#settings [data-back]', { force: true }); await wait(200);
 ok(await G(() => document.getElementById('lbName').textContent === 'أبو حيدر'), '🙋 الاسم يطلع باللوبي');
 await page.tap('#lbHow', { force: true }); await wait(200);
-ok(await G(() => document.querySelectorAll('#howto .how-grid > div').length === 6), '📖 «شلون تلعب»: 6 بطاقات'); await shot('04-howto');
+ok(await G(() => document.querySelectorAll('#howto .how-grid > div').length === 9), '📖 «شلون تلعب»: 9 بطاقات (ويّا عدّتك والدم والسواتر والمركبات)'); await shot('04-howto');
 await page.tap('#howto [data-back]', { force: true }); await wait(200);
 // عرضي
 await page.setViewportSize({ width: 844, height: 390 }); await wait(700);

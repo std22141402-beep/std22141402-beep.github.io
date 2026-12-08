@@ -384,6 +384,17 @@
       howl() { if (ok()) FXS.howl(plain()); }, growl() { if (ok()) FXS.growl(plain()); }, grunt() { if (ok()) FXS.grunt(plain()); }, creak() { if (ok()) FXS.creak(plain()); },
       toll() { if (ok()) FXS.toll(plain()); }, pour() { if (ok()) FXS.pour(plain()); }, hurt() { if (ok()) FXS.hurt(plain()); }, fallW() { if (ok()) FXS.fallW(plain()); },
       click() { if (!ok()) return; plain().voice({ f: 620, f1: 820, dur: 0.06, vol: 0.12, rev: 0 }); },
+      /** 🔫 صوت الرمي حسب السلاح والمسافة (البعيد واطي ومكتوم)، بحد أقصى حتى ما يزحم */
+      gun(id, d = 0) {
+        if (!ok()) return; const now = ac.currentTime; api._gq = (api._gq || []).filter((x) => now - x < 0.25); if (d > 0 && api._gq.length > 5) return; api._gq.push(now);
+        const s = plain(), k = d <= 0 ? 1 : Math.max(0.05, 1 - d / 340), lp = d <= 0 ? 9000 : Math.max(500, 6000 - d * 16);
+        if (id === 'kar') { s.noise({ type: 'lowpass', f: Math.min(lp, 4000), f1: 120, dur: 0.42, vol: 0.42 * k, rev: 0.25 }); s.noise({ type: 'highpass', f: 2600, dur: 0.05, vol: 0.2 * k }); s.voice({ type: 'triangle', f: 95, f1: 40, dur: 0.22, vol: 0.3 * k }); }
+        else if (id === 'pistol') { s.noise({ type: 'bandpass', f: Math.min(lp, 2400), f1: 500, dur: 0.08, vol: 0.28 * k }); s.voice({ type: 'triangle', f: 160, f1: 70, dur: 0.06, vol: 0.18 * k }); }
+        else if (id === 'ump') { s.noise({ type: 'bandpass', f: Math.min(lp, 1500), f1: 320, dur: 0.075, vol: 0.27 * k }); s.voice({ type: 'triangle', f: 120, f1: 55, dur: 0.06, vol: 0.2 * k }); }
+        else { s.noise({ type: 'bandpass', f: Math.min(lp, 2000), f1: 380, dur: 0.085, vol: 0.32 * k }); s.voice({ type: 'triangle', f: 130, f1: 55, dur: 0.07, vol: 0.24 * k }); }
+      },
+      hitm(head) { if (!ok()) return; const s = plain(); s.voice({ type: 'square', f: head ? 2400 : 1500, f1: head ? 1900 : 1200, dur: 0.045, vol: 0.09, rev: 0 }); if (head) s.voice({ type: 'triangle', f: 3200, t: 0.03, dur: 0.12, vol: 0.08 }); },
+      reload() { if (!ok()) return; const s = plain(); s.noise({ type: 'bandpass', f: 1800, dur: 0.04, vol: 0.18 }); s.noise({ type: 'bandpass', f: 1200, t: 0.32, dur: 0.05, vol: 0.2 }); s.voice({ type: 'square', f: 300, f1: 180, t: 0.33, dur: 0.04, vol: 0.06 }); },
       buy() { if (!ok()) return; const s = plain(); [880, 1175, 1568].forEach((f, i) => s.voice({ type: 'square', f, t: i * 0.07, dur: 0.1, vol: 0.07, filter: ['lowpass', 5000] })); },
       // 🚙 البكي: باب، تشغيل، هورن، ضربة
       door() { if (!ok()) return; const s = plain(); s.noise({ type: 'lowpass', f: 900, dur: 0.08, vol: 0.22 }); s.voice({ type: 'square', f: 140, f1: 70, dur: 0.07, vol: 0.12, filter: ['lowpass', 600] }); },
@@ -728,6 +739,10 @@
     if (state === 'world' && e.code === 'KeyX') { keyBrake = true; return; }
     if (state === 'world' && e.code === 'KeyH') { Sfx.horn(true); return; }
     if (state === 'world' && (e.code === 'KeyF' || e.code === 'Enter')) { e.preventDefault(); mtAction(); return; }
+    // 🔫 الكيبورد: G رمي (ضغط)، R تعبئة، V منظار، 1/2/3 الأسلحة، T علاج
+    if (state === 'world' && WD && WD.S.match && !e.repeat) { const MA = matchApi();
+      if (e.code === 'KeyG') { MA.trigger(true); return; } if (e.code === 'KeyR') { MA.reload(); return; } if (e.code === 'KeyV' && WS) { WS.ads = !WS.ads; return; } if (e.code === 'KeyT') { MA.heal(); return; }
+      if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { MA.swap(+e.code.slice(5) - 1); return; } }
     if (e.code === 'ArrowUp' || e.code === 'KeyW') keyU = true;
     else if (e.code === 'ArrowDown' || e.code === 'KeyS') keyD = true;
     else if (e.code === 'ArrowLeft' || e.code === 'KeyA') keyL = true;
@@ -743,6 +758,7 @@
     Sfx.init();
   });
   window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyG' && WD && WD.S.match) WD.match.trigger(false);
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') keyL = false;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') keyR = false;
     if (e.code === 'ArrowUp' || e.code === 'KeyW') keyU = false;
@@ -896,9 +912,9 @@
       return { jx, jy, mag, sneak: false, dyaw, dpitch, kx, ky, hand: keyHand || (WS && WS.hand), brake: keyBrake || !!(WS && WS.brake) };
     }
     if (WS) WS.drvCam = 0;
-    const dyaw = CAMD.dx * 0.0085 + ((keyE ? 1 : 0) - (keyQ ? 1 : 0)) * 1.9 * dt, dpitch = CAMD.dy * 0.006;
-    CAMD.dx = 0; CAMD.dy = 0;
-    return { jx, jy, mag, sneak: keySh, dyaw, dpitch, kx, ky, hand: keyHand || (WS && WS.hand), brake: keyBrake || !!(WS && WS.brake), pose: POSE.p, lean: POSE.lean };
+    const dyaw = CAMD.dx * 0.0085 + ((keyE ? 1 : 0) - (keyQ ? 1 : 0)) * 1.9 * dt + GYRO.yaw, dpitch = CAMD.dy * 0.006 + GYRO.pitch;
+    CAMD.dx = 0; CAMD.dy = 0; GYRO.yaw = 0; GYRO.pitch = 0;
+    return { jx, jy, mag, sneak: keySh, dyaw, dpitch, kx, ky, hand: keyHand || (WS && WS.hand), brake: keyBrake || !!(WS && WS.brake), pose: POSE.p, lean: POSE.lean, ads: !!(WS && WS.ads), autoFire: !!save.autoFire, noAssist: save.assist === false };
   }
   const uparts = [];
   function sparkleAt(x, y, z, colors, kind = 'star', n = 8, spd = 1) {
@@ -1249,10 +1265,120 @@
   const MP = { mode: 'squad', time: 'day', weather: 'clear' }; // ☀️ نهار وصافي دائماً (منو يصعد بالشعاع يقرره اللعب نفسه)
   document.querySelectorAll('#mpick .opts').forEach((g) => g.querySelectorAll('button').forEach((b) => { b.onclick = () => { g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); MP[g.dataset.k] = b.dataset.v; Sfx.click(); }; }));
   function startMatch() {
-    startWorld({ fresh: true, noSky: true, match: { mode: MP.mode, night: false, weather: 'clear', seed: window.__mseed } });
+    startWorld({ fresh: true, noSky: true, match: { mode: MP.mode, night: false, weather: 'clear', seed: window.__mseed, kit: save.kit.slice() } });
   }
-  function showMatchHud(on) { for (const id of ['mhud', 'mbtns', 'pingBar']) $(id).hidden = !on; if (!on) { $('mstorm').style.opacity = 0; $('mrain').style.opacity = 0; } }
+  function showMatchHud(on) { for (const id of ['mhud', 'mbtns', 'pingBar', 'cbt']) $(id).hidden = !on; if (!on) { $('mbtns').classList.remove('mc'); $('actBtn').classList.remove('mc'); if (WS) WS.ads = false; } if (!on) { $('mstorm').style.opacity = 0; $('mrain').style.opacity = 0; } }
   const matchApi = () => WD && WD.S.match ? WD.match : null;
+  // ================================================================ 🔫 القتال: زر الرمي (تسحب منه وتصوّب)، المنظار، التعبئة، العلاج، الأسلحة، والمؤشر والعلامات
+  const CB = { t: 0, hits: [], dirs: [], snd: [], feed: [], flashT: 0, drag: null, wheelT: 0, healHold: null, key: '' };
+  if (!Array.isArray(save.kit) || save.kit.length !== 2) save.kit = ['m416', 'kar'];
+  if (save.assist == null) save.assist = true;
+  const NW = () => self.NattaWorld3D;
+  function pushFeed(ai, bi, wid, head) {
+    const X = WD.match.X, P = X.P, G3 = NW().GUNS, a = ai >= 0 ? P[ai] : null, b = P[bi];
+    const ic = wid === 'bleed' ? '🩸' : wid === 'boom' ? '💥' : wid === 'car' ? '🚗' : wid && G3[wid] ? G3[wid].icon : wid === 'hit' || wid === 'hand' || wid === 'stick' ? '👊' : '💀';
+    const nm = (q) => (q.i === 0 ? 'إنت' : q.name);
+    CB.feed.unshift({ t: CB.t, txt: `${a ? nm(a) + ' ' : ''}${ic}${head ? '🎯' : ''} ${nm(b)}`, cls: bi === 0 ? 'me' : ai === 0 ? 'mine' : '' }); if (CB.feed.length > 5) CB.feed.length = 5;
+    $('kfeed').innerHTML = CB.feed.map((f) => `<div class="${f.cls}">${f.txt}</div>`).join('');
+  }
+  function fireDown(btn, e) {
+    e.preventDefault(); Sfx.init(); const MA = matchApi(); if (!MA || !MA.X) return; const p = MA.X.P[0], G3 = NW().GUNS;
+    if (!p.guns.some((g) => g.mag > 0 || (p.ammo[G3[g.id].ammo] || 0) > 0)) { MA.attack(); return; } // بلا رصاص: لكمة
+    MA.trigger(true); btn.classList.add('on'); try { btn.setPointerCapture(e.pointerId); } catch (err) { /* */ }
+    CB.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, btn };
+  }
+  function fireMove(e) { const d = CB.drag; if (!d || e.pointerId !== d.id) return; CAMD.dx += (e.clientX - d.x) / S; CAMD.dy += (e.clientY - d.y) / S; d.x = e.clientX; d.y = e.clientY; if (WS) WS.usedCam = true; }
+  function fireUp(btn, e) { if (CB.drag && e.pointerId === CB.drag.id) CB.drag = null; const MA = matchApi(); if (MA) MA.trigger(false); btn.classList.remove('on'); }
+  for (const id of ['fireBtn', 'fireL']) { const b = $(id); b.addEventListener('pointerdown', (e) => fireDown(b, e)); b.addEventListener('pointermove', fireMove); ['pointerup', 'pointercancel'].forEach((ev) => b.addEventListener(ev, (e) => fireUp(b, e))); }
+  $('adsBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); if (!WS) return; WS.ads = !WS.ads; Sfx.click(); });
+  $('relBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); const MA = matchApi(); if (MA && !MA.reload()) { const s = MA.slot(), g = MA.gun(); if (s && g && s.mag >= g.mag) toast('🔸 المخزن مليان', 900); else toast('🔸 ماكو رصاص لهالسلاح', 1200); } });
+  $('healBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); CB.healHold = setTimeout(() => { CB.healHold = null; openHealWheel(); }, 380); });
+  ['pointerup', 'pointercancel'].forEach((ev) => $('healBtn').addEventListener(ev, (e) => { e.preventDefault(); if (CB.healHold) { clearTimeout(CB.healHold); CB.healHold = null; const MA = matchApi(); if (!MA) return; const p = MA.X.P[0];
+    if (p.healing) { MA.cancelHeal(); toast('✋ وگّفت العلاج', 900); } else if (!MA.heal()) toast(Object.keys(p.heals).length ? (p.hp >= 100 ? '❤️ دمك كامل' : '💊 هالعلاج ما ينفع هسه (الضماد والإسعاف لحد 75)') : '💊 ماعندك علاج — فتّش الصناديق والأكياس', 1500); } }));
+  function openHealWheel() {
+    const MA = matchApi(); if (!MA) return; const p = MA.X.P[0], H = NW().HEALS, w = $('healWheel');
+    w.innerHTML = Object.keys(H).map((k) => `<button data-h="${k}" ${p.heals[k] && NW().healOK(p, k) ? '' : 'disabled'}>${H[k].icon} ${H[k].name} <b>×${p.heals[k] || 0}</b></button>`).join('');
+    w.hidden = false; CB.wheelT = 4; Sfx.click();
+    w.querySelectorAll('button').forEach((b) => { b.onpointerdown = (e) => { e.preventDefault(); MA.heal(b.dataset.h); w.hidden = true; }; });
+  }
+  $('gunBar').addEventListener('pointerdown', (e) => { const el = e.target.closest('.gs'); if (!el) return; e.preventDefault(); const MA = matchApi(); if (!MA) return; const p = MA.X.P[0], k = +el.dataset.k;
+    if (k === p.cur) { const ids = NW().SCOPE_IDS, cur = p.guns[k].scope, nx = ids[(ids.indexOf(cur) + 1) % ids.length]; MA.setScope(k, nx); toast(`🔭 ${NW().SCOPES[nx].name} على ${NW().GUNS[p.guns[k].id].name}`, 1000); Sfx.click(); }
+    else MA.swap(k); });
+  /** حالة القتال بالواجهة: الأزرار، الأسلحة، الدم والدرع، والتقدّم (تعبئة/علاج/إنعاش) */
+  function updateCombatHud(dt) {
+    const MA = matchApi(); if (!MA || !MA.X) return; const X = MA.X, p = X.P[0], S3 = WD.S, h = S3.hero, G3 = NW().GUNS, A3 = NW().AMMO;
+    CB.t += dt; CB.flashT = Math.max(0, CB.flashT - dt);
+    const inGame = !X.over && p.mode !== 'sky' && p.mode !== 'out' && p.mode !== 'won' && h.mode !== 'sky';
+    $('cbt').hidden = !inGame; if (!inGame) { if (WS.ads) WS.ads = false; return; }
+    const armed = !!S3.armed, show = (id, on) => { const el = $(id); if (el.hidden === on) el.hidden = !on; };
+    if (!armed && WS.ads) WS.ads = false;
+    show('fireBtn', armed); show('fireL', armed && !!save.fireL); show('adsBtn', armed); show('relBtn', armed); show('healBtn', p.mode !== 'down'); show('gunBar', p.mode !== 'down');
+    $('mbtns').classList.add('mc'); $('actBtn').classList.add('mc');
+    const g = p.guns[p.cur], W = G3[g.id], res = p.ammo[W.ammo] || 0;
+    $('fireBtn').classList.toggle('empty', g.mag <= 0 && res <= 0); if ($('fireIc').textContent !== W.icon) $('fireIc').textContent = W.icon;
+    $('adsBtn').classList.toggle('on', !!WS.ads); { const t = NW().SCOPES[g.scope].name; if ($('adsTxt').textContent !== t) $('adsTxt').textContent = t; }
+    const key = p.guns.map((q, k) => `${q.id}${q.mag}/${p.ammo[G3[q.id].ammo] || 0}${q.scope}${k === p.cur ? '*' : ''}`).join('|');
+    if (key !== CB.key) { CB.key = key; $('gunBar').innerHTML = p.guns.map((q, k) => { const w = G3[q.id], r = p.ammo[w.ammo] || 0; return `<div class="gs${k === p.cur ? ' on' : ''}${q.mag <= Math.ceil(w.mag * 0.2) ? ' low' : ''}" data-k="${k}"><i>${NW().SCOPES[q.scope].name}</i>${w.icon} ${w.name}<b>${q.mag} / ${r}</b></div>`; }).join(''); }
+    const down = p.mode === 'down', hp = down ? Math.max(0, p.bleed) : p.hp;
+    $('hpFill').style.width = `${Math.max(0, Math.min(100, hp))}%`; const hb = $('hpFill').parentElement; hb.classList.toggle('low', !down && hp < 35); hb.classList.toggle('down', down);
+    { const t = down ? `🩸 ${Math.ceil(p.bleed / Math.max(p.bleedRate, 0.01))} ث` : `${Math.ceil(hp)}`; if ($('hpTxt').textContent !== t) $('hpTxt').textContent = t; }
+    $('enFill').style.width = `${p.en}%`;
+    for (const [id, a, ic, mx] of [['armH', p.helm, '🪖', 'helm'], ['armV', p.vest, '🦺', 'vest']]) { const el = $(id), t = a ? `${ic}${a.l}` : `${ic}–`; if (el.textContent !== t) el.textContent = t; el.classList.toggle('x', !a); el.classList.toggle('w', !!a && a.d < NW().ARMOR[mx][a.l] * 0.3); }
+    { const n = Object.values(p.heals).reduce((s, v) => s + v, 0), t = `${n}`; if ($('healN').textContent !== t) $('healN').textContent = t; $('healBtn').classList.toggle('on', !!p.healing); }
+    if (CB.wheelT > 0) { CB.wheelT -= dt; if (CB.wheelT <= 0) $('healWheel').hidden = true; }
+    // التقدّم: تعبئة، علاج، إنعاش، أو دا ينعشوك
+    let prog = null;
+    if (p.relT > 0) prog = [1 - p.relT / W.reload, `🔄 تعبئة ${W.name}`];
+    else if (p.healing) prog = [p.healing.t / p.healing.dur, `${NW().HEALS[p.healing.id].icon} ${NW().HEALS[p.healing.id].name}`];
+    else if (p.reviving >= 0) prog = [p.revT / NW().BLOOD.REVIVE, `🤝 تنعش ${X.P[p.reviving].name}`];
+    else if (down && X.t - (p.revByT || -9) < 0.3) { const r = X.P.find((q) => q.reviving === 0); if (r) prog = [r.revT / NW().BLOOD.REVIVE, `🤝 ${r.name} دا ينعشك`]; }
+    const pe = $('cbtProg'); if (!prog) { if (!pe.hidden) pe.hidden = true; } else { if (pe.hidden) pe.hidden = false; pe.firstChild.style.width = `${Math.round(Math.max(0, Math.min(1, prog[0])) * 150)}px`; if (pe.lastChild.textContent !== prog[1]) pe.lastChild.textContent = prog[1]; }
+    if (CB.feed.length && CB.t - CB.feed[CB.feed.length - 1].t > 9) { CB.feed.pop(); $('kfeed').innerHTML = CB.feed.map((f) => `<div class="${f.cls}">${f.txt}</div>`).join(''); }
+  }
+  /** المؤشر، علامات الإصابة، اتجاه الضربة، الأصوات المرئية، والمنظار */
+  function drawCombat(t) {
+    const MA = matchApi(); if (!MA || !MA.X) return; const X = MA.X, p = X.P[0], S3 = WD.S, h = S3.hero, cx = LW / 2, cy = viewH / 2, G3 = NW().GUNS;
+    const fov = (WD.camera.fov * Math.PI) / 180, pxA = (a) => (Math.tan(a) / Math.tan(fov / 2)) * (viewH / 2), yaw = WD.cam.yaw;
+    const g = p.guns[p.cur], W = G3[g.id], sc = NW().SCOPES[g.scope];
+    ctx.save();
+    if (S3.armed && S3.ads && WD.view.camFP) { // 🔭 المنظار: دايرة سودة وحواليها، وخطوط التصويب، وعلامات النزول (4× و8×)
+      const r = Math.min(LW, viewH) * 0.46;
+      ctx.fillStyle = '#05070D'; ctx.beginPath(); ctx.rect(-4, -4, LW + 8, viewH + 8); ctx.arc(cx, cy, r, 0, TAU, true); ctx.fill();
+      const gr = ctx.createRadialGradient(cx, cy, r * 0.78, cx, cy, r); gr.addColorStop(0, 'rgba(5,7,13,0)'); gr.addColorStop(1, 'rgba(5,7,13,.8)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(10,10,10,.92)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx - 9, cy); ctx.moveTo(cx + 9, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy - 9); ctx.moveTo(cx, cy + 9); ctx.lineTo(cx, cy + r); ctx.stroke();
+      ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx - r * 0.55, cy); ctx.moveTo(cx + r * 0.55, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy + r * 0.55); ctx.lineTo(cx, cy + r); ctx.stroke();
+      ctx.fillStyle = '#FF3030'; ctx.beginPath(); ctx.arc(cx, cy, 1.8, 0, TAU); ctx.fill();
+      if (sc.marks) { ctx.font = '800 10px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.strokeStyle = 'rgba(10,10,10,.92)'; ctx.fillStyle = 'rgba(10,10,10,.92)'; ctx.lineWidth = 1.4;
+        for (const d of [100, 200, 300, 400]) { const y = cy + pxA(Math.atan(NW().dropAt(W.v, d) / d)); if (y - cy < 3) continue; const w = 14 - d / 50; ctx.beginPath(); ctx.moveTo(cx - w, y); ctx.lineTo(cx + w, y); ctx.stroke(); ctx.fillText(String(d / 100), cx + w + 3, y); } }
+      ctx.strokeStyle = 'rgba(201,161,59,.9)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, r + 2, 0, TAU); ctx.stroke();
+      if (sc.z >= 4) { ctx.font = '900 12px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; // 📍 مسافة العلامة اللي أشّرها صاحبك
+        for (const pg of X.pings || []) { if (X.t - pg.t > 15) continue; const q = WD.project(pg.x, (pg.y || h.y) + 1, pg.z); if (!q.vis) continue; const x = q.x * LW, y = q.y * viewH; if (Math.hypot(x - cx, y - cy) > r - 10) continue; const d = Math.round(Math.hypot(pg.x - h.x, pg.z - h.z));
+          ctx.fillStyle = 'rgba(20,26,54,.75)'; rr(ctx, x - 30, y - 24, 60, 18, 8); ctx.fill(); ctx.fillStyle = '#FFE7A8'; ctx.fillText(`${pg.icon || '📍'} ${d}م`, x, y - 15); } }
+    } else if (S3.armed && !S3.ads && p.mode !== 'down') { // ➕ المؤشر: يكبر ويّا التشتت (الحركة، الطلقات المتتالية)
+      const mv = (h.speed || 0) > 3 ? 2.2 : (h.speed || 0) > 0.5 ? 1.4 : 1, pk = h.pose === 'crouch' ? 0.8 : h.pose === 'prone' ? 0.6 : 1, cone = W.hip * mv * pk + p.spray * W.bloom;
+      const r = Math.max(6, pxA(cone)) + (CB.flashT > 0 ? 2 : 0), L = 7; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 2;
+      ctx.beginPath(); ctx.moveTo(cx - r - L, cy); ctx.lineTo(cx - r, cy); ctx.moveTo(cx + r, cy); ctx.lineTo(cx + r + L, cy); ctx.moveTo(cx, cy - r - L); ctx.lineTo(cx, cy - r); ctx.moveTo(cx, cy + r); ctx.lineTo(cx, cy + r + L); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 1.4, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+    } else if (S3.armed && S3.ads) { ctx.fillStyle = sc.dot ? '#FF2A2A' : '#FFFFFF'; ctx.shadowColor = sc.dot ? 'rgba(255,0,0,.8)' : 'rgba(0,0,0,.6)'; ctx.shadowBlur = 6; ctx.beginPath(); ctx.arc(cx, cy, sc.dot ? 3 : 2.2, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+      if (!sc.dot) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx - 5, cy); ctx.moveTo(cx + 5, cy); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx, cy + 5); ctx.lineTo(cx, cy + 14); ctx.stroke(); } }
+    // ✖️ علامات الإصابة: بيضة للجسم، حمرة للراس، وكبيرة للوگعة/الطرد
+    CB.hits = CB.hits.filter((q) => CB.t - q.t < (q.big ? 0.6 : 0.3));
+    for (const q of CB.hits) { const k = 1 - (CB.t - q.t) / (q.big ? 0.6 : 0.3), s = q.big ? 14 : 9, o = q.big ? 6 : 4; ctx.globalAlpha = k; ctx.strokeStyle = q.kill ? '#FF3B3B' : q.big ? '#FF9A3A' : q.head ? '#FF4D4D' : q.down ? '#C8C8C8' : '#FFFFFF'; ctx.lineWidth = q.big ? 3.2 : 2.4;
+      ctx.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.moveTo(cx + a * o, cy + b * o); ctx.lineTo(cx + a * (o + s), cy + b * (o + s)); } ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    // 🔴 اتجاه الضربة اللي تجيك
+    CB.dirs = CB.dirs.filter((q) => CB.t - q.t < 1.4); const R0 = Math.min(LW, viewH) * 0.2;
+    for (const q of CB.dirs) { const dx = q.x - h.x, dz = q.z - h.z, f = dx * Math.cos(yaw) + dz * Math.sin(yaw), rgt = -dx * Math.sin(yaw) + dz * Math.cos(yaw), a = Math.atan2(rgt, f), k = 1 - (CB.t - q.t) / 1.4;
+      ctx.strokeStyle = `rgba(255,40,40,${0.85 * k})`; ctx.lineWidth = 6 + q.k * 5; ctx.beginPath(); ctx.arc(cx, cy, R0, a - Math.PI / 2 - 0.32, a - Math.PI / 2 + 0.32); ctx.stroke(); }
+    // 👣💥🚗 الأصوات المرئية (ضمن 80 م): على حافة الشاشة باتجاهها
+    CB.snd = CB.snd.filter((q) => CB.t - q.t < 1.3); const marks = CB.snd.map((q) => ({ x: q.x, z: q.z, ic: '💥', k: 1 - (CB.t - q.t) / 1.3 }));
+    for (const q of X.P) { if (q.team === 0 || q.mode !== 'walk' || (q.speed || 0) < 3.2) continue; const d = Math.hypot(q.x - h.x, q.z - h.z); if (d < 40 && d > 3) marks.push({ x: q.x, z: q.z, ic: '👣', k: 0.8 * (1 - d / 40) + 0.2 }); }
+    for (const c of X.cars) { if (c.dead || c.linked || c.driver < 0 || Math.abs(c.v) < 2 || X.P[c.driver].team === 0) continue; const d = Math.hypot(c.x - h.x, c.z - h.z); if (d < NW().MT.HEAR) marks.push({ x: c.x, z: c.z, ic: c.kind === 'boat' ? '🚤' : '🚗', k: 1 - d / 100 }); }
+    if (marks.length) { const Rx = LW * 0.44, Ry = viewH * 0.4; ctx.font = '20px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const m of marks.slice(0, 10)) { const dx = m.x - h.x, dz = m.z - h.z, f = dx * Math.cos(yaw) + dz * Math.sin(yaw), rgt = -dx * Math.sin(yaw) + dz * Math.cos(yaw), a = Math.atan2(rgt, f); ctx.globalAlpha = Math.max(0.25, Math.min(1, m.k)); ctx.fillText(m.ic, cx + Math.sin(a) * Rx, cy - Math.cos(a) * Ry); }
+      ctx.globalAlpha = 1; }
+    ctx.restore();
+  }
   $('atkBtn').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA) MA.attack(); };
   $('toolBtn').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA && !MA.useTool()) { const p = MA.X.P[0]; if (!p.tools.length) toast('🧰 ماعندك أدوات — دوّر على الصناديق الحمرة', 1800); } };
   $('toolNext').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA) { MA.nextTool(); Sfx.click(); } };
@@ -1288,9 +1414,36 @@
     const S3 = WD.S, h = S3.hero, MA = WD.match, X = MA.X, P = X && X.P, me = 0;
     switch (type) {
       case 'mAnn': { const [ic, tx, kind] = a; if (kind === 'gold' || kind === 'red') { Sfx.mission(); banner(ic, tx.length > 46 ? tx.slice(0, 44) + '…' : tx, tx.length > 46 ? tx.slice(44) : '', kind === 'red' ? '' : 'gold', 3400); } else toast(`${ic} ${tx}`, 3000); break; }
-      case 'mHit': if (a[1] === me) { shake = 0.22; WS.hurtT = 0.4; Sfx.thud(); } else if (a[0] === me) { Sfx.thud(); const q = P[a[1]]; sparkleAt(q.x, q.y + 1.3, q.z, ['#FFFFFF', '#FFD23F'], 'star', 6, 1.2); } break;
       case 'mSwing': if (a[0] === me) Sfx.whoosh(); break;
-      case 'mDown': if (a[0] === me) banner('😵', 'وگعت!', a[2] ? 'طاحت أغراض منك 🎒 — زميلك يگدر يگومك' : 'زميلك يگدر يگومك', '', 2600); else if (a[1] === me) { toast(`💥 وگّعت ${P[a[0]].name}! ${a[2] ? 'طاح منه كيس 🎒' : ''}`, 2200); Sfx.mission(); } break;
+      // 🔫 القتال
+      case 'mFire': { const [i, wid, x, y, z] = a; if (i === me) { Sfx.gun(wid, 0); CB.flashT = 0.06; break; } const d = Math.hypot(x - h.x, z - h.z); if (d < 340) Sfx.gun(wid, d); if (d < self.NattaWorld3D.MT.HEAR && P[i].team !== 0) CB.snd.push({ x, z, k: 'shot', t: CB.t }); break; }
+      case 'mDmg': { const [ai, bi, amt, reg, kind, down, broke, ax, az] = a;
+        if (ai === me && bi !== me) { CB.hits.push({ t: CB.t, head: reg === 'head', down: !!down, big: false }); Sfx.hitm(reg === 'head'); if (broke) toast(broke === 'helm' ? '🪖 كسرت خوذته!' : '🦺 كسرت سترته!', 1200); }
+        if (bi === me) { WS.hurtT = Math.min(0.7, 0.18 + amt / 90); shake = Math.min(0.35, amt / 120); if (ai >= 0 && ai !== me) CB.dirs.push({ x: ax, z: az, t: CB.t, k: Math.min(1, amt / 40) }); if (amt > 2) Sfx.hurt(); if (broke) toast(broke === 'helm' ? '🪖 انكسرت خوذتك!' : '🦺 انكسرت سترتك!', 1600); }
+        break; }
+      case 'mDown': { const [bi, ai, wid, head] = a;
+        if (bi === me) { banner('😵', 'وگعت!', 'تنزف… ازحف ورا ساتر، وصاحبك ينعشك', '', 2600); POSE.p = 'stand'; }
+        else if (ai === me) { CB.hits.push({ t: CB.t, head: !!head, down: false, big: true }); toast(`💥 وگّعت ${P[bi].name}${head ? ' (راسية)' : ''}!`, 1800); Sfx.mission(); }
+        else if (P[bi].team === 0) toast(`😵 ${P[bi].name} وگع! أنعشه`, 2200);
+        break; }
+      case 'mOut': { const [bi, ai, wid, head] = a; pushFeed(ai, bi, wid, head);
+        if (ai === me && bi !== me) { CB.hits.push({ t: CB.t, head: !!head, down: false, big: true, kill: true }); toast(`💀 طردت ${P[bi].name}! +20 ⚡ طاقة`, 2000); Sfx.mission(); }
+        break; }
+      case 'mReload': Sfx.reload(); break;
+      case 'mSwap': Sfx.click(); break;
+      case 'mNoAmmo': toast('🔸 خلص رصاص هالسلاح — بدّل أو فتّش الصناديق', 1600); break;
+      case 'mHealStart': toast(`${self.NattaWorld3D.HEALS[a[0]].icon} دا تتعالج… (${self.NattaWorld3D.HEALS[a[0]].t} ث)`, 1200); break;
+      case 'mHealed': if (a[0] === me) { Sfx.revive(); toast(`${self.NattaWorld3D.HEALS[a[1]].icon} تمام`, 900); } break;
+      case 'mReviveStart': toast(`🤝 دا تنعش ${P[a[0]].name}… لا تتحرك (6 ث)`, 1600); break;
+      case 'mReviveStop': toast('✋ انقطع الإنعاش', 1000); break;
+      case 'mRevived': if (a[0] === me) banner('💪', 'قمت!', `${P[a[1]].name} أنعشك — تعالج بسرعة`, 'gold', 2200); else if (a[1] === me) { toast(`🤝 أنعشت ${P[a[0]].name}!`, 1600); Sfx.revive(); } else if (P[a[0]].team === 0) toast(`💪 ${P[a[0]].name} قام`, 1400); break;
+      case 'mDrag': toast(`🫳 دا تسحب ${P[a[0]].name} — وصّله لساتر وأنعشه`, 1800); break;
+      case 'mLoot': toast(`🎁 ${a[0]}`, 1800); Sfx.coin(); break;
+      case 'mCarFire': if (X.cars[a[0]] && (X.cars[a[0]].linked || X.cars[a[0]].pass.includes(0))) banner('🔥', 'السيارة دا تحترگ!', 'انزل بسرعة قبل لا تنفجر', '', 2200); break;
+      case 'mBoom': { const d = Math.hypot(a[0] - h.x, a[2] - h.z); if (d < 400) { Sfx.boom(Math.max(0.3, 1 - d / 400)); if (d < 60) shake = Math.max(shake, 0.4 * (1 - d / 60)); } break; }
+      case 'mCarBoard': toast(`🚗 ${P[a[0]].name} ركب وياك`, 1400); break;
+      case 'mRide': toast('🚗 ركبت — ترمي بالمسدس والرشاشة بس، والسايق ما يرمي', 2000); break;
+      case 'mUnride': break;
       case 'mWin': if (a[0] === 0) celebrate(a[1]); else { Sfx.mission(); } break;
       case 'mEnd': setTimeout(showMatchResults, 2600); break;
       case 'mFlare': Sfx.whoosh(); if (a[0] === 0) banner('🎆', 'أطلقتوا الشعلة الذهبية!', 'الجزيرة جاية — احموا الحامل', 'gold', 3200); break;
@@ -1343,6 +1496,7 @@
     const tid = p.tools[p.tool], tb = tid ? TL[tid].icon : '➖'; if (WS.mTool !== tb + p.tools.length) { WS.mTool = tb + p.tools.length; $('toolBtn').innerHTML = `${tb}<small>${p.tools.length ? (p.tool + 1) + '/' + p.tools.length : ''}</small>`; }
     $('atkBtn').textContent = p.tools.includes('stick') ? '🪵' : '👊';
     const canFight = p.mode === 'walk' || p.mode === 'rope'; $('mbtns').hidden = !canFight;
+    updateCombatHud(dt);
     const spec = T.won || p.mode === 'out' || X.over; $('specBtn').hidden = !spec;
     if (spec && WS.spec != null && WS.spec >= 0) { const list = X.P.filter((q) => q.bot && (q.mode === 'walk' || q.mode === 'rope' || q.mode === 'glide' || q.mode === 'drive')); const q = list.sort((a, b) => (a.team === 0 ? -1 : 0) - (b.team === 0 ? -1 : 0))[WS.spec % Math.max(1, list.length)]; if (q) { WD.S.focus = { t: 0.5, x: q.x, z: q.z, y: q.y, dist: 10 / 0.85, yaw: (WD.S.focus && WD.S.focus.yaw) || q.face + Math.PI }; if (WS.specName !== q.name) { WS.specName = q.name; toast(`👁️ تتفرّج على ${q.name}${q.team === 0 ? ' (زميلك)' : ''}`, 1600); } } }
     if (WS.fireworks > 0) { WS.fireworks -= dt; WS.fwT = (WS.fwT || 0) - dt; if (WS.fwT <= 0) { WS.fwT = 0.35; const hh = WD.S.hero, a = Math.random() * 6.28, r = 6 + Math.random() * 14; sparkleAt(hh.x + Math.cos(a) * r, hh.y + 8 + Math.random() * 10, hh.z + Math.sin(a) * r, [['#FFD23F', '#FF5A5F'], ['#4CC9F0', '#F72585'], ['#B5E48C', '#FFFFFF']][Math.floor(Math.random() * 3)], 'star', 22, 2.2); Sfx.coin(); } }
@@ -1691,7 +1845,9 @@
     if (S3.scope) drawScopeMask();
     drawUParts();
     const live = state === 'world' && !S3.scope && !m.mapOpen && !m.shopOpen && !m.boardOpen && ['walk', 'glide', 'fish', 'climb', 'drive'].includes(h.mode);
-    if (live) { if (h.mode === 'walk') drawThreats(t); drawCompass(); drawMinimap(); drawStatus(); drawAltitude(); drawJoystick(t, m); if (h.mode === 'drive') { drawSpeedo(S3.car); drawLap(S3.lap, 1 / 60); } }
+    const liveM = live || (state === 'world' && S3.match && !m.mapOpen && ['down', 'ride', 'boat'].includes(h.mode));
+    if (liveM) { if (h.mode === 'walk') drawThreats(t); drawCompass(); drawMinimap(); if (!S3.match) drawStatus(); drawAltitude(); drawJoystick(t, m); if (h.mode === 'drive') { drawSpeedo(S3.car); drawLap(S3.lap, 1 / 60); } }
+    if (S3.match && state === 'world' && !m.mapOpen) drawCombat(t);
     if (m.hurtT > 0) { ctx.fillStyle = `rgba(255,30,30,${m.hurtT * 0.45})`; ctx.fillRect(-4, -4, LW + 8, viewH + 8); }
     if (m.fade > 0) { ctx.fillStyle = `rgba(${m.fadeCol},${m.fade})`; ctx.fillRect(-4, -4, LW + 8, viewH + 8); }
   }
@@ -1735,6 +1891,8 @@
     $('lbModeTxt').textContent = { solo: 'فردي · 100 فريق', duo: 'ثنائي · 50 فريق', squad: 'رباعي · 25 فريق' }[MP.mode];
     $('a2hs').hidden = !(isIOS && !standalone && !save.a2hs);
     $('setA2hs').hidden = !(isIOS && !standalone);
+    $('setGyro').classList.toggle('on', !!save.gyro); $('setAuto').classList.toggle('on', !!save.autoFire); $('setFireL').classList.toggle('on', !!save.fireL); $('setAssist').classList.toggle('on', save.assist !== false);
+    document.querySelectorAll('#lbKit button').forEach((b) => b.classList.toggle('on', save.kit.includes(b.dataset.g)));
     $('setSnd').classList.toggle('on', !!save.sound); $('setMus').classList.toggle('on', !!(save.music && save.sound)); $('setName').value = save.name || '';
     setNews();
   }
@@ -1780,6 +1938,17 @@
   setInterval(() => { if (state === 'lobby') { newsI++; setNews(); } }, 7000);
   document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => { Sfx.click(); show('lobby'); refreshLobby(); }; });
   $('setSnd').onclick = () => { Sfx.init(); save.sound = !save.sound; persist(); refreshLobby(); Sfx.click(); };
+  $('setAuto').onclick = () => { save.autoFire = !save.autoFire; persist(); refreshLobby(); Sfx.click(); };
+  $('setFireL').onclick = () => { save.fireL = !save.fireL; persist(); refreshLobby(); Sfx.click(); };
+  $('setAssist').onclick = () => { save.assist = save.assist === false; persist(); refreshLobby(); Sfx.click(); };
+  $('setGyro').onclick = () => { const on = !save.gyro; const done = (ok) => { save.gyro = on && ok; persist(); refreshLobby(); Sfx.click(); if (on && !ok) toast('📱 الجهاز ما سمح بالجيروسكوب', 1800); };
+    if (on && window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().then((r) => done(r === 'granted')).catch(() => done(false)); else done(true); };
+  /** 📱 الجيروسكوب: لمن تكون مسلّح، تمييل التلفون يلف الكاميرا (حسب اتجاه الشاشة) */
+  const GYRO = { yaw: 0, pitch: 0 };
+  window.addEventListener('devicemotion', (e) => { if (!save.gyro || !WD || !WD.S.armed) return; const r = e.rotationRate; if (!r) return; const dt = Math.min(0.05, (e.interval || 16) / (e.interval > 1 ? 1000 : 1)), ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0, k = Math.PI / 180;
+    const a = r.alpha || 0, b = r.beta || 0, g = r.gamma || 0; let yaw, pitch; if (ang === 90) { yaw = b; pitch = -g; } else if (ang === -90 || ang === 270) { yaw = -b; pitch = g; } else { yaw = -g; pitch = -b; }
+    GYRO.yaw += yaw * k * dt * (WD.S.ads ? 0.6 : 1); GYRO.pitch += pitch * k * dt * (WD.S.ads ? 0.6 : 1); void a; });
+  document.querySelectorAll('#lbKit button').forEach((b) => { b.onclick = () => { const g = b.dataset.g; if (save.kit.includes(g)) { Sfx.click(); return; } save.kit = [save.kit[1], g]; persist(); refreshLobby(); Sfx.click(); toast(`🔫 عدّتك: ${save.kit.map((k) => NW() ? NW().GUNS[k].name : k).join(' + ')} + الفرد`, 1400); }; });
   $('setMus').onclick = () => { Sfx.init(); save.music = !save.music; if (save.music) save.sound = true; persist(); refreshLobby(); Sfx.click(); };
   $('setName').addEventListener('change', () => { save.name = $('setName').value.trim().slice(0, 18); persist(); refreshLobby(); });
   $('a2hsX').onclick = () => { save.a2hs = true; persist(); refreshLobby(); };

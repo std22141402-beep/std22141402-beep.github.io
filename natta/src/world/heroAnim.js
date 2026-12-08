@@ -44,11 +44,24 @@ export function createHeroAnimator() {
     const faceRate = st.lastFace == null ? 0 : angDiff(st.lastFace, e.face) / Math.max(dt, 1e-3); st.lastFace = e.face;
     st.turn = damp(st.turn, clamp(faceRate, -4, 4), 6, dt);
     let rk = 0;
-    if (e.mode === 'faint' || e.mode === 'down') {
+    if (e.mode === 'down') { // 😵 واگع: على بطنه يزحف (الإيدين تسحب لقدّام والرجلين تدفع)
+      const a = Math.sin(e.hopPh || 0) * ((e.speed || 0) > 0.15 ? 0.45 : 0.05);
+      setArm('L', 2.15 + a, 0.38, 0.95 - a * 0.6); setArm('R', 2.15 - a, 0.38, 0.95 + a * 0.6);
+      setLeg('L', 0.08 - a * 0.5, 0.45 + a * 0.6, 0.35, 0.12); setLeg('R', 0.08 + a * 0.5, 0.45 - a * 0.6, 0.35, 0.12); T.nx = -0.7; T.py = BODY.hip;
+      return;
+    }
+    if (e.mode === 'faint') {
       const k = Math.min(1, e.faintT * 2.6);
       T.bx = -1.47 * k; T.by = -0.86 * k; T.sx = 0.05; T.nx = 0.15 * k;
       setLeg('L', 0.05, 0.15, 0.1, 0.16); setLeg('R', 0.0, 0.25, 0.1, 0.12);
       setArm('L', 0.2, 1.15 * k + 0.1, 0.3); setArm('R', 0.1, 0.9 * k + 0.1, 0.5);
+      return;
+    }
+    if (e.mode === 'ride' || e.mode === 'boat') { // 🚗 راكب (أو بالزورق): كاعد، ورجلينه لقدّام، وإيدينه للسلاح أو على ركبه
+      const yl = setLeg('L', 1.45, 0.3, 0.85, 0.1), yr = setLeg('R', 1.4, 0.36, 0.8, 0.13); T.py = Math.min(Math.max(yl, yr), 0.29); T.sx = -0.12; T.nx = 0.1;
+      if (e.gun) { const ap = clamp(e.aimP || 0, -1.1, 1.1); setArm('R', 0.5 + ap * 0.9, 0.34, 1.6, 0.12); setArm('L', 1.12 + ap * 0.9, -0.46, 0.5, -0.1); T.sx += -ap * 0.16; }
+      else if (e.mode === 'boat') { const f = Math.sin(t * 2.2) * 0.25; setArm('L', 0.9 + f, -0.2, 0.9); setArm('R', 0.9 - f, -0.2, 0.9); }
+      else { setArm('L', 0.35, 0.12, 0.9); setArm('R', 0.35, 0.12, 0.9); }
       return;
     }
     if (e.mode === 'drive' || e.mode === 'getin' || e.mode === 'getout') { // 🚙 كاعد بالبكي: رجلين لقدّام على الدواسات، ظهر مايل للمسند، وإيدين على الدركسون
@@ -138,6 +151,11 @@ export function createHeroAnimator() {
       setArm(s, fl, lerp(0.09, 0.13, rk) + idle * 0.02, lerp(0.2 + 0.32 * Math.max(0, sw), 1.5 + 0.35 * sw, rk) + sn * 0.5 + stun * 1.6 + idle * 0.08, 0);
     }
     if (S.vq && S.vq.caught && !S.vq.delivered) setArm('R', -0.12 + T.Rsx * 0.25, 0.14, 0.5); // ماسك حبل الغزال
+    if (e.gun && !e.swim) { // 🔫 ماسك السلاح: اليمين على القبضة واليسار تسند السبطانة، ويرتفعون ويّا التصويب (والمنظار يرفعه للعين)
+      const ap = clamp(e.aimP || 0, -1.1, 1.1), ads = e.ads ? 1 : 0, pis = e.gunCls === 'pistol', sn2 = sn ? 0.1 : 0;
+      setArm('R', 0.5 + ap * 0.9 + ads * 0.35 + sn2, 0.34, pis ? 1.1 - ads * 0.5 : 1.6 - ads * 0.25, 0.12);
+      setArm('L', pis ? 0.75 + ap * 0.9 + ads * 0.45 : 1.12 + ap * 0.9 + ads * 0.3, -0.46, pis ? 1.25 : 0.5, -0.1);
+      T.sx += -ap * 0.16; T.sy += 0.08; }
     // الراس: يثبت ويباوع (على أبو جاسم، الغزال، اللوحة، أو يتلفت إذا واكف)
     st.lookT -= dt;
     let ly = 0;

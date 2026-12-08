@@ -18,6 +18,8 @@ import { createMountainView } from './viewMountain.js';
 import { createOrdersView } from './viewOrders.js';
 import { createMatchView } from './viewMatch.js';
 import { createHeroAnimator } from './heroAnim.js';
+import { makeGun, makeVehicle } from './kitModels.js';
+import { GUNS, SCOPES } from './combat.js';
 import { makeBuggy } from './buggyModel.js';
 import { HARD, BUGGY } from './vehicle.js';
 
@@ -333,11 +335,19 @@ export function createView(cfg, G, sim) {
   const DUSTC = { dune: '#E3CC98', track: '#D2B883', sand: '#DCC79C', grass: '#A9A07A', forest: '#8F8466', trail: '#C2A985', path: '#C2A985', rock: '#B5ADA0', water: '#E8F4FF', plaza: '#C9C4BA', mud: '#5A4330' };
   function spawnDust(x, y, z, kind, k, vx, vz) { const d = dust[dustI++ % dust.length]; d.sp.visible = true; d.sp.material.color.set(DUSTC[kind] || '#C2A985'); d.sp.position.set(x, y, z); d.t = 0; d.life = 1.1 + Math.random() * 1.5 * k; d.vx = vx * 0.12 + (Math.random() - 0.5) * 1.8; d.vz = vz * 0.12 + (Math.random() - 0.5) * 1.8; d.vy = 0.5 + Math.random() * 1.2; d.s0 = 0.55 + k * 1.05; d.a0 = kind === 'water' ? 0.75 : kind === 'mud' ? 0.8 : 0.32 + 0.26 * k; d.mud = kind === 'mud'; if (d.mud) { d.vy = 1.2 + Math.random() * 2.2; d.life *= 0.45; d.s0 *= 0.5; } } // الطين: كتل غامجة تطير وتنزل بسرعة // الغبار يعلگ بالهوا وتسحبه السيارة شوية وراها، فيطلع عمود ورا البكي
   const _sw = new Vector3();
+  // 🛻 سيارتك إذا بيكب أو ستوتة، و🛶 زورقك/مشحوفك
+  const myV = {}; const getMyV = (k) => myV[k] || (myV[k] = (() => { const v = makeVehicle(k, 1); scene.add(v.root); return v; })());
+  function animateMine(t, dt) {
+    for (const k in myV) myV[k].root.visible = false;
+    const B = S.boat; if (B) { const v = getMyV(B.kind); v.root.visible = true; v.update({ x: B.x, y: B.y - 0.05, z: B.z, yaw: B.yaw, pitch: B.rock, roll: 0, v: B.v }, t, dt); }
+    const car = S.car; if (car && !car.hidden && car.vk && car.vk !== 'buggy') { const v = getMyV(car.vk); v.root.visible = true; const ry = car.vk === 'pickup' ? 0.6 : 0.46; v.update({ x: car.x, y: car.y - ry, z: car.z, yaw: car.yaw, pitch: car.pitch, roll: car.roll, v: car.vf }, t, dt); }
+  }
   function animateCar(t, dt) {
     const car = S.car; if (!car) return;
+    animateMine(t, dt);
     const far = (car.x - camera.position.x) ** 2 + (car.z - camera.position.z) ** 2 > 800 * 800;
-    BG.root.visible = !far; if (far) return;
-    BG.update(car, t, dt);
+    BG.root.visible = !far && !car.hidden && (!car.vk || car.vk === 'buggy'); if (far || car.hidden) return;
+    if (BG.root.visible) BG.update(car, t, dt);
     // غبار من التايرات الورا (والرمل يطيّر أكثر)، ورشّ ماي بالمخاضات
     const v = Math.hypot(car.vx, car.vz), k = clamp((v - 2.5) / 14, 0, 1) + clamp(car.slip / 3, 0, 1);
     if (!car.air && (k > 0.05) && !HARD.has(car.kind)) {
@@ -356,6 +366,7 @@ export function createView(cfg, G, sim) {
     if (hero && hero.id === sk.id) return;
     if (hero) for (const o of [hero.root, hero.chute, hero.drop, hero.rope]) scene.remove(o);
     hero = makeHuman(sk, glowTex); scene.add(hero.root, hero.chute, hero.drop, hero.rope); anim.reset();
+    hero.guns = {}; for (const id of Object.keys(GUNS)) { const g = makeGun(id); g.visible = false; g.position.set(-0.11, id === 'pistol' ? 0.3 : 0.24, id === 'pistol' ? 0.36 : 0.2); hero.spine.add(g); hero.guns[id] = g; } // 🔫
   }
   function placeCampVisual() { const c = S.vq.camp; campG.visible = false; campG.position.set(V.x + c.x, V.VF + c.base, V.z + c.z); campG.rotation.y = c.rot; zone.position.set(S.vq.zoneW.x, G.H(S.vq.zoneW.x, S.vq.zoneW.z), S.vq.zoneW.z); mer.root.rotation.y = c.rot; mer.yaw = c.rot; }
   // طيور وفراشات وذرات ضو بالوادي
@@ -372,13 +383,23 @@ export function createView(cfg, G, sim) {
   // ================================================================ الكاميرا (وراك وتلفها بإصبعك، ما تدخل بالجبل ولا بالشجر)
   const HOUSEF = (o) => o.y0 != null;
   const cam = { yaw: 0, pitch: 0.26, dist: 5.6, init: false, tgt: new Vector3(), pos: new Vector3(), look: new Vector3(), scopeYaw: 0, scopePitch: -0.38, effPitch: null, effDist: null };
-  const _ct = new Vector3(), _cp = new Vector3();
+  const _ct = new Vector3(), _cp = new Vector3(); let camFP = false;
+  const _aimD = new Vector3();
+  /** 🎯 خط التصويب: من الكاميرا على مؤشر نص الشاشة (نفس الرسمة الأخيرة) */
+  function aimRay() { if (!cam.init) { const h = S.hero, cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch); return { o: [h.x - cy * 3, h.y + 1.6, h.z - sy * 3], d: [cy * cp, -sp, sy * cp] }; }
+    camera.getWorldDirection(_aimD); return { o: [camera.position.x, camera.position.y, camera.position.z], d: [_aimD.x, _aimD.y, _aimD.z] }; }
   function updateCamera(dt) {
     const h = S.hero; if (!h) return;
     if (S.scope && M.scope && !cam.scopeOn) { cam.scopeOn = true; cam.scopeYaw = M.scope.yaw; cam.scopePitch = -0.12; } if (!S.scope) cam.scopeOn = false;
     if (S.scope) { const sc = M.scope || { x: M.x, y: HS + 1.6, z: M.z }, ex = sc.x, ey = sc.y, ez = sc.z, yaw = cam.scopeYaw, pt = cam.scopePitch; cam.pos.set(ex, ey, ez); cam.tgt.set(ex + Math.cos(yaw) * 100 * Math.cos(pt), ey + Math.sin(pt) * 100, ez + Math.sin(yaw) * 100 * Math.cos(pt)); return; }
+    camFP = false;
+    if (S.ads && S.armed) { const X = S.match && S.match.X, p = X && X.P[0], sc = p ? SCOPES[p.guns[p.cur].scope] || SCOPES['1x'] : SCOPES['1x'];
+      if (sc.fp) { // 🔭 منظار مقرّب: الكاميرا بعينك (منظور أول)
+        camFP = true; const pose = h.mode === 'ride' ? 'sit' : h.pose || 'stand', ey = h.y + (pose === 'prone' ? 0.42 : pose === 'crouch' ? 1.02 : pose === 'sit' ? 1.38 : 1.52), cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+        const ln = h.mode === 'walk' ? (h.lean || 0) * 0.45 : 0; cam.pos.set(h.x - sy * (0.13 + ln) + cy * 0.1, ey, h.z + cy * (0.13 + ln) + sy * 0.1);
+        cam.look.set(cam.pos.x + cy * cp * 100, cam.pos.y - sp * 100, cam.pos.z + sy * cp * 100); cam.tgt.copy(cam.look); cam.effPitch = cam.pitch; cam.effDist = 0.3; return; } }
     const f = S.focus, story = h.mode === 'lift' || h.mode === 'carry' || h.mode === 'zip' || h.mode === 'basket', glide = h.mode === 'glide' || h.mode === 'skyfall', skyG = h.mode === 'glide' && h.skyGlide, onSky = h.mode === 'sky';
-    cam.poseH = damp(cam.poseH ?? 1.42, h.mode === 'walk' && h.pose === 'prone' ? 0.55 : h.mode === 'walk' && h.pose === 'crouch' ? 1.0 : 1.42, 6, dt);
+    cam.poseH = damp(cam.poseH ?? 1.42, (h.mode === 'walk' && h.pose === 'prone') || h.mode === 'down' ? 0.55 : h.mode === 'walk' && h.pose === 'crouch' ? 1.0 : 1.42, 6, dt);
     _ct.set(f && f.x != null ? f.x : h.x, (f && f.y != null ? f.y : h.y) + (skyG ? 2.3 : story || glide ? 0.9 : h.mode === 'zip' ? 1.6 : cam.poseH), f && f.z != null ? f.z : h.z); // نباوع على صدر/كتوف إنسان 1.72 م (ينزل ويّا الانحناء والانبطاح)
     if (h.mode === 'walk' && h.lean && !f) { const ly = cam.yaw; _ct.x += -Math.sin(ly) * h.lean * 0.6; _ct.z += Math.cos(ly) * h.lean * 0.6; } // ↔️ الميلان: الكاميرا تطلّ ويّاك
     // ☁️ فوك الجزيرة العايمة: الكاميرا تمشي ويّاها بالضبط (بلا تأخير ولا رجفة)، والتنعيم بس لحركتك إنت عليها
@@ -391,14 +412,19 @@ export function createView(cfg, G, sim) {
     if (h.mode === 'zip') cam.yaw = dampAngle(cam.yaw, h.face, 1.4, dt); // الكاميرا وراك على الحبل
     const driving = h.mode === 'drive' || h.mode === 'getin' || h.mode === 'getout';
     if (driving) { const car = S.car; if (!(f && f.x != null)) _ct.set(car.x + car.vx * 0.08, car.y + 0.95, car.z + car.vz * 0.08); cam.dragT = (cam.dragT || 0) - dt; if (cam.dragT <= 0 && !f && h.mode === 'drive' && Math.abs(car.vf) > 1.5) cam.yaw = dampAngle(cam.yaw, car.yaw, 1.6 + Math.min(2, Math.abs(car.vf) * 0.08), dt); }
-    const wantDist = f ? f.dist * 0.85 : driving ? 6.2 + Math.min(2.2, Math.abs(S.car.vf) * 0.07) : h.mode === 'carry' ? 11 : h.mode === 'cable' ? 9.5 : h.mode === 'zip' ? 7.2 : story ? 7 : skyG ? 11.5 : glide ? 9 : h.swim ? 5.2 : S.summit ? 5.6 : 4.9;
+    const armed = S.armed && !f && (h.mode === 'walk' || h.mode === 'ride'), adsN = armed && S.ads; // 🔫 مسلّح: الكاميرا فوك الكتف اليمين (المؤشر گدّامك مو عليك)
+    if (armed) _ct.y += adsN ? 0.22 : 0.14;
+    const port = camera.aspect < 1; // (الطولي: الكاميرا أبعد شوية والكتف أقرب حتى ما تطلع من الشاشة)
+    const wantDist = adsN ? (port ? 2.3 : 1.9) : armed ? (h.mode === 'ride' ? 4.4 : port ? 4.1 : 3.4) : f ? f.dist * 0.85 : h.mode === 'boat' ? 7 : driving ? 6.2 + Math.min(2.2, Math.abs(S.car.vf) * 0.07) : h.mode === 'carry' ? 11 : h.mode === 'cable' ? 9.5 : h.mode === 'zip' ? 7.2 : story ? 7 : skyG ? 11.5 : glide ? 9 : h.swim ? 5.2 : S.summit ? 5.6 : 4.9;
     if (!cam.init) { cam.tgt.copy(_ct); cam.dist = wantDist; cam.effPitch = null; cam.effDist = null; cam.init = true; }
     const k = h.mode === 'faint' ? 2 : story ? 6 : driving ? 9 : 14;
     cam.tgt.x = damp(cam.tgt.x, _ct.x, k, dt); cam.tgt.z = damp(cam.tgt.z, _ct.z, k, dt); cam.tgt.y = damp(cam.tgt.y, _ct.y, h.air && !story && !glide ? 6 : 10, dt);
     cam.dist = damp(cam.dist, wantDist, 3, dt);
     // 👀 ترفع راسك (pitch سالب): الكاميرا تنزل لحد الأرض وتقرب شوية، والنظر يصعد للسما مثل إنسان يباوع لفوك
     const lookUp = !story && !driving && !S.focus ? clamp(-cam.pitch, 0, 1) : 0;
-    const sh = lookUp * 0.75; // فوك الكتف: الكاميرا تزيح يمين شوية حتى جسمك ما يسد النظر
+    cam.shK = damp(cam.shK || 0, armed ? (adsN ? (port ? 0.3 : 0.42) : port ? 0.42 : 0.64) : 0, 7, dt);
+    if (h.mode === 'boat' && S.boat) { cam.dragT = (cam.dragT || 0) - dt; if (cam.dragT <= 0) cam.yaw = dampAngle(cam.yaw, S.boat.yaw, 1.4, dt); } // 🛶 الكاميرا ورا الزورق
+    const sh = lookUp * 0.75 + cam.shK; // فوك الكتف: الكاميرا تزيح يمين شوية حتى جسمك ما يسد النظر (والمسلّح دائماً)
     const dir = (dd, pt) => { const hd = dd * (pt < 0 ? Math.max(Math.cos(pt), 0.9) : Math.cos(pt)); _cp.set(cam.tgt.x - Math.cos(cam.yaw) * hd - Math.sin(cam.yaw) * sh, cam.tgt.y + Math.sin(pt) * dd, cam.tgt.z - Math.sin(cam.yaw) * hd + Math.cos(cam.yaw) * sh); if (pt < 0) { const fy = floorAt(_cp.x, _cp.z) + 0.45; if (_cp.y < fy) _cp.y = fy; } return _cp; };
     let bType = '';
     const CEL = !SKYP && h.mode === 'walk' && G.cellarAt ? G.cellarAt(h.x, h.z, h.y) : null; // 🕳️ بالسرداب: الكاميرا تحت سقفه
@@ -437,6 +463,7 @@ export function createView(cfg, G, sim) {
     const pe = cam.effPitch;
     if (pe < 0 && lookUp > 0) { const u = -pe, L = Math.max(2, cam.pos.distanceTo(cam.tgt)), k = smooth(0, 0.35, u); cam.look.set(cam.pos.x + Math.cos(cam.yaw) * Math.cos(u) * L, cam.pos.y + Math.sin(u) * L, cam.pos.z + Math.sin(cam.yaw) * Math.cos(u) * L).lerp(cam.tgt, 1 - k); }
     else cam.look.copy(cam.tgt);
+    if (cam.shK > 0.001) { cam.look.x -= Math.sin(cam.yaw) * cam.shK; cam.look.z += Math.cos(cam.yaw) * cam.shK; } // 🔫 فوك الكتف: النظر يمشي ويّا الكاميرا (المؤشر گدّامك، مو على ظهرك)
   }
   const heading = () => ((cam.yaw * 180) / Math.PI % 360 + 360) % 360;
 
@@ -454,6 +481,10 @@ export function createView(cfg, G, sim) {
     const lookAt = (x, z, r) => { const d = Math.hypot(x - e.x, z - e.z); if (d < r && d > 0.8) { look = Math.PI / 2 - Math.atan2(z - e.z, x - e.x); return true; } return false; };
     if (e.mode === 'walk' && !e.swim) { if (!(S.vq.merW && Math.abs(e.y - M.HS) < 4 && lookAt(S.vq.merW.x, S.vq.merW.z, 9)) && !S.vq.caught) lookAt(sim.gz.x, sim.gz.z, 14); }
     else if (e.mode === 'sky' && e.speed < 1.2) { const p = G.SKY.now(S.t), b = G.SKY.board; lookAt(p.x + b.x, p.z + b.z, 9); } // يباوع للوحة الطلبات
+    { const X = S.match && S.match.X, p = X && X.P[0], g = p && p.guns && (e.mode === 'walk' || e.mode === 'ride') && !e.swim && p.mode !== 'down' ? p.guns[p.cur].id : null; // 🔫 السلاح بإيدك
+      e.gun = g; e.gunCls = g ? GUNS[g].cls : null; e.aimP = -(cam.effPitch != null ? cam.effPitch : cam.pitch) - 0.05; e.ads = !!S.ads;
+      if (h.guns) for (const id in h.guns) { const m = h.guns[id]; m.visible = id === g && !(S.ads && camFP); if (m.visible) m.rotation.x = -clamp(e.aimP, -1.1, 1.1) - h.spine.rotation.x; }
+      if (g && X.t - p.shotT < 0.05 && p.shotT !== h.lastShotT) { h.lastShotT = p.shotT; const m = h.guns[g]; m.updateMatrixWorld(); const v = new Vector3(0, 0.02, g === 'kar' ? 0.76 : g === 'pistol' ? 0.18 : g === 'ump' ? 0.3 : 0.6).applyMatrix4(m.matrixWorld); if (!camFP) MV.flash(v.x, v.y, v.z); } }
     const P = anim.update(h, e, S, t, dt, look);
     if (e.mode === 'drive' || ((e.mode === 'getin' || e.mode === 'getout') && (e.drive || 0) > 0.98)) { // كاعد بالمقعد: يتحرك ويميل ويّا السيارة
       const q = seatPose(_sw); h.root.position.copy(_sw); h.root.quaternion.copy(q); h.turn = heroYaw(e.face);
@@ -461,7 +492,7 @@ export function createView(cfg, G, sim) {
       h.root.position.set(e.x, e.y + P.by, e.z);
       h.turn = dampAngle(h.turn, heroYaw(e.face), e.mode === 'walk' || e.mode === 'sky' ? 11 : e.mode === 'getin' || e.mode === 'getout' ? 9 : 6, dt); h.root.rotation.set(0, h.turn, 0);
       if (e.mode === 'skyfall') { h.root.rotation.order = 'YXZ'; h.root.rotation.x = e.bodyPitch ?? 1.5; h.root.position.y += 0.9; }
-      else { h.prone = damp(h.prone || 0, e.mode === 'walk' && e.pose === 'prone' ? 1 : 0, 7, dt); const ln = e.mode === 'walk' ? e.lean || 0 : 0;
+      else { h.prone = damp(h.prone || 0, (e.mode === 'walk' && e.pose === 'prone') || e.mode === 'down' ? 1 : 0, 7, dt); const ln = e.mode === 'walk' ? e.lean || 0 : 0;
         if (h.prone > 0.01 || Math.abs(ln) > 0.01) { h.root.rotation.order = 'YXZ'; h.root.rotation.x = 1.42 * h.prone; h.root.rotation.z = ln * 0.32; h.root.position.y += 0.16 * h.prone; } // 🛌 منبطح: بطنه للگاع — ↔️ ميلان
         else h.root.rotation.order = 'XYZ'; }
     }
@@ -634,8 +665,10 @@ export function createView(cfg, G, sim) {
       sun.intensity = 2.9 * lerp(1, 0.13, ENV.n) * lerp(1, 0.5, ENV.r) * lerp(1, 0.6, ENV.f); sun.color.copy(ENV.sunDay).lerp(ENV.moon, ENV.n);
       hemi.intensity = lerp(1, 0.38, ENV.n) * lerp(1, 0.8, ENV.r);
       const su = sky.material.uniforms; su.top.value.copy(ENV.sT).lerp(ENV.rT, ENV.r).lerp(ENV.nT, ENV.n); su.mid.value.copy(ENV.sM).lerp(ENV.rM, Math.max(ENV.r, ENV.f * 0.7)).lerp(ENV.nM, ENV.n); su.hor.value.copy(ENV.sH).lerp(ENV.rH, Math.max(ENV.r, ENV.f)).lerp(ENV.nH, ENV.n); }
-    if (fx.scope) fx.scope.visible = !S.scope; const vCar = e.mode === 'drive' ? Math.abs(S.car.vf) : 0; camFov = damp(camFov, S.scope ? 13 : 62 + clamp(vCar - 8, 0, 22) * 0.35, 3, dt); if (S.scope) camFov = 13; camera.fov = camFov; camera.updateProjectionMatrix(); // السرعة توسّع النظر
+    if (fx.scope) fx.scope.visible = !S.scope; const vCar = e.mode === 'drive' ? Math.abs(S.car.vf) : 0; const adsZ = S.ads && S.armed ? (() => { const X = S.match && S.match.X, p = X && X.P[0], sc = p ? SCOPES[p.guns[p.cur].scope] : null; return sc ? sc.z : 1.1; })() : 0;
+    camFov = damp(camFov, S.scope ? 13 : adsZ ? 2 * Math.atan(Math.tan((62 * Math.PI) / 360) / Math.max(1.12, adsZ)) * 180 / Math.PI : 62 + clamp(vCar - 8, 0, 22) * 0.35, adsZ ? 14 : 3, dt); if (S.scope) camFov = 13; camera.fov = camFov; camera.updateProjectionMatrix(); // السرعة توسّع النظر
     camera.position.copy(cam.pos); camera.lookAt(S.scope ? cam.tgt : cam.look);
+    if (hero) hero.root.visible = !camFP; // بالمنظار المقرّب ما تشوف جسمك
     if (opts.shake > 0) { const m = opts.shake * 0.25; camera.position.x += (Math.random() - 0.5) * m; camera.position.y += (Math.random() - 0.5) * m; }
     sky.position.copy(camera.position);
     const cx = camera.position.x, cz = camera.position.z, bonus = (S.scope ? 500 : 0) + smooth(40, 95, camera.position.y) * 160;
@@ -689,5 +722,5 @@ export function createView(cfg, G, sim) {
   const ringBell = () => { fx.bell.v += 2.4; };
   /** مقاسات البطل الحقيقية (للفحص): الطول، عرض الكتوف، طول الرجل */
   function heroDims() { if (!hero) return null; hero.root.updateMatrixWorld(true); const v = new Vector3(), e = S.hero; hero.head.getWorldPosition(v); const top = v.y + 0.115 - (e.y + anim.pose.by); hero.arms[0].sh.getWorldPosition(v); const a = v.clone(); hero.arms[1].sh.getWorldPosition(v); return { height: +top.toFixed(3), shoulders: +a.distanceTo(v).toFixed(3), leg: +(hero.pelvis.position.y).toFixed(3) }; }
-  return { IV, setSize, render, project, heading, cam, portrait, mapShot, buildHi, setHero: ensureHero, heroDims, pourTea, talkNpc, ringBell, renderer, scene, camera, U, fx, npcs, get pr() { return pr; }, get hiLeft() { return IV.pending(); } };
+  return { IV, setSize, render, project, heading, cam, aimRay, get camFP() { return camFP; }, portrait, mapShot, buildHi, setHero: ensureHero, heroDims, pourTea, talkNpc, ringBell, renderer, scene, camera, U, fx, npcs, get pr() { return pr; }, get hiLeft() { return IV.pending(); } };
 }

@@ -70,9 +70,9 @@ await G(() => {
 const r1 = await G(() => {
   const W = window.__natta.WD, X = W.match.X, L = window.__lh, h = W.S.hero, me = X.P[0];
   const sp = L.flat(X.cars[3].x, X.cars[3].z); const c = X.cars[3]; Object.assign(c, { x: sp.x, z: sp.z, y: W.G.H(sp.x, sp.z), v: 0, driver: -1, yaw: 0 });
-  const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); foe.mode = 'drive'; foe.car = c.i; c.driver = foe.i; foe.x = c.x; foe.z = c.z; foe.y = c.y + 0.6; foe.knocks = 0; foe.bal = 100; foe.ai.think = 999; foe.ai.drive = { wp: null, stuck: 0 };
+  const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); foe.mode = 'drive'; foe.car = c.i; c.driver = foe.i; foe.x = c.x; foe.z = c.z; foe.y = c.y + 0.6; foe.knocks = 0; foe.hp = 100; foe.ai.think = 999; foe.ai.drive = { wp: null, stuck: 0 };
   L.me(c.x - 1.6, c.z, 0); foe.landT = 0;
-  c.v = 9; let fast = 0; for (let k = 0; k < 4; k++) { L.me(c.x - 1.6, c.z, 0); W.match.attack(); if (foe.bal < 100) fast++; }
+  c.v = 9; let fast = 0; for (let k = 0; k < 4; k++) { L.me(c.x - 1.6, c.z, 0); W.match.attack(); if (foe.hp < 100) fast++; }
   c.v = 0; let hits = 0; for (let k = 0; k < 12 && foe.mode === 'drive'; k++) { L.me(c.x - 1.6, c.z, 0); foe.x = c.x; foe.z = c.z; if (W.match.attack()) hits++; foe.hitT = 0; }
   return { fast, hits, mode: foe.mode, driver: c.driver };
 });
@@ -146,28 +146,37 @@ const r8b = await G(() => {
   const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk' && !X.teams[p.team].won); foe.landT = 0; foe.rootT = 99;
   const res = [];
   const sp = L.flat(h.x, h.z);
-  const outOnce = () => { foe.knocks = 2; foe.mode = 'walk'; foe.bal = 1; L.me(sp.x, sp.z, 0); L.place(foe, sp.x + 1.2, sp.z); foe.rootT = 99; foe.landT = 0; W.match.attack(); res.push(foe.mode === 'out' ? (isFinite(foe.outT) ? foe.outT : null) : 'no:' + foe.mode); };
-  X.t = 1200; foe.outs = 0; outOnce(); outOnce(); X.t = 1810; outOnce();
-  foe.mode = 'walk'; foe.outT = 0; foe.rootT = 0; return res;
+  const outOnce = () => { foe.mode = 'walk'; foe.hp = 100; L.place(foe, sp.x + 1.2, sp.z); foe.rootT = 99; foe.landT = 0; W.match.test.eliminate(foe, me); res.push(foe.mode === 'out' ? (isFinite(foe.outT) ? foe.outT : null) : 'no:' + foe.mode); };
+  X.t = 1200; foe.outs = 0; foe.outStep = 0; foe.lastOut = -999; outOnce(); outOnce(); X.t = 1500; outOnce(); X.t = 1810; outOnce();
+  // الفريق كله انطرد: يرجعون سوة بعد 75 ث
+  X.t = 1300; const T = X.teams.find((t) => t.i !== 0 && t.members.length > 1 && !t.won); for (const i of T.members) { const q = X.P[i]; q.mode = 'walk'; q.hp = 100; } for (const i of T.members) W.match.test.eliminate(X.P[i], me); res.push(T.members.map((i) => X.P[i].outT));
+  foe.mode = 'walk'; foe.outT = 0; foe.rootT = 0; for (const i of T.members) { X.P[i].mode = 'walk'; X.P[i].outT = 0; } return res;
 });
-ok(r8b[0] === 40 && r8b[1] === 60 && r8b[2] === null, `(8) الرجعة: أول طردة ${r8b[0]} ث، الثانية ${r8b[1]} ث، وبعد الدقيقة 30 ${r8b[2] === null ? 'ماكو رجعة' : r8b[2]}`);
+ok(r8b[0] === 30 && r8b[1] === 45 && r8b[2] === 45 && r8b[3] === null && r8b[4].every((t) => t === 75), `(8) الرجعة: أول طردة ${r8b[0]} ث، الثانية ${r8b[1]}، وبعد 5 دقايق تنزل خطوة (${r8b[2]})، وبعد الدقيقة 30 ${r8b[3] === null ? 'ماكو رجعة' : r8b[3]}؛ الفريق كله ← سوة بعد ${r8b[4][0]} ث`);
 
-// (9) الغائب: بعد دقيقتين بلا حركة أغراضه تطيح
+// (9) الغائب: بعد دقيقتين بلا حركة أغراض اللاعب الحقيقي تطيح (الآلي ما يغيب: يسوق ويتعالج ويتعارك)
+const quiet = () => G(() => { const W = window.__natta.WD, X = W.match.X; for (const p of X.P) if (p.bot && p.ai) { p.ai.scanT = 1e9; W.match.test.setFoe(p, null); } }); // (الآليين ما يرمون عليك وقت الفحص)
+const loud = () => G(() => { const X = window.__natta.WD.match.X; for (const p of X.P) if (p.bot && p.ai) p.ai.scanT = 0; });
+await quiet();
 const r9 = await G(() => {
-  const W = window.__natta.WD, X = W.match.X, L = window.__lh; L.reset();
-  const b = X.P.find((p) => p.bot && p.mode === 'walk' && !X.teams[p.team].won && !X.teams[p.team].flare); let iso = null; for (let k = 0; k < 60 && !iso; k++) { const q = L.flat((k * 977) % 5000 - 2500, (k * 571) % 5000 - 2500); if (q && X.P.every((o) => o === b || o.mode !== 'walk' || Math.hypot(o.x - q.x, o.z - q.z) > 250)) iso = q; } if (iso) L.place(b, iso.x, iso.z); // بعيد عن الكل (محد يضربه)
-  b.bag = { [X.c.orders[0].id]: 2 }; b.rootT = 999; b.ai.think = 1e9; b.ai.goal = 'search'; b.ai.wp = { x: b.x + 50, z: b.z }; b.lastAct = X.t - 115;
-  const n0 = X.bags.length; L.steps(30 * 3); const mid = X.bags.length, kept = Object.keys(b.bag).length > 0; b.lastAct = X.t - 130; const ev = L.steps(30 * 2); const after = X.bags.length + (ev.some((e) => e[0] === 'mAnn' && /وگف عن اللعب/.test(e[2])) ? 1 : 0); b.rootT = 0;
-  return { early: kept, dropped: after > mid, bag: Object.keys(b.bag).length, dbg: { goal: b.ai.goal, mode: b.mode, la: Math.round(X.t - b.lastAct), fl: !!X.teams[b.team].flare, n0, mid, after } };
+  const W = window.__natta.WD, X = W.match.X, L = window.__lh, me = X.P[0], h = W.S.hero; L.reset();
+  const sp = L.flat(h.x + 40, h.z); L.me(sp.x, sp.z); me.bag = { [X.c.orders[0].id]: 2 }; me.lastAct = X.t - 115;
+  const mid = X.bags.length; L.steps(30 * 3); const early = Object.keys(me.bag).length > 0 && X.bags.length === mid; me.lastAct = X.t - 130; const ev = L.steps(30 * 2);
+  const dropped = X.bags.length > mid && ev.some((e) => e[0] === 'mAnn' && /وگف عن اللعب/.test(e[2]));
+  // الآلي الواگف (يتعالج/ينتظر) ما تطيح أغراضه
+  const b = X.P.find((p) => p.bot && p.mode === 'walk' && !X.teams[p.team].won && !X.teams[p.team].flare); const bag0 = b.bag; b.bag = { [X.c.orders[0].id]: 1 }; b.rootT = 999; b.ai.think = 1e9; Object.assign(b.ai, { goal: 'hold', wp: null, target: -1, order: null }); b.lastAct = X.t - 500; L.steps(30 * 2); const botKept = Object.keys(b.bag).length === 1 && !X.bags.some((q) => q.afk && Math.hypot(q.x - b.x, q.z - b.z) < 3); b.bag = bag0; b.rootT = 0; b.ai.think = 0;
+  const bb = X.bags[X.bags.length - 1]; if (dropped && bb) X.bags.splice(X.bags.indexOf(bb), 1);
+  return { early, dropped, bag: Object.keys(me.bag).length, botKept };
 });
 const r9h = await G(() => { // اللاعب واكف بس يلمس الشاشة (يدوّر الكاميرا): مو غائب
   const W = window.__natta.WD, X = W.match.X, L = window.__lh, me = X.P[0], h = W.S.hero; L.reset();
   const sp = L.flat(h.x, h.z); L.me(sp.x, sp.z); me.bag = { [X.c.orders[0].id]: 1 }; me.lastAct = X.t;
   for (let k = 0; k < 30 * 130; k++) W.step(1 / 30, { dyaw: k % 30 === 0 ? 0.01 : 0 }); const kept = Object.keys(me.bag).length > 0;
-  me.bag = {}; return { kept };
+  me.bag = {}; return { kept, mode: me.mode };
 });
-ok(r9h.kept, '(9) اللاعب الواكف اللي يلمس الشاشة (يباوع حواليه) ما تطيح أغراضه');
-ok(r9.early && r9.dropped && r9.bag === 0, '(9) الغائب: قبل دقيقتين ما يصير شي، وبعدها أغراضه تطيح بالگاع ' + (r9.early && r9.dropped && r9.bag === 0 ? '' : JSON.stringify(r9)));
+await loud();
+ok(r9h.kept, '(9) اللاعب الواكف اللي يلمس الشاشة (يباوع حواليه) ما تطيح أغراضه' + (r9h.kept ? '' : ' ' + JSON.stringify(r9h)));
+ok(r9.early && r9.dropped && r9.bag === 0 && r9.botKept, '(9) الغائب: قبل دقيقتين ما يصير شي، وبعدها أغراضه تطيح بالگاع؛ والآلي الواگف ما يُحسب غائب ' + (r9.early && r9.dropped && r9.bag === 0 && r9.botKept ? '' : JSON.stringify(r9)));
 
 // (10) الكيس الضايع بالبحر يرجع لمنطقته بعد دقيقة
 const r10 = await G(() => {
@@ -206,7 +215,7 @@ const r13 = await G(() => {
   const TW = (st, u, v) => { const c = Math.cos(st.rot), s = Math.sin(st.rot); return [st.x + u * c - v * s, st.z + u * s + v * c]; };
   const free = (x, z) => { const [cx, cz] = G0.collide(x, z, 0.4); return Math.hypot(cx - x, cz - z) < 0.01; };
   const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk');
-  const shoot = (ax, az, bx, bz) => { L.place(foe, bx, bz); foe.rootT = 99; foe.landT = 0; foe.bal = 100; L.me(ax, az, Math.atan2(bz - az, bx - ax)); me.tools = ['sling']; me.tool = 0; me.cd = 0; W.match.useTool(); return foe.bal < 100; };
+  const shoot = (ax, az, bx, bz) => { L.place(foe, bx, bz); foe.rootT = 99; foe.landT = 0; foe.hp = 100; L.me(ax, az, Math.atan2(bz - az, bx - ax)); me.tools = ['sling']; me.tool = 0; me.cd = 0; W.match.useTool(); return foe.hp < 100; };
   for (const st of hs) {
     const Wd = st.w, Dd = st.d, dA = (-Dd / 2 + 3.5 + Dd / 2) / 2;
     const [ax, az] = TW(st, -Wd / 2 - 2.5, dA), [bx, bz] = TW(st, Wd / 2 + 2.5, dA); if (!free(ax, az) || !free(bx, bz)) continue;
@@ -282,7 +291,7 @@ const r17 = await G(() => {
   const inside = walk(st.w / 2 - 2.5, gate.lv, 4) < st.w / 2 - 1.5;
   // المقلاع: من برّا لجوّه الحوش عبر البوابة: مفتوحة تعبر، مسدودة تصد
   const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk');
-  const shoot = () => { const [fx, fz] = TW(st.w / 2 - 3, gate.lv), [ax, az] = TW(st.w / 2 + 1.6, gate.lv); L.place(foe, fx, fz); foe.rootT = 99; foe.landT = 0; foe.bal = 100; L.me(ax, az, Math.atan2(fz - az, fx - ax)); me.tools = ['sling']; me.tool = 0; me.cd = 0; W.match.useTool(); return foe.bal < 100; };
+  const shoot = () => { const [fx, fz] = TW(st.w / 2 - 3, gate.lv), [ax, az] = TW(st.w / 2 + 1.6, gate.lv); L.place(foe, fx, fz); foe.rootT = 99; foe.landT = 0; foe.hp = 100; L.me(ax, az, Math.atan2(fz - az, fx - ax)); me.tools = ['sling']; me.tool = 0; me.cd = 0; W.match.useTool(); return foe.hp < 100; };
   gate.open = true; const losOpen = shoot(); gate.open = false; const losShut = !shoot();
   // الروبوت يفتح الباب المسدود ويدخل
   { const [ax, az] = TW(st.w / 2 + 4, gate.lv), [yx, yz] = TW(st.w / 2 - 3, gate.lv); L.place(foe, ax, az); foe.rootT = 0; foe.ai.goal = 'hold'; foe.ai.think = 999; foe.ai.wp = { x: yx, z: yz }; foe.ai.path = null; foe.ai.trueWp = null; }
@@ -419,8 +428,8 @@ const r24 = await G(() => {
   if (cr) { h.x = cr.x + 0.6 * c; h.z = cr.z + 0.6 * sn; h.y = cr.y + 0.02; me.x = h.x; me.z = h.z; me.y = h.y; L.steps(2); const n = W.match.near(); label = n ? n.label : ''; if (n && n.id === 'mcrate') { W.match.interact('mcrate'); took = cr.taken; } }
   // النظر: من السرداب لغرفة النوم فوكه (بالضبط فوك، 2 م جنب) ما يعبر الأرضية
   const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); let floorBlocks = false;
-  { const [fx, fz] = TW(cl.u - 1.0, cl.v + 1.0); foe.x = fx; foe.z = fz; foe.y = st.y; foe.rootT = 99; foe.landT = 0; foe.bal = 100; foe.ai.think = 999; foe.ai.goal = 'hold';
-    const [ax, az] = TW(cl.u - 1.0, cl.v - 1.2); h.x = me.x = ax; h.z = me.z = az; h.y = me.y = st.y + cl.y + 0.02; me.face = h.face = Math.atan2(fz - az, fx - ax); me.tools = ['sling']; me.tool = 0; me.cd = 0; W.match.useTool(); floorBlocks = foe.bal === 100; }
+  { const [fx, fz] = TW(cl.u - 1.0, cl.v + 1.0); foe.x = fx; foe.z = fz; foe.y = st.y; foe.rootT = 99; foe.landT = 0; foe.hp = 100; foe.ai.think = 999; foe.ai.goal = 'hold';
+    const [ax, az] = TW(cl.u - 1.0, cl.v - 1.2); h.x = me.x = ax; h.z = me.z = az; h.y = me.y = st.y + cl.y + 0.02; me.face = h.face = Math.atan2(fz - az, fx - ax); me.tools = ['sling']; me.tool = 0; me.cd = 0; W.match.useTool(); floorBlocks = foe.hp === 100; }
   // يطلع
   const up1 = walk(cl.bot.u, cl.bot.v, 5), up = walk(cl.top.u, cl.top.v + 0.4, 6);
   // الروبوت بالسرداب: يطلع من الدرج ويوصل برّا البوابة، بلا ما يعبر حايط
@@ -498,8 +507,8 @@ ok(!r26.skip && r26.rode && /التلفريك/.test(r26.label) && r26.mid.mode =
 // (14) حماية الهبوط: 5 ث ما تنضرب
 const r14 = await G(() => {
   const W = window.__natta.WD, X = W.match.X, L = window.__lh, h = W.S.hero, me = X.P[0];
-  const sp = L.flat(h.x, h.z), foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); L.me(sp.x, sp.z, 0); foe.landT = 5; foe.bal = 100; foe.rootT = 99; L.place(foe, sp.x + 1.2, sp.z);
-  const a1 = W.match.attack(); const b1 = foe.bal; foe.landT = 0; L.me(sp.x, sp.z, 0); const a2 = W.match.attack(); foe.rootT = 0; return { a1, b1, a2 };
+  const sp = L.flat(h.x, h.z), foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); L.me(sp.x, sp.z, 0); foe.landT = 5; foe.hp = 100; foe.rootT = 99; L.place(foe, sp.x + 1.2, sp.z);
+  const a1 = W.match.attack(); const b1 = foe.hp; foe.landT = 0; L.me(sp.x, sp.z, 0); const a2 = W.match.attack(); foe.rootT = 0; return { a1, b1, a2 };
 });
 ok(!r14.a1 && r14.b1 === 100 && r14.a2, '(14) النازل هسه محمي 5 ث، وبعدها ينضرب');
 

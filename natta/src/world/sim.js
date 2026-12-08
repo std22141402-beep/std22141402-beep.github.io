@@ -284,10 +284,21 @@ export function createSim(G, opts = {}) {
     h.y = lerp(P.yT, yb, P.ph === 'slip' ? k * k : k); const q = at(Math.max(0, (h.y - P.y0) / P.h)); h.x = q.x; h.z = q.z;
     if (k >= 1) { h.mode = 'walk'; h.palm = null; h.x = P.x0; h.z = P.z0; h.y = yb; h.air = false; h.vy = 0; h.peak = h.y; if (P.ph === 'slip') { h.landT = 0.4; h.stun = 0.8; } emit(['palm', 'ground']); }
   }
+  /** 😵 الواگع يزحف ببطء (0.75 م/ث)، ما يقوم ولا ينط، ويوگف إذا أحد يسحبه */
+  function stepDown(h, c, dt) {
+    h.air = false; h.pose = 'prone'; h.bh = 0.55; h.lean = 0; h.swim = false;
+    if (S.dragged) { h.vx = h.vz = 0; h.speed = 0; return; }
+    const mag = clamp(c.mag || 0, 0, 1), ml = Math.hypot(c.mx || 0, c.mz || 0), wx = ml > 1e-4 ? c.mx / ml : 0, wz = ml > 1e-4 ? c.mz / ml : 0;
+    moveChar(h, wx, wz, mag > 0.08 ? 0.75 * Math.min(1, mag * 1.4) : 0, dt, {});
+    if (h.speed > 0.2) h.face = dampAngle(h.face, Math.atan2(h.vz, h.vx), 6, dt);
+    h.hopPh = h.speed < 0.2 ? 0 : h.hopPh + h.speed * 3 * dt;
+  }
   function stepHero(h, c, dt) {
     if (S.cable) return stepCable(h, dt); // 🚡 (حتى لو انضربت ودخت: تبقى بالكابينة)
     if (h.mode === 'basket') { h.speed = 0; return; }
-    if (h.mode === 'down') { h.vx = h.vz = 0; h.speed = 0; h.air = false; h.y = Math.max(G.H(h.x, h.z), h.y - dt * 4); return; } // 😵 مدوّخ (الجولة) // 🧺 بالسلّة: stepFlare يشيلك
+    if (h.mode === 'down') return stepDown(h, c, dt); // 😵 واگع (الجولة): يزحف ببطء // 🧺 بالسلّة: stepFlare يشيلك
+    if (h.mode === 'ride') { h.speed = 0; h.air = false; h.pose = 'stand'; h.lean = 0; if (S.armed) h.face = dampAngle(h.face, S.aimYaw, 14, dt); return; } // 🚗 راكب ويّا زميلك (السباق يحطّك بمقعدك)
+    if (h.mode === 'boat') return stepBoat(h, c, dt);
     if (h.mode === 'sky') return stepSky(h, c, dt);
     if (h.mode === 'skyfall') return stepSkyFall(h, c, dt);
     if (h.mode === 'glide' && h.skyGlide) return stepSkyGlide(h, c, dt);
@@ -332,9 +343,11 @@ export function createSim(G, opts = {}) {
       h.airSpd = mag > 0.08 ? Math.max(SPEED.jumpH, hs) : 0;
     }
     const ml = Math.hypot(c.mx || 0, c.mz || 0), wx = ml > 1e-4 ? c.mx / ml : 0, wz = ml > 1e-4 ? c.mz / ml : 0;
+    spd *= S.spdK == null ? 1 : S.spdK; // 🩹 العلاج، 🫳 السحب، 🔭 المنظار، ⚡ الطاقة
     moveChar(h, wx, wz, spd, dt, { pushX, pushZ });
     h.run = run && h.speed > 2.6;
-    if (h.speed > 0.3 && !h.air) h.face = dampAngle(h.face, Math.atan2(h.vz - pushZ, h.vx - pushX), 12, dt);
+    if (S.armed && !h.air && !(h.sprint && h.speed > 5.5)) h.face = dampAngle(h.face, S.aimYaw, 16, dt); // 🔫 مسلّح: يباوع وين يصوّب ويمشي جنب (إلا وهو يركض بالسريع)
+    else if (h.speed > 0.3 && !h.air) h.face = dampAngle(h.face, Math.atan2(h.vz - pushZ, h.vx - pushX), 12, dt);
     else if (h.air && Math.hypot(h.vx, h.vz) > 0.5) h.face = dampAngle(h.face, Math.atan2(h.vz, h.vx), 8, dt);
     if (h.air && h.vy < -7) h.rot += dt * 5; else if (!h.air) h.rot *= Math.pow(0.001, dt);
     const prev = h.hopPh; h.hopPh = h.speed < 0.25 || h.air ? 0 : h.hopPh + (h.speed / stepLen(h.speed)) * Math.PI * dt; // كل π = خطوة (كعب الرجل على الگاع)
@@ -366,9 +379,9 @@ export function createSim(G, opts = {}) {
   }
   // ================================================================ 🚙 البكي: تركب من الباب اليسار، تسوق، وتنزل
   const VEH = createBuggy(G, G.I.garage.car), car = VEH.car; S.car = car;
-  const doorWorld = () => VEH.seatWorld(BUGGY.door);
+  const doorWorld = () => VEH.seatWorld(VEH.B.door);
   function canEnter(h) {
-    if (h.mode !== 'walk' || h.air || h.swim) return false;
+    if (h.mode !== 'walk' || h.air || h.swim || car.hidden) return false;
     const d = doorWorld(); return Math.hypot(h.x - d.x, h.z - d.z) < 1.9 && Math.abs(h.y - (car.y - 0.5)) < 1.6 && !(Math.abs(car.roll) > 0.8);
   }
   function startEnter(h) {
@@ -757,7 +770,7 @@ export function createSim(G, opts = {}) {
     S.tasks = TASKS.map((def) => ({ id: def.id, def, got: 0, done: false })); S.track = null; S.boardRead = false;
     S.items = TASKS.flatMap((def) => def.items.map((it) => ({ ...it, task: def.id, taken: false })));
     loadContract(o.day || dayKey(), o.live || {}); // 📦 عقد اليوم
-    S.coinsGot = 0; S.summit = null; S.scope = false; S.carry = null; S.focus = null; S.wind = 0; S.t = 0; S.drop = null;
+    S.coinsGot = 0; S.summit = null; S.boat = null; S.spdK = 1; S.armed = false; S.ads = false; S.dragged = false; S.scope = false; S.carry = null; S.focus = null; S.wind = 0; S.t = 0; S.drop = null;
     S.climb = { done: false, time: 0, t0: 0 };
     S.reached = new Set();
     const start = G.restPoints[0];
@@ -833,7 +846,7 @@ export function createSim(G, opts = {}) {
     if (h.mode === 'sky') { const b = SKY.board, dx = h.lx - b.x, dz = h.lz - b.z, d = Math.hypot(dx, dz); return !h.air && d < 7 && dx * b.fx + dz * b.fz > 0.8 ? { id: 'board', label: S.boardRead ? '📜 لوحة الطلبات' : '📜 اقرا لوحة الطلبات', r: 7 } : null; }
     if (h.mode === 'drive') return Math.abs(car.vf) < 3 ? { id: 'car', label: '🚪 انزل' } : null;
     if (h.mode !== 'walk' || h.air) return null;
-    if (canEnter(h)) return { id: 'car', label: '🚙 اركب البكي', r: 1.9 };
+    if (canEnter(h)) return { id: 'car', label: car.vk === 'pickup' ? '🛻 اركب البيكب' : car.vk === 'tuk' ? '🛺 اركب الستوتة' : '🚙 اركب البكي', r: 1.9 };
     let best = null, bd = 1e9;
     if (S.contract && !S.contract.delivered) S.contract.items.forEach((it, i) => { if (it.taken || S.contract.got[it.order] >= S.contract.c.orders.find((q) => q.id === it.order).need) return; const d = Math.hypot(h.x - it.x, h.z - it.z); if (d < 2.6 && d < bd && Math.abs(h.y - it.y) < 2.2) { bd = d; const o = ORD[it.order]; best = { id: 'cpick:' + i, label: `${HOW[o.how].label} ${o.icon}`, r: 2.6 }; } });
     if (!S.match && S.flare && S.flare.st === 'wait') { const d = Math.hypot(h.x - S.flare.x, h.z - S.flare.z); if (d < 3.2 && Math.abs(h.y - S.flare.gy) < 2.5 && d < bd) { bd = d; best = { id: 'basket', label: '✨ وگف بالشعاع وارجع للسما', r: 3.2 }; } }
@@ -988,7 +1001,36 @@ export function createSim(G, opts = {}) {
   S.tools = {}; S.fish = 0; S.tasks = []; S.items = [];
   const setTrack = (id) => { S.track = id; };
   /** ⚔️ الجولة: تركب أي بكب من بكبات الجولة (السيارة الفيزيائية تنتقل لمكانه) */
-  function useCarAt(x, z, yaw) { VEH.place(x, z, yaw); car.sleep = false; car.home = { x, z, yaw }; const h = S.hero; if (h.mode === 'walk' && !h.air) return startEnter(h); return false; }
+  function useCarAt(x, z, yaw, kind = 'buggy') { VEH.setKind(kind); car.hidden = false; VEH.place(x, z, yaw); car.sleep = false; car.home = { x, z, yaw }; const h = S.hero; if (h.mode === 'walk' && !h.air) return startEnter(h); return false; }
+  /** 🔥 السيارة انفجرت: تختفي (الحطام يرسمه السباق) لحد ما تركب غيرها */
+  function hideCar() { car.hidden = true; Object.assign(car, { driven: false, engine: false, vx: 0, vz: 0, vf: 0 }); }
+  // ================================================================ 🛶 المشحوف والزورق: بالماي بس (المشحوف هادئ ويعبر القصب، والزورق سريع وصوته عالي)
+  const BOATS = { mash: { vmax: 4.6, acc: 1.6, turn: 1.1, reed: 1, back: 1.2 }, boat: { vmax: 17, acc: 4.2, turn: 0.75, reed: 0.42, back: 3 } };
+  const deepAt = (x, z, need = 0.45) => { const g = G.H(x, z), w = G.water(x, z, g + 0.05); return w && (w.kind === 'sea' || w.kind === 'lake' || w.kind === 'marsh' || w.kind === 'river') && w.level - g > need ? w : null; };
+  function useBoat(b) {
+    const h = S.hero; if (h.mode !== 'walk') return false; const w = deepAt(b.x, b.z, 0.2), lv = w ? w.level : b.y != null ? b.y : G.SEA;
+    S.boat = { x: b.x, z: b.z, yaw: b.yaw, v: 0, kind: b.kind, y: lv, rock: 0, steer: 0, thr: 0 };
+    Object.assign(h, { mode: 'boat', vx: 0, vz: 0, vy: 0, air: false, pose: 'stand', lean: 0, swim: false, bh: 1.7 }); emit(['boatIn', b.kind]); return true;
+  }
+  function leaveBoat(sink = false) {
+    const B = S.boat, h = S.hero; if (!B) return false; let best = null;
+    for (const r of [2.0, 3.2, 4.6, 6.5]) { for (let a = 0; a < 6.28 && !best; a += 0.35) { const x = B.x + Math.cos(B.yaw + a) * r, z = B.z + Math.sin(B.yaw + a) * r, g = G.H(x, z); if (!G.water(x, z, g + 0.05) && g > G.SEA + 0.15 && g - B.y < 1.6) best = { x, z, y: g }; } if (best) break; }
+    if (!best) best = { x: B.x - Math.sin(B.yaw) * 1.5, z: B.z + Math.cos(B.yaw) * 1.5, y: B.y - 0.9 }; // بالماي الغميج: تنزل تسبح
+    Object.assign(h, { mode: 'walk', x: best.x, z: best.z, y: best.y, vx: 0, vz: 0, vy: 0, air: false, speed: 0 }); S.boat = null; emit(['boatOut', sink ? 1 : 0]); return true;
+  }
+  function stepBoat(h, c, dt) {
+    const B = S.boat; if (!B) { h.mode = 'walk'; return; } const K = BOATS[B.kind] || BOATS.mash;
+    const raw = c.kx != null ? { x: c.kx, y: c.ky } : { x: c.jx || 0, y: c.jy || 0 }, thr = clamp(raw.y * 1.25, -1, 1), st = clamp(raw.x * 1.3, -1, 1);
+    B.thr = thr; B.steer = damp(B.steer, st, 6, dt);
+    const reed = G.reedK ? G.reedK(B.x, B.z) : 0, vmax = K.vmax * (reed > 0.4 ? K.reed : 1);
+    const want = thr >= 0 ? thr * vmax : thr * K.back; B.v += clamp(want - B.v, -K.acc * 1.6 * dt, K.acc * dt); if (Math.abs(thr) < 0.05) B.v *= Math.pow(0.55, dt);
+    B.yaw += B.steer * K.turn * clamp(Math.abs(B.v) / 3 + 0.25, 0, 1.2) * Math.sign(B.v || 1) * dt;
+    const nx = B.x + Math.cos(B.yaw) * B.v * dt, nz = B.z + Math.sin(B.yaw) * B.v * dt, bow = deepAt(nx + Math.cos(B.yaw) * 2 * Math.sign(B.v || 1), nz + Math.sin(B.yaw) * 2 * Math.sign(B.v || 1), 0.35);
+    if (bow) { B.x = nx; B.z = nz; B.y = damp(B.y, bow.level, 4, dt); } else { if (Math.abs(B.v) > 3) emit(['boatBump', Math.abs(B.v)]); B.v = -B.v * 0.2; } // وصل للجرف/الگاع
+    B.rock = Math.sin(S.t * 1.7) * 0.03 + clamp(B.v / 17, -1, 1) * 0.06;
+    const seat = B.kind === 'boat' ? -1.6 : -1.5; h.x = B.x + Math.cos(B.yaw) * seat; h.z = B.z + Math.sin(B.yaw) * seat; h.y = B.y + 0.05; if (!S.armed) h.face = B.yaw; h.speed = Math.abs(B.v); h.vx = Math.cos(B.yaw) * B.v; h.vz = Math.sin(B.yaw) * B.v; h.drive = 1;
+    pickItems(B.x, B.z, B.y, 2.6);
+  }
   function parkCar(x, z, yaw) { VEH.place(x, z, yaw); Object.assign(car, { driven: false, engine: false, door: 0 }); }
   /** ⚔️ ينزّل البطل من البكي فوراً (وگعة بالجولة، أو دخل حرس الشعاع بالسيارة) — البكي يبقى بمكانه */
   function kickOut() {
@@ -996,5 +1038,5 @@ export function createSim(G, opts = {}) {
     car.driven = false; car.engine = false; const d = doorWorld();
     Object.assign(h, { mode: 'walk', x: d.x, z: d.z, y: G.H(d.x, d.z), vx: 0, vz: 0, vy: 0, air: false, drive: 0, speed: 0 }); emit('carDoor'); emit('carOff'); return true;
   }
-  return { S, ents, beasts, gz, merchant, enterSky, forceJump, useCarAt, parkCar, kickOut, climbPalm, palmDrop, rideCable, car, loadContract, contractTarget, cDone, fireFlare, boardBasket, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
+  return { S, ents, beasts, gz, merchant, enterSky, forceJump, useCarAt, parkCar, kickOut, hideCar, useBoat, leaveBoat, VEH, climbPalm, palmDrop, rideCable, car, loadContract, contractTarget, cDone, fireFlare, boardBasket, placeCar: (x, z, yaw) => { VEH.place(x, z, yaw); car.sleep = false; }, step, enter, interact, nearInteract, skipWait, objective, trackTarget, setTrack, setTools, have, snapshot, restore, respawn: () => { if (S.hero && S.hero.mode === 'walk') respawn(S.hero, 'menu'); }, hurt: (d) => hurt(S.hero, d, 'test') };
 }

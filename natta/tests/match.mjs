@@ -52,38 +52,38 @@ await page.tap('#lbStart', { force: true });
 ok(await until(() => window.__natta.state === 'world' && window.__natta.WD.S.match, 60000), 'السباق بدا');
 await fast(1e-6); // الوقت يمشي بس بخطواتنا (حتى الفحص يطلع نفسه كل مرة)
 await wait(600); await shot('01-lobby');
-const st = await G(() => { const W = window.__natta.WD, X = W.match.X; return { n: X.P.length, teams: X.teams.length, size: X.size, mode: W.S.hero.mode, sky: X.P.every((p) => p.mode === 'sky'), hud: !document.getElementById('mhud').hidden, cars: X.cars.length, crates: X.crates.length, orders: X.c.orders.map((q) => self.NattaWorld3D.orders.byId[q.id].tier).join(''), legend: X.items.filter((i) => i.tier === 3).length, obj: W.objective() }; });
+const st = await G(() => { const W = window.__natta.WD, X = W.match.X; return { n: X.P.length, teams: X.teams.length, size: X.size, mode: W.S.hero.mode, sky: X.P.every((p) => p.mode === 'sky'), hud: !document.getElementById('mhud').hidden, cars: X.cars.filter((c) => !self.NattaWorld3D.VEH[c.kind].water).length, boats: X.cars.filter((c) => self.NattaWorld3D.VEH[c.kind].water).length, kinds: new Set(X.cars.map((c) => c.kind)).size, crates: X.crates.length, orders: X.c.orders.map((q) => self.NattaWorld3D.orders.byId[q.id].tier).join(''), legend: X.items.filter((i) => i.tier === 3).length, obj: W.objective() }; });
 ok(st.n === 100 && st.teams === 25 && st.size === 4 && st.sky && st.mode === 'sky' && st.hud, `👥 100 لاعب = 25 فريق × 4، الكل بساحة السماء، والشريط يبين`);
 ok(st.orders === '001123' && st.legend === 3, `📦 عقد السباق: 2 عادي + 2 نادر + ملحمي + أسطوري، والأسطوري 3 قطع بس بالجزيرة (= 3 فايزين)`);
-ok(st.cars === 30 && st.crates >= 60, `🛻 ${st.cars} بكب بالمناطق الحيوية، و🧰 ${st.crates} صندوق أدوات`);
+ok(st.cars === 30 && st.boats >= 3 && st.kinds >= 3 && st.crates >= 60, `🛻 ${st.cars} مركبة (${st.kinds} أنواع: بجي/بيكب/ستوتة) و${st.boats} مشاحيف وزوارق بالماي، و🧰 ${st.crates} صندوق`);
 // القفز مقفول بأول دقيقة
 const lock = await G(() => { const W = window.__natta.WD, h = W.S.hero, SKY = W.G.SKY, pa = SKY.PADS[0]; h.lx = Math.cos(pa) * (SKY.R + SKY.PAD_L - 1); h.lz = Math.sin(pa) * (SKY.R + SKY.PAD_L - 1); for (let i = 0; i < 90; i++) W.step(1 / 30, { jy: 1, jx: 0, mag: 1 }); return h.mode; });
 ok(lock === 'sky', '🔒 القفز مقفول بأول دقيقة (اقرا العقد)');
 // 2.2) الآليين: ينطّون، ينزلون، يجمعون، يسوقون
 const ai = await G(() => { const W = window.__natta.WD, X = W.match.X; let carIn = 0; for (let n = 0; n < 30 * 330; n++) for (const e of W.step(1 / 30, {})) if (e[0] === 'mCarIn') carIn++; const modes = {}; for (const p of X.P) modes[p.mode] = (modes[p.mode] || 0) + 1; return { t: Math.round(X.t), modes, picks: X.items.filter((i) => i.taken).length, carIn, player: W.S.hero.mode }; });
 ok(ai.player !== 'sky', `🪂 نافذة القفز خلصت ونطّوك (${ai.player})`);
-ok((ai.modes.walk || 0) > 70 && ai.picks > 15 && ai.carIn > 0, `🤖 الآليين نزلوا (${JSON.stringify(ai.modes)})، لگوا ${ai.picks} غرض، وركبوا البكبات ${ai.carIn} مرة`);
+ok((ai.modes.walk || 0) + (ai.modes.drive || 0) + (ai.modes.ride || 0) + (ai.modes.down || 0) > 75 && ai.picks > 15 && ai.carIn > 0, `🤖 الآليين نزلوا (${JSON.stringify(ai.modes)})، لگوا ${ai.picks} غرض، وركبوا البكبات ${ai.carIn} مرة`);
 // 2.3) الصراع: ضربة، وگعة، كيس، سرقة، أدوات، وحرس السلّة
 const cb = await G(() => {
   const W = window.__natta.WD, X = W.match.X, MA = W.match, h = W.S.hero, me = X.P[0];
-  Object.assign(me, { mode: 'walk', knocks: 0, bal: 100, outT: 0, downT: 0, rejumpOK: false }); // (لو الآليين وگّعوه وهو واكف ينتظر)
-  const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); foe.bag = { [X.c.orders[0].id]: 2 }; foe.ai.calmUntil = 1e9; foe.aggro = 0; foe.skill = 0; const fx = foe.x, fz = foe.z;
+  Object.assign(me, { mode: 'walk', knocks: 0, hp: 100, outT: 0, rejumpOK: false }); // (لو الآليين وگّعوه وهو واكف ينتظر)
+  const foe = X.P.find((p) => p.bot && p.team !== 0 && p.mode === 'walk'); foe.bag = { [X.c.orders[0].id]: 2 }; foe.ai.calmUntil = 1e9; foe.aggro = 0; foe.skill = 0; foe.ai.scanT = 1e9; foe.hp = 100; const fx = foe.x, fz = foe.z; for (const i of X.teams[foe.team].members) { const q = X.P[i]; if (q !== foe && (q.mode === 'walk' || q.mode === 'drive' || q.mode === 'down')) { q.x += 1500; q.z += 400; q.y = W.G.H(q.x, q.z); q.reviving = -1; q.drag = -1; } } // (زملاءه بعاد: محد ينعشه) for (const g of me.guns) g.mag = 0; for (const k in me.ammo) me.ammo[k] = 0; // (بلا رصاص: باللكمات)
   Object.assign(h, { mode: 'walk', x: fx - 1.6, z: fz, y: W.G.H(fx - 1.6, fz) + 0.05, air: false, vx: 0, vz: 0, face: 0 }); W.sim.step(1 / 60, {});
-  let hits = 0, ev = []; for (let k = 0; k < 40 && foe.mode === 'walk'; k++) { foe.x = fx; foe.z = fz; foe.ai.wp = null; h.face = Math.atan2(foe.z - h.z, foe.x - h.x); me.face = h.face; if (MA.attack()) hits++; for (let j = 0; j < 24; j++) { foe.x = fx; foe.z = fz; foe.cd = 9; me.bal = 100; ev = ev.concat(W.step(1 / 30, {})); } }
-  const down = foe.mode === 'down', bag = X.bags.find((b) => Math.hypot(b.x - fx, b.z - fz) < 3);
+  let hits = 0, ev = [], down = false; for (let k = 0; k < 60 && (foe.mode === 'walk' || foe.mode === 'down'); k++) { foe.x = fx; foe.z = fz; foe.ai.wp = null; h.face = Math.atan2(foe.z - h.z, foe.x - h.x); me.face = h.face; const cd0 = me.cd, at = MA.attack(); if (at) hits++; if (foe.mode === 'down') { down = true; (self.__dl = self.__dl || []).push([k, at, +cd0.toFixed(2), +Math.hypot(foe.x - me.x, foe.z - me.z).toFixed(2), +(foe.y - me.y).toFixed(2), me.rootT, me.chan && me.chan.kind, me.mode, +(h.face).toFixed(2), +Math.atan2(foe.z - me.z, foe.x - me.x).toFixed(2), Math.round(foe.bleed)]); } for (let j = 0; j < 24; j++) { foe.x = fx; foe.z = fz; foe.cd = 9; me.hp = 100; ev = ev.concat(W.step(1 / 30, {})); } }
+  const bag = X.bags.find((b) => Math.hypot(b.x - fx, b.z - fz) < 3);
   let took = false; if (bag) { Object.assign(h, { x: bag.x + 0.5, z: bag.z, y: W.G.H(bag.x + 0.5, bag.z) + 0.05, air: false, vy: 0 }); W.step(1 / 60, {}); const n = W.nearInteract(); if (n && n.id === 'mbag') { W.interact('mbag'); const t0 = !X.bags.includes(bag); for (let k = 0; k < 140; k++) { Object.assign(h, { vx: 0, vz: 0 }); W.step(1 / 60, {}); } took = !t0 && !X.bags.includes(bag); } } // (11) السرقة تاخذ ثانيتين، مو فورية
   // أداة من صندوق
   const c = X.crates.find((q) => !q.taken); h.x = c.x + 0.8; h.z = c.z; h.y = W.G.H(h.x, h.z) + 0.05; h.air = false; h.vy = 0; me.bag = {}; W.step(1 / 60, {}); const nc = W.nearInteract(); if (nc && nc.id === 'mcrate') W.interact('mcrate');
-  return { hits, down, bag: !!bag, took, steal: me.stats.steals, tool: me.tools.length, pts: me.pts };
+  return { hits, down, out: foe.mode === 'out', bag: !!bag, took, steal: me.stats.steals, tool: me.tools.length, pts: me.pts, dbg: { dl: (self.__dl || []).slice(0, 8), fm: foe.mode, hp: Math.round(foe.hp), bl: Math.round(foe.bleed || 0), me: me.mode, ev: ev.filter((e) => /^m(Down|Out|Dmg|Revived|Hit)/.test(e[0]) && (e[1] === foe.i || e[2] === foe.i)).slice(-6) } };
 });
-ok(cb.hits >= 4 && cb.down, `🤼 بلا سلاح: ${cb.hits} ضربات وگّعت العدو (مدوّخ)`);
+ok(cb.hits >= 4 && cb.down && cb.out, `🤼 بلا رصاص: ${cb.hits} لكمة وگّعت العدو وكمّلت عليه (انطرد)` + (cb.out ? '' : ' ' + JSON.stringify(cb.dbg)));
 ok(cb.bag && cb.took && cb.steal >= 1, `🎒 طاح منه كيس وأخذته — سرقة (+نقاط ${Math.round(cb.pts)})`);
 ok(cb.tool === 1, '🧰 أخذت أداة من صندوق');
 await shot('02-fight');
 // 2.4) الرجعة للسما بالتنافس: نكمّل عقد فريقك، الشعلة (من الدقيقة 8)، السلّة، الحرس، الصعود، الفوز والاحتفال
 const rs = await G(() => {
   const W = window.__natta.WD, X = W.match.X, MA = W.match, h = W.S.hero, me = X.P[0], T = X.teams[0];
-  Object.assign(me, { mode: 'walk', knocks: 0, bal: 100, outT: 0, downT: 0 }); Object.assign(h, { mode: 'walk', air: false, vy: 0, y: W.G.H(h.x, h.z) + 0.05 });
+  Object.assign(me, { mode: 'walk', knocks: 0, hp: 100, outT: 0 }); Object.assign(h, { mode: 'walk', air: false, vy: 0, y: W.G.H(h.x, h.z) + 0.05 });
   const early = (() => { if (X.t >= self.NattaWorld3D.MT.FLARES) return null; for (const q of X.c.orders) me.bag[q.id] = q.need; return W.nearInteract(); })();
   let ev = []; while (X.t < self.NattaWorld3D.MT.FLARES + 2) ev = ev.concat(W.step(1 / 30, {}));
   for (const q of X.c.orders) me.bag[q.id] = q.need; for (const i of T.members) if (i) X.P[i].bag = {};
@@ -107,7 +107,7 @@ ok(await G(() => !document.getElementById('specBtn').hidden), '👁️ زر «ت
 await page.tap('#specBtn', { force: true }); await wait(400);
 ok(await G(() => { const f = window.__natta.WD.S.focus; return !!(f && f.x != null); }), '👁️ الكاميرا تتبع لاعب ثاني');
 // 2.13) العلامات: زملاؤك الآليين يستجيبون
-const pg = await G(() => { const W = window.__natta.WD, MA = W.match; const X = MA.X; X.teams[0].won = 0; const h = W.S.hero, wz = W.G.I.zones.find((z) => z.id === 'wheat'); Object.assign(h, { mode: 'walk', x: wz.x + 40, z: wz.z, y: W.G.H(wz.x + 40, wz.z) + 0.05, air: false }); W.step(1 / 60, {}); for (const i of X.teams[0].members) { const p = X.P[i]; if (p.bot) { p.mode = 'walk'; p.x = X.P[0].x + 30; p.z = X.P[0].z; p.y = W.G.H(p.x, p.z); } } X.P[0].mode = 'walk'; let chat = 0; MA.ping('come'); for (let k = 0; k < 30 * 8; k++) for (const e of W.step(1 / 30, {})) if (e[0] === 'mChat') chat++; const d = X.teams[0].members.filter((i) => i).map((i) => Math.round(Math.hypot(X.P[i].x - X.P[0].x, X.P[i].z - X.P[0].z))); X.teams[0].won = 1; W.sim.enterSky(); return { chat, d, pings: X.pings.length }; });
+const pg = await G(() => { const W = window.__natta.WD, MA = W.match; const X = MA.X; X.teams[0].won = 0; const h = W.S.hero, wz = W.G.I.zones.find((z) => z.id === 'wheat'); Object.assign(h, { mode: 'walk', x: wz.x + 40, z: wz.z, y: W.G.H(wz.x + 40, wz.z) + 0.05, air: false }); W.step(1 / 60, {}); for (const i of X.teams[0].members) { const p = X.P[i]; if (p.bot) { p.mode = 'walk'; p.hp = 100; p.healing = null; p.reviving = -1; p.ai.scanT = 1e9; p.ai.foe = -1; p.x = X.P[0].x + 30; p.z = X.P[0].z; p.y = W.G.H(p.x, p.z); } } X.P[0].mode = 'walk'; let chat = 0; MA.ping('come'); for (let k = 0; k < 30 * 8; k++) for (const e of W.step(1 / 30, {})) if (e[0] === 'mChat') chat++; const d = X.teams[0].members.filter((i) => i).map((i) => Math.round(Math.hypot(X.P[i].x - X.P[0].x, X.P[i].z - X.P[0].z))); X.teams[0].won = 1; W.sim.enterSky(); return { chat, d, pings: X.pings.length }; });
 ok(pg.pings >= 1 && pg.d.filter((d) => d < 12).length >= 2, `📣 «تعالوا»: الزملاء جو يمّك (${pg.d.join('، ')} م)${pg.chat ? ' وردّوا برسائل 💬' : ''}`);
 // 2.5) الطلب الخاص + 2.9) العجاجة + 2.6) الفلوس والنتائج
 const fin = await G(() => { const W = window.__natta.WD, X = W.match.X; let sp = null, spEnd = null; const r0 = X.storm.r; for (let k = 0; k < 30 * 2300 && !X.over; k++) for (const e of W.step(1 / 30, {})) { if (e[0] === 'mSpecial') sp = X.t; if (e[0] === 'mSpecialEnd') spEnd = e[1]; } return { sp: sp && Math.round(sp), spEnd, storm: Math.round(X.storm.r), why: X.result && X.result.why, tEnd: Math.round(X.t), stormEnd: Math.round(W.match.stormR(2399)), over: X.over, res: X.result && { mine: X.result.mine.won, coins: X.result.mine.shares.find((s) => s.i === 0).coins, pot: X.result.mine.pot, sum: X.result.mine.shares.reduce((a, s) => a + s.coins, 0) } }; });

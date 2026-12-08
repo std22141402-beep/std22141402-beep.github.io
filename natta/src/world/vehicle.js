@@ -29,6 +29,14 @@ export const BUGGY = {
   door: { ox: -0.22, oz: -1.25 },
   rideY: 0.525, // ارتفاع مرجع الجسم فوك الگاع وهو واكف (محور التايرات + 17 سم)
 };
+/** 🛻 أنواع المركبات اللي تنساق (فوك البجي): البيكب ثگيل وقوي وبطيء شوية، والستوتة خفيفة وضيقة — والاثنين ما يطوفون زين */
+export const KINDS = {
+  buggy: {},
+  pickup: { L: 5.0, W: 1.9, H: 1.8, WB: 3.05, track: 1.6, R: 0.38, mass: 2100, power: 175000, fMax: 16500, vmax: 38, vrev: 6.5, K: 42000, C: 7200, Ip: 3800, Ir: 1600, hcg: 0.34, hcgL: 0.18, ARB: 76000, steerMax: 0.55,
+    seat: { ox: 0.45, oz: -0.42, oy: -0.42 }, door: { ox: 0.45, oz: -1.2 }, rideY: 0.6, float: { s0: 0.6, thrust: 2600, rev: 1500, dragQ: 260, dragL: 900, turn: 0.35, vmax: 2.2 } },
+  tuk: { L: 2.9, W: 1.3, H: 1.75, WB: 1.95, track: 1.12, R: 0.3, mass: 480, power: 26000, fMax: 4600, vmax: 21, vrev: 4, K: 9500, C: 1750, Ip: 620, Ir: 260, hcg: 0.36, hcgL: 0.2, ARB: 16000, steerMax: 0.7,
+    seat: { ox: 0.5, oz: 0, oy: -0.3 }, door: { ox: 0.5, oz: -0.85 }, rideY: 0.46, float: { s0: 0.5, thrust: 900, rev: 500, dragQ: 120, dragL: 420, turn: 0.4, vmax: 1.8 } },
+};
 // تماسك ومقاومة تدحرج حسب الأرض
 const SURF = {
   plaza: [1.0, 0.015], path: [0.92, 0.03], pier: [0.9, 0.02], grass: [0.82, 0.045], forest: [0.78, 0.05], sand: [0.62, 0.085],
@@ -41,7 +49,7 @@ export const HARD = new Set(['plaza', 'asphalt', 'pavers', 'cobble', 'pier']);
 const g0 = 9.81;
 
 export function createBuggy(G, spawn) {
-  const B = BUGGY, hl = B.WB / 2, hw = B.track / 2;
+  const B = { ...BUGGY }, hl = B.WB / 2, hw = B.track / 2;
   const wheels = [[hl, -hw], [hl, hw], [-hl, -hw], [-hl, hw]].map(([ox, oz], i) => ({ i, ox, oz, front: i < 2, d: 0.17, dv: 0, q: 0, F: 0, contact: false, g: 0, kind: 'grass', spin: 0, x: 0, z: 0 }));
   const car = {
     x: spawn.x, z: spawn.z, yaw: spawn.yaw || 0, y: 0, pitch: 0, roll: 0, vx: 0, vz: 0, vy: 0, wp: 0, wr: 0, yawRate: 0,
@@ -264,6 +272,9 @@ export function createBuggy(G, spawn) {
     const c = Math.cos(car.yaw), s = Math.sin(car.yaw), sp = Math.sin(car.pitch), sr = Math.sin(car.roll);
     return { x: car.x + c * local.ox - s * local.oz, z: car.z + s * local.ox + c * local.oz, y: car.y + (local.oy || 0) + local.ox * sp + local.oz * sr };
   }
+  /** يبدّل نوع المركبة (البجي/البيكب/الستوتة): الأرقام والتايرات */
+  function setKind(k) { Object.assign(B, BUGGY, KINDS[k] || {}); car.vk = KINDS[k] ? k : 'buggy'; const h2 = B.WB / 2, w2 = B.track / 2; [[h2, -w2], [h2, w2], [-h2, -w2], [-h2, w2]].forEach(([ox, oz], i) => { wheels[i].ox = ox; wheels[i].oz = oz; }); }
+  car.vk = 'buggy';
   place(spawn.x, spawn.z, spawn.yaw || 0);
-  return { car, step, place, seatWorld, B };
+  return { car, step, place, seatWorld, B, setKind };
 }
