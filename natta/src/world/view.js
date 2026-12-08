@@ -18,7 +18,7 @@ import { createMountainView } from './viewMountain.js';
 import { createOrdersView } from './viewOrders.js';
 import { createMatchView } from './viewMatch.js';
 import { createHeroAnimator } from './heroAnim.js';
-import { makeGun, makeVehicle } from './kitModels.js';
+import { makeGun, makeVehicle, MUZZLE } from './kitModels.js';
 import { GUNS, SCOPES } from './combat.js';
 import { makeBuggy } from './buggyModel.js';
 import { HARD, BUGGY } from './vehicle.js';
@@ -484,7 +484,7 @@ export function createView(cfg, G, sim) {
     { const X = S.match && S.match.X, p = X && X.P[0], g = p && p.guns && (e.mode === 'walk' || e.mode === 'ride') && !e.swim && p.mode !== 'down' ? p.guns[p.cur].id : null; // 🔫 السلاح بإيدك
       e.gun = g; e.gunCls = g ? GUNS[g].cls : null; e.aimP = -(cam.effPitch != null ? cam.effPitch : cam.pitch) - 0.05; e.ads = !!S.ads;
       if (h.guns) for (const id in h.guns) { const m = h.guns[id]; m.visible = id === g && !(S.ads && camFP); if (m.visible) m.rotation.x = -clamp(e.aimP, -1.1, 1.1) - h.spine.rotation.x; }
-      if (g && X.t - p.shotT < 0.05 && p.shotT !== h.lastShotT) { h.lastShotT = p.shotT; const m = h.guns[g]; m.updateMatrixWorld(); const v = new Vector3(0, 0.02, g === 'kar' ? 0.76 : g === 'pistol' ? 0.18 : g === 'ump' ? 0.3 : 0.6).applyMatrix4(m.matrixWorld); if (!camFP) MV.flash(v.x, v.y, v.z); } }
+      if (g && X.t - p.shotT < 0.05 && p.shotT !== h.lastShotT) { h.lastShotT = p.shotT; const m = h.guns[g]; m.updateMatrixWorld(); const v = new Vector3(0, 0.02, MUZZLE[g] || 0.6).applyMatrix4(m.matrixWorld); if (!camFP) MV.flash(v.x, v.y, v.z); } }
     const P = anim.update(h, e, S, t, dt, look);
     if (e.mode === 'drive' || ((e.mode === 'getin' || e.mode === 'getout') && (e.drive || 0) > 0.98)) { // كاعد بالمقعد: يتحرك ويميل ويّا السيارة
       const q = seatPose(_sw); h.root.position.copy(_sw); h.root.quaternion.copy(q); h.turn = heroYaw(e.face);

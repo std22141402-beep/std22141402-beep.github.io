@@ -161,11 +161,11 @@ await quiet();
 const r9 = await G(() => {
   const W = window.__natta.WD, X = W.match.X, L = window.__lh, me = X.P[0], h = W.S.hero; L.reset();
   const sp = L.flat(h.x + 40, h.z); L.me(sp.x, sp.z); me.bag = { [X.c.orders[0].id]: 2 }; me.lastAct = X.t - 115;
-  const mid = X.bags.length; L.steps(30 * 3); const early = Object.keys(me.bag).length > 0 && X.bags.length === mid; me.lastAct = X.t - 130; const ev = L.steps(30 * 2);
-  const dropped = X.bags.length > mid && ev.some((e) => e[0] === 'mAnn' && /وگف عن اللعب/.test(e[2]));
+  const afk0 = new Set(X.bags.filter((q) => q.afk)), newAfk = () => X.bags.find((q) => q.afk && !afk0.has(q)); /* (نحسب بس كيس الغياب الجديد — الآليين يموتون ويطيحون أكياس بكل مكان) */ L.steps(30 * 3); const early = Object.keys(me.bag).length > 0 && !newAfk(); me.lastAct = X.t - 130; const ev = L.steps(30 * 2);
+  const dropped = !!newAfk() && ev.some((e) => e[0] === 'mAnn' && /وگف عن اللعب/.test(e[2]));
   // الآلي الواگف (يتعالج/ينتظر) ما تطيح أغراضه
   const b = X.P.find((p) => p.bot && p.mode === 'walk' && !X.teams[p.team].won && !X.teams[p.team].flare); const bag0 = b.bag; b.bag = { [X.c.orders[0].id]: 1 }; b.rootT = 999; b.ai.think = 1e9; Object.assign(b.ai, { goal: 'hold', wp: null, target: -1, order: null }); b.lastAct = X.t - 500; L.steps(30 * 2); const botKept = Object.keys(b.bag).length === 1 && !X.bags.some((q) => q.afk && Math.hypot(q.x - b.x, q.z - b.z) < 3); b.bag = bag0; b.rootT = 0; b.ai.think = 0;
-  const bb = X.bags[X.bags.length - 1]; if (dropped && bb) X.bags.splice(X.bags.indexOf(bb), 1);
+  const bb = newAfk(); if (dropped && bb) X.bags.splice(X.bags.indexOf(bb), 1);
   return { early, dropped, bag: Object.keys(me.bag).length, botKept };
 });
 const r9h = await G(() => { // اللاعب واكف بس يلمس الشاشة (يدوّر الكاميرا): مو غائب

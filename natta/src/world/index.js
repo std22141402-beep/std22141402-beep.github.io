@@ -37,12 +37,12 @@ export function createWorld(canvas, cfg = {}) {
   function aimAssist(p, inp, dt) {
     const X = match.X; if (!X || inp.noAssist) return 1; const W = GUNS[p.guns[p.cur].id], ray = view.aimRay(), o = ray.o, d = ray.d;
     AA.t -= dt; if (AA.t <= 0) { AA.t = 0.12; AA.q = null; AA.ang = 9; let best = 0.07;
-      for (const q of X.P) { if (q.team === p.team || !(q.mode === 'walk' || q.mode === 'down' || q.mode === 'drive' || q.mode === 'ride')) continue; const dist = Math.hypot(q.x - p.x, q.z - p.z); if (dist > (W.cls === 'sr' ? 200 : 150) || dist < 1.5) continue;
+      for (const q of X.P) { if (q.team === p.team || !(q.mode === 'walk' || q.mode === 'down' || q.mode === 'drive' || q.mode === 'ride')) continue; const dist = Math.hypot(q.x - p.x, q.z - p.z); if (dist > ((W.cls === 'sr' || W.cls === 'dmr' ? 200 : W.cls === 'sg' ? 45 : 150)) || dist < 1.5) continue;
         const cy = q.y + (q.mode === 'down' || q.pose === 'prone' ? 0.25 : q.pose === 'crouch' ? 0.8 : 1.15), vx = q.x - o[0], vy = cy - o[1], vz = q.z - o[2], L = Math.hypot(vx, vy, vz), dot = (vx * d[0] + vy * d[1] + vz * d[2]) / L; if (dot < 0.99) continue;
         const ang = Math.acos(Math.min(1, dot)); if (ang < best) { best = ang; AA.q = q; AA.ang = ang; AA.cy = cy; } }
       AA.los = AA.q ? match.losFast(o[0], o[1], o[2], AA.q.x, AA.cy, AA.q.z) : false; }
     const q = AA.q; if (!q || !AA.los) return 1;
-    { /* كل فريم: الهدف المحفوظ لازم يبقى ضمن مدى سلاحك الحالي وقريب من المؤشر (ما نسحب لهدف قديم بعد ما تبدّل أو يتحرك) */ const dist = Math.hypot(q.x - p.x, q.z - p.z); if (dist > (W.cls === 'sr' ? 200 : 150) || !(q.mode === 'walk' || q.mode === 'down' || q.mode === 'drive' || q.mode === 'ride')) { AA.q = null; return 1; }
+    { /* كل فريم: الهدف المحفوظ لازم يبقى ضمن مدى سلاحك الحالي وقريب من المؤشر (ما نسحب لهدف قديم بعد ما تبدّل أو يتحرك) */ const dist = Math.hypot(q.x - p.x, q.z - p.z); if (dist > ((W.cls === 'sr' || W.cls === 'dmr' ? 200 : W.cls === 'sg' ? 45 : 150)) || !(q.mode === 'walk' || q.mode === 'down' || q.mode === 'drive' || q.mode === 'ride')) { AA.q = null; return 1; }
       AA.cy = q.y + (q.mode === 'down' || q.pose === 'prone' ? 0.25 : q.pose === 'crouch' ? 0.8 : 1.15); const vx = q.x - o[0], vy = AA.cy - o[1], vz = q.z - o[2], L = Math.hypot(vx, vy, vz) || 1; AA.ang = Math.acos(Math.min(1, (vx * d[0] + vy * d[1] + vz * d[2]) / L)); }
     if (AA.ang > 0.0524) return 1;
     // سحب خفيف باتجاه مركز جسمه

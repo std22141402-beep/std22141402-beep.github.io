@@ -46,9 +46,9 @@ await wait(500);
 ok(await until(() => window.__natta.r3State === 'ready', 30000), 'ملف العالم نزل');
 await page.tap('#lbMode [data-v="squad"]', { force: true }); await wait(150);
 // 🔫 العدّة باللوبي: تختار سلاحين (الثالث يبدّل الأقدم)
-const kits = []; for (const g of ['ump', 'm416', 'kar']) { await page.tap(`#lbKit [data-g="${g}"]`, { force: true }); await wait(120); kits.push(await G(() => JSON.parse(localStorage.getItem('natta.v1')).kit.join('+'))); }
-const kitOn = await G(() => [...document.querySelectorAll('#lbKit button.on')].map((b) => b.dataset.g).join('+'));
-ok(kits.join(' | ') === 'kar+ump | ump+m416 | m416+kar' && kitOn === 'm416+kar', `(0) عدّتك باللوبي: ${kits.join(' ← ')} (المختار: ${kitOn}) + الفرد`);
+const kits = []; for (const g of ['ump', 'm416', 'kar']) { await page.tap('#lbKitBtn', { force: true }); await wait(200); await page.tap(`#kitBody [data-g="${g}"]`, { force: true }); await wait(80); await page.tap('#kitOk', { force: true }); await wait(150); kits.push(await G(() => JSON.parse(localStorage.getItem('natta.v1')).kit.prim.join('+'))); }
+const kitOn = await G(() => document.getElementById('lbKitSum').textContent);
+ok(kits.join(' | ') === 'kar+ump | ump+m416 | m416+kar' && /الصقر.*البرنو/.test(kitOn), `(0) عدّتك باللوبي (شيت العدّة): ${kits.join(' ← ')} — «${kitOn}»`);
 await G(() => { window.__mseed = 4242; });
 await page.tap('#lbStart', { force: true });
 ok(await until(() => window.__natta.state === 'world' && window.__natta.WD.S.match, 60000), 'السباق بدا');

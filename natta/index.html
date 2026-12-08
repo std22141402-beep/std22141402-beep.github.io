@@ -455,6 +455,36 @@ body,button,input,select,textarea{font-family:var(--f)}
 #mapv .pin{font-family:var(--f)!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:14px!important;background:rgba(255,255,255,.06)!important}
 #mapv .pin small{font:500 11px var(--f)!important}
 #mapv .pin.on{background:linear-gradient(180deg,#F5C565,#E3A43A)!important;color:#2a1900!important;box-shadow:none!important}
+
+/* ================= 💣 القنابل، 💵 الفلوس، 🏪 البسطة، 🎒 العدّة، 📍 الأوامر ================= */
+#nadeBtn b{font:400 20px/1 var(--f);filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}#nadeBtn small{position:absolute;bottom:-3px;right:-3px;min-width:17px;height:17px;border-radius:9px;background:rgba(10,13,18,.9);border:1px solid rgba(255,255,255,.35);font:600 10.5px/15px var(--f);text-align:center}
+#nadeBtn.cook{border-color:#FF5A3C;background:radial-gradient(circle at 50% 32%,rgba(255,110,70,.6),rgba(90,20,10,.66))}#nadeBtn.none{opacity:.4}
+#nadeCk{position:absolute;inset:-5px;border-radius:50%;pointer-events:none;background:conic-gradient(#FF5A3C var(--k,0%),transparent 0);-webkit-mask:radial-gradient(circle,transparent 62%,#000 64%);mask:radial-gradient(circle,transparent 62%,#000 64%);opacity:0}#nadeBtn.cook #nadeCk{opacity:1}
+#nadeWheel{position:absolute;z-index:7;pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:4px;background:rgba(10,13,18,.88);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:6px;box-shadow:var(--sh)}
+#nadeWheel button{border:0;border-radius:9px;background:rgba(255,255,255,.07);color:var(--tx);font:500 13px/1.1 var(--f);padding:9px 10px;display:flex;gap:8px;align-items:center;justify-content:space-between;min-width:112px}#nadeWheel button.on{background:rgba(242,184,75,.28);box-shadow:inset 0 0 0 1px var(--ac)}#nadeWheel button:disabled{opacity:.35}#nadeWheel button b{color:var(--ac2);font-weight:600;direction:ltr}
+#nadeX{position:absolute;z-index:7;width:64px;height:64px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,13,18,.78);border:1.5px dashed rgba(255,255,255,.55);color:#fff;font:500 20px/1 var(--f);pointer-events:none}#nadeX small{font:500 9px/1.1 var(--f);margin-top:3px;text-align:center}#nadeX.hot{background:rgba(229,72,77,.75);border-style:solid}
+#mBlind{position:absolute;inset:0;z-index:8;pointer-events:none;background:#fff;opacity:0;transition:opacity .2s}
+#mhud .cs{font:600 12px/1 var(--f);color:#C7F5C9;background:rgba(10,40,20,.55);border-radius:7px;padding:3px 8px;white-space:nowrap;direction:rtl}#mhud .cs:empty{display:none}#mhud .cs.up{animation:cashUp .6s}
+@keyframes cashUp{0%{transform:scale(1.25);background:rgba(70,196,137,.8)}100%{transform:scale(1)}}
+#pingMenu{max-width:min(330px,92vw)}#pingMenu .pmh{font:600 11px/1 var(--f);color:var(--ac2);padding:6px 6px 2px}#pingMenu .pmg{display:grid;grid-template-columns:1fr 1fr;gap:4px}#pingMenu button{min-width:0;font-size:13px;padding:9px 10px}
+.sheet{position:fixed;z-index:9;left:calc(env(safe-area-inset-left) + 8px);right:calc(env(safe-area-inset-right) + 8px);top:calc(env(safe-area-inset-top) + 56px);margin:0 auto;max-width:560px;max-height:54vh;display:flex;flex-direction:column;background:rgba(12,15,22,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);border-radius:20px;box-shadow:0 12px 40px rgba(0,0,0,.45);pointer-events:auto;color:var(--tx);font-family:var(--f);animation:shIn .18s ease-out}
+@keyframes shIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+html.land .sheet{top:calc(env(safe-area-inset-top) + 8px);max-height:calc(100vh - 150px);width:min(500px,58vw)}
+#lobby~.sheet.kit,.sheet.kit.lob{top:auto;bottom:calc(env(safe-area-inset-bottom) + 8px);max-height:78vh}
+.sheet .shd{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}.sheet .shd b{font:600 16px/1.2 var(--f);flex:1}.sheet .cash{font:600 13px/1 var(--f);color:#C7F5C9;background:rgba(70,196,137,.16);border-radius:9px;padding:6px 10px;white-space:nowrap}
+.sheet .shx{width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:#fff;display:flex;align-items:center;justify-content:center}.sheet .shx svg{width:16px;height:16px}
+.sheet .shf{padding:8px 14px 12px;font:400 11px/1.4 var(--f);color:var(--mu);text-align:center}.sheet .shf .btn{width:100%}
+#shopList{overflow:auto;padding:2px 10px 4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;-webkit-overflow-scrolling:touch}
+#shopList .si{display:flex;align-items:center;gap:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);border-radius:13px;padding:8px 9px;color:var(--tx);font:500 12.5px/1.25 var(--f);text-align:right}
+#shopList .si .ic{font-size:22px;flex:none}#shopList .si .tx{flex:1;min-width:0}#shopList .si .tx small{display:block;font:400 10px/1.3 var(--f);color:var(--mu);margin-top:2px}#shopList .si .pr{display:inline-block;margin-top:4px;font:600 11.5px/1 var(--f);color:var(--ac2);background:rgba(242,184,75,.12);border-radius:7px;padding:3px 7px;white-space:nowrap;direction:ltr}
+#shopList .si.no{opacity:.45}#shopList .si:active{transform:scale(.97)}#shopList .si.ok{border-color:var(--gn);background:rgba(70,196,137,.18)}
+#kitBody{overflow:auto;padding:0 12px 4px;-webkit-overflow-scrolling:touch}#kitBody h4{font:600 12px/1 var(--f);color:var(--ac2);margin:10px 2px 6px;display:flex;justify-content:space-between}#kitBody h4 em{font-style:normal;color:var(--mu);font-weight:400}
+#kitBody .kg{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:5px}
+#kitBody .kw{position:relative;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);border-radius:12px;padding:7px 6px 6px;color:var(--tx);font:500 12px/1.2 var(--f);display:flex;flex-direction:column;align-items:center;gap:2px}
+#kitBody .kw .ic{font-size:20px}#kitBody .kw small{font:400 9.5px/1.2 var(--f);color:var(--mu)}#kitBody .kw.on{border-color:var(--ac);background:rgba(242,184,75,.2)}#kitBody .kw u{position:absolute;top:4px;left:5px;text-decoration:none;font:600 10px/16px var(--f);width:16px;height:16px;border-radius:50%;background:var(--ac);color:#2a1700;text-align:center}
+#kitBody .ks{display:grid;grid-template-columns:68px 1fr;align-items:center;gap:6px;margin:5px 0}#kitBody .ks>span{font:500 12px/1.2 var(--f)}#kitBody .kc{display:flex;gap:3px}#kitBody .kc button{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-left:1px!important;padding-right:1px!important;font-size:11px!important}#kitBody .ks button{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--tx);border-radius:9px;padding:7px 4px;font:500 11.5px/1.15 var(--f);white-space:nowrap}#kitBody .kc.n button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px}#kitBody .kc.n button i{font-style:normal;font-size:16px}#kitBody .ks button.on{border-color:var(--ac);background:rgba(242,184,75,.25)}
+#kitBody .kst{font:400 11px/1.5 var(--f);color:var(--mu);margin:8px 2px 2px}
+.lb-kit b{font:500 12px/1.3 var(--f);color:#fff}.lb-kit #lbKitBtn{padding:5px 12px}
 </style>
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
@@ -515,7 +545,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     </nav>
     <button class="lb-news" id="lbNews"><i id="lbNewsI">☁️</i><span><b id="lbNewsT"></b><small id="lbNewsS"></small></span></button>
     <div class="lb-play">
-      <div class="lb-kit" id="lbKit"><span>🔫 عدّتك:</span><button data-g="m416">🦅 الصقر</button><button data-g="ump">🐝 الزنبور</button><button data-g="kar">🎯 البرنو</button><em>+ الفرد</em></div>
+      <div class="lb-kit" id="lbKit"><span>🎒 عدّتك:</span><b id="lbKitSum"></b><button id="lbKitBtn">بدّل</button></div>
       <div class="lb-mode" id="lbMode"><button data-v="solo">فردي</button><button data-v="duo">ثنائي</button><button data-v="squad">رباعي</button></div>
       <button class="lb-start" id="lbStart"><b>ابدأ</b><small><span id="lbModeTxt">رباعي</span> · 100 لاعب · 40 دقيقة</small></button>
     </div>
@@ -627,7 +657,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   </section>
   <!-- 📜 لوحة طلبات أبو جاسم (بساحة السماء، ونسختها بدكانه بالقمة) -->
   <div id="mstorm"></div><div id="mrain"></div>
-  <div id="mhud" hidden><div class="mtop" id="mStat"><span class="tm" id="mTime">40:00</span><span class="ph" id="mPhase"></span><span class="wn" id="mWins"></span><span class="st" id="mStorm"></span></div></div>
+  <div id="mhud" hidden><div class="mtop" id="mStat"><span class="tm" id="mTime">40:00</span><span class="ph" id="mPhase"></span><span class="wn" id="mWins"></span><span class="st" id="mStorm"></span><span class="cs" id="mCash"></span></div></div>
   <div id="mbtns" class="lyr" hidden><button id="atkBtn" class="ctl cb" aria-label="ضربة"><svg><use href="#i-fist"/></svg></button><button id="toolBtn" class="ctl cb" aria-label="أداة">➖<small></small></button><button id="toolNext" class="ctl cb" aria-label="بدّل الأداة"><svg><use href="#i-swap"/></svg></button></div>
   <div id="cbt" class="lyr" hidden>
     <button id="fireBtn" class="ctl cb fire" aria-label="رمي"><svg><use href="#i-fire"/></svg><b id="fireIc"></b></button><button id="fireL" class="ctl cb fire" aria-label="رمي" hidden><svg><use href="#i-fire"/></svg></button>
@@ -635,9 +665,11 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     <button id="healBtn" class="ctl cb" aria-label="علاج"><svg><use href="#i-heal"/></svg><small id="healN"></small></button><div id="healWheel" hidden></div>
     <div id="gunBar" class="ctl gbar"></div>
     <div id="hpBox" class="ctl hpb"><span class="arm" id="armH"></span><div class="bars"><div class="hp"><i id="hpFill"></i></div><div class="en"><i id="enFill"></i></div></div><b id="hpTxt" class="tx">100</b><span class="arm" id="armV"></span></div>
+    <button id="nadeBtn" class="ctl cb" aria-label="قنبلة"><b id="nadeIc">💣</b><small id="nadeN"></small><i id="nadeCk"></i></button><div id="nadeWheel" hidden></div><div id="nadeX" hidden>✕<small>رجّع الحلقة</small></div>
     <div id="cbtProg" hidden><b></b><i><u></u></i></div>
   </div>
-  <div id="pingBar" class="lyr" hidden><button id="pingBtn" class="ctl cb" aria-label="علامات للفريق"><svg><use href="#i-ping"/></svg></button><div id="pingMenu" hidden><button data-ping="enemy"><i style="background:#E5484D"></i>عدو</button><button data-ping="item"><i style="background:#F2B84B"></i>غرض</button><button data-ping="come"><i style="background:#46C489"></i>تعالوا</button><button data-ping="guard"><i style="background:#5AA9F0"></i>احموني</button></div><div id="postBtns"><button id="specBtn" hidden><svg><use href="#i-eye"/></svg>تفرّج</button><button id="clipBtn" hidden><svg><use href="#i-film"/></svg>اللقطة</button></div></div>
+  <div id="mBlind"></div>
+  <div id="pingBar" class="lyr" hidden><button id="pingBtn" class="ctl cb" aria-label="علامات للفريق"><svg><use href="#i-ping"/></svg></button><div id="pingMenu" hidden><div class="pmh">أوامر للفريق</div><div class="pmg"><button data-ping="come"><i style="background:#46C489"></i>اتبعني</button><button data-ping="hold"><i style="background:#5AA9F0"></i>احمِ هنا</button><button data-ping="guard"><i style="background:#5AA9F0"></i>احموني</button><button data-ping="carry"><i style="background:#F2B84B"></i>شيل الأسطوري</button><button data-ping="flare"><i style="background:#FF8A3D"></i>طلّع الشعلة</button><button data-ping="cancel"><i style="background:#9AA0A6"></i>ألغِ الأمر</button></div><div class="pmh">كلام سريع</div><div class="pmg"><button data-ping="enemy" data-aim="1"><i style="background:#E5484D"></i>عدو هنا!</button><button data-ping="come"><i style="background:#46C489"></i>تعالوا يمّي</button><button data-ping="retreat"><i style="background:#E5484D"></i>انسحبوا!</button><button data-ping="push"><i style="background:#E5484D"></i>يلا نهجم</button><button data-ping="heal"><i style="background:#46C489"></i>محتاج علاج</button><button data-ping="ammo"><i style="background:#F2B84B"></i>محتاج رصاص</button><button data-ping="ok"><i style="background:#9AA0A6"></i>زين 👍</button></div></div><div id="postBtns"><button id="kitBtn" hidden><svg><use href="#i-bag"/></svg>بدّل عدّتك</button><button id="specBtn" hidden><svg><use href="#i-eye"/></svg>تفرّج</button><button id="clipBtn" hidden><svg><use href="#i-film"/></svg>اللقطة</button></div></div>
   <div id="hudEdit" hidden><div id="heStage"></div>
     <div id="heTop"><b>تخصيص الأزرار</b><span id="heOri"></span><button id="heReset"><svg><use href="#i-reset"/></svg>الافتراضي</button><button id="heCancel">إلغاء</button><button id="heSave" class="pri"><svg><use href="#i-check"/></svg>حفظ</button></div>
     <div id="heBot"><div id="heSel">اسحب أي زر لمكانه · دوس عليه حتى تغيّر حجمه</div><label><span>الحجم</span><input type="range" id="heSize" min="0.6" max="1.6" step="0.05" disabled><em id="heSizeV"></em></label><label><span>الشفافية</span><input type="range" id="heAlpha" min="0.35" max="1" step="0.05"><em id="heAlphaV"></em></label></div>
@@ -666,6 +698,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 
 
+  <!-- 🏪 بسطة أبو جاسم (ما توگف اللعب) -->
+  <section id="shopSheet" class="sheet" hidden><div class="shd"><b id="shopT">🏪 بسطة أبو جاسم</b><span class="cash" id="shopCash"></span><button id="shopX" class="shx" aria-label="سكّر"><svg><use href="#i-close"/></svg></button></div><div id="shopList"></div><div class="shf" id="shopFoot">تمشي وتسكر وحدها · الفلوس من الجمع والصيد والإنعاش</div></section>
+  <!-- 🎒 العدّة من أبو جاسم -->
+  <section id="kitSheet" class="sheet kit" hidden><div class="shd"><b>🎒 عدّتك من أبو جاسم</b><span class="cash" id="kitWhen"></span><button id="kitX" class="shx" aria-label="سكّر"><svg><use href="#i-close"/></svg></button></div><div id="kitBody"></div><div class="shf"><button class="btn primary" id="kitOk">تمام</button></div></section>
 </div>
 <script src="app.js"></script>
 </body>

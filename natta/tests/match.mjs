@@ -60,9 +60,9 @@ ok(st.cars === 30 && st.boats >= 3 && st.kinds >= 3 && st.crates >= 60, `🛻 ${
 const lock = await G(() => { const W = window.__natta.WD, h = W.S.hero, SKY = W.G.SKY, pa = SKY.PADS[0]; h.lx = Math.cos(pa) * (SKY.R + SKY.PAD_L - 1); h.lz = Math.sin(pa) * (SKY.R + SKY.PAD_L - 1); for (let i = 0; i < 90; i++) W.step(1 / 30, { jy: 1, jx: 0, mag: 1 }); return h.mode; });
 ok(lock === 'sky', '🔒 القفز مقفول بأول دقيقة (اقرا العقد)');
 // 2.2) الآليين: ينطّون، ينزلون، يجمعون، يسوقون
-const ai = await G(() => { const W = window.__natta.WD, X = W.match.X; let carIn = 0; for (let n = 0; n < 30 * 330; n++) for (const e of W.step(1 / 30, {})) if (e[0] === 'mCarIn') carIn++; const modes = {}; for (const p of X.P) modes[p.mode] = (modes[p.mode] || 0) + 1; return { t: Math.round(X.t), modes, picks: X.items.filter((i) => i.taken).length, carIn, player: W.S.hero.mode }; });
+const ai = await G(() => { const W = window.__natta.WD, X = W.match.X; let carIn = 0; for (let n = 0; n < 30 * 330; n++) for (const e of W.step(1 / 30, {})) if (e[0] === 'mCarIn') carIn++; const modes = {}; for (const p of X.P) modes[p.mode] = (modes[p.mode] || 0) + 1; const reAir = X.P.filter((p) => (p.mode === 'glide' || p.mode === 'fall') && p.outs > 0).length; return { t: Math.round(X.t), modes, reAir, picks: X.items.filter((i) => i.taken).length, carIn, player: W.S.hero.mode }; });
 ok(ai.player !== 'sky', `🪂 نافذة القفز خلصت ونطّوك (${ai.player})`);
-ok((ai.modes.walk || 0) + (ai.modes.drive || 0) + (ai.modes.ride || 0) + (ai.modes.down || 0) > 75 && ai.picks > 15 && ai.carIn > 0, `🤖 الآليين نزلوا (${JSON.stringify(ai.modes)})، لگوا ${ai.picks} غرض، وركبوا البكبات ${ai.carIn} مرة`);
+ok((ai.modes.walk || 0) + (ai.modes.drive || 0) + (ai.modes.ride || 0) + (ai.modes.down || 0) + ai.reAir > 75 && ai.picks > 15 && ai.carIn > 0, `🤖 الآليين نزلوا (${JSON.stringify(ai.modes)}، منهم ${ai.reAir} بالهوا راجعين بعد طرد)، لگوا ${ai.picks} غرض، وركبوا البكبات ${ai.carIn} مرة`);
 // 2.3) الصراع: ضربة، وگعة، كيس، سرقة، أدوات، وحرس السلّة
 const cb = await G(() => {
   const W = window.__natta.WD, X = W.match.X, MA = W.match, h = W.S.hero, me = X.P[0];

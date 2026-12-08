@@ -388,7 +388,13 @@
       gun(id, d = 0) {
         if (!ok()) return; const now = ac.currentTime; api._gq = (api._gq || []).filter((x) => now - x < 0.25); if (d > 0 && api._gq.length > 5) return; api._gq.push(now);
         const s = plain(), k = d <= 0 ? 1 : Math.max(0.05, 1 - d / 340), lp = d <= 0 ? 9000 : Math.max(500, 6000 - d * 16);
-        if (id === 'kar') { s.noise({ type: 'lowpass', f: Math.min(lp, 4000), f1: 120, dur: 0.42, vol: 0.42 * k, rev: 0.25 }); s.noise({ type: 'highpass', f: 2600, dur: 0.05, vol: 0.2 * k }); s.voice({ type: 'triangle', f: 95, f1: 40, dur: 0.22, vol: 0.3 * k }); }
+        const cls = (self.NattaWorld3D && self.NattaWorld3D.GUNS[id] || {}).cls;
+        if (id === 'awm') { s.noise({ type: 'lowpass', f: Math.min(lp, 3200), f1: 90, dur: 0.6, vol: 0.5 * k, rev: 0.3 }); s.noise({ type: 'highpass', f: 2400, dur: 0.06, vol: 0.24 * k }); s.voice({ type: 'triangle', f: 70, f1: 28, dur: 0.32, vol: 0.36 * k }); }
+        else if (cls === 'sg') { s.noise({ type: 'lowpass', f: Math.min(lp, 2600), f1: 180, dur: 0.32, vol: 0.46 * k, rev: 0.15 }); s.noise({ type: 'bandpass', f: Math.min(lp, 900), dur: 0.12, vol: 0.26 * k }); s.voice({ type: 'triangle', f: 80, f1: 34, dur: 0.2, vol: 0.3 * k }); }
+        else if (cls === 'dmr') { s.noise({ type: 'bandpass', f: Math.min(lp, 2800), f1: 420, dur: 0.16, vol: 0.36 * k, rev: 0.12 }); s.voice({ type: 'triangle', f: 112, f1: 44, dur: 0.12, vol: 0.27 * k }); }
+        else if (cls === 'lmg' || id === 'akm') { s.noise({ type: 'bandpass', f: Math.min(lp, 1700), f1: 320, dur: 0.095, vol: 0.35 * k }); s.voice({ type: 'triangle', f: 108, f1: 46, dur: 0.08, vol: 0.27 * k }); }
+        else if (id === 'vector') { s.noise({ type: 'bandpass', f: Math.min(lp, 2100), f1: 450, dur: 0.06, vol: 0.24 * k }); s.voice({ type: 'triangle', f: 150, f1: 70, dur: 0.05, vol: 0.17 * k }); }
+        else if (id === 'kar' || id === 'm24') { s.noise({ type: 'lowpass', f: Math.min(lp, 4000), f1: 120, dur: 0.42, vol: 0.42 * k, rev: 0.25 }); s.noise({ type: 'highpass', f: 2600, dur: 0.05, vol: 0.2 * k }); s.voice({ type: 'triangle', f: 95, f1: 40, dur: 0.22, vol: 0.3 * k }); }
         else if (id === 'pistol') { s.noise({ type: 'bandpass', f: Math.min(lp, 2400), f1: 500, dur: 0.08, vol: 0.28 * k }); s.voice({ type: 'triangle', f: 160, f1: 70, dur: 0.06, vol: 0.18 * k }); }
         else if (id === 'ump') { s.noise({ type: 'bandpass', f: Math.min(lp, 1500), f1: 320, dur: 0.075, vol: 0.27 * k }); s.voice({ type: 'triangle', f: 120, f1: 55, dur: 0.06, vol: 0.2 * k }); }
         else { s.noise({ type: 'bandpass', f: Math.min(lp, 2000), f1: 380, dur: 0.085, vol: 0.32 * k }); s.voice({ type: 'triangle', f: 130, f1: 55, dur: 0.07, vol: 0.24 * k }); }
@@ -396,6 +402,12 @@
       hitm(head) { if (!ok()) return; const s = plain(); s.voice({ type: 'square', f: head ? 2400 : 1500, f1: head ? 1900 : 1200, dur: 0.045, vol: 0.09, rev: 0 }); if (head) s.voice({ type: 'triangle', f: 3200, t: 0.03, dur: 0.12, vol: 0.08 }); },
       reload() { if (!ok()) return; const s = plain(); s.noise({ type: 'bandpass', f: 1800, dur: 0.04, vol: 0.18 }); s.noise({ type: 'bandpass', f: 1200, t: 0.32, dur: 0.05, vol: 0.2 }); s.voice({ type: 'square', f: 300, f1: 180, t: 0.33, dur: 0.04, vol: 0.06 }); },
       buy() { if (!ok()) return; const s = plain(); [880, 1175, 1568].forEach((f, i) => s.voice({ type: 'square', f, t: i * 0.07, dur: 0.1, vol: 0.07, filter: ['lowpass', 5000] })); },
+      /** 💣 أصوات القنابل: سحب الحلقة، الصاعقة، الدخان، النار، وطنين الأذن */
+      pin() { if (!ok()) return; const s = plain(); s.noise({ type: 'highpass', f: 3800, dur: 0.035, vol: 0.16 }); s.voice({ type: 'triangle', f: 2600, f1: 1900, t: 0.03, dur: 0.06, vol: 0.06, rev: 0 }); },
+      bang(k = 1) { if (!ok()) return; const s = plain(); s.noise({ type: 'highpass', f: 1800, dur: 0.18, vol: 0.5 * k, rev: 0.4 }); s.noise({ type: 'lowpass', f: 900, f1: 120, dur: 0.4, vol: 0.32 * k }); if (k > 0.6) Music.duck(0.4, 0.6); },
+      hiss(k = 1) { if (!ok()) return; const s = plain(); s.noise({ type: 'bandpass', f: 2600, f1: 1400, dur: 1.6, vol: 0.12 * k }); s.noise({ type: 'lowpass', f: 500, dur: 0.1, vol: 0.18 * k }); },
+      burn(k = 1) { if (!ok()) return; const s = plain(); s.noise({ type: 'lowpass', f: 1400, f1: 300, dur: 0.9, vol: 0.26 * k, rev: 0.2 }); s.noise({ type: 'highpass', f: 3000, dur: 0.08, vol: 0.14 * k }); },
+      ring(d = 3) { if (!ok()) return; const s = plain(); s.voice({ type: 'sine', f: 3400, f1: 3300, dur: Math.min(4, d + 0.5), vol: 0.035, rev: 0 }); },
       // 🚙 البكي: باب، تشغيل، هورن، ضربة
       door() { if (!ok()) return; const s = plain(); s.noise({ type: 'lowpass', f: 900, dur: 0.08, vol: 0.22 }); s.voice({ type: 'square', f: 140, f1: 70, dur: 0.07, vol: 0.12, filter: ['lowpass', 600] }); },
       carStart() { if (!ok()) return; const s = plain(); for (let i = 0; i < 4; i++) s.noise({ type: 'bandpass', f: 220, t: i * 0.13, dur: 0.09, vol: 0.18 }); s.voice({ type: 'sawtooth', f: 40, f1: 75, t: 0.5, dur: 0.35, vol: 0.12, filter: ['lowpass', 700] }); },
@@ -742,6 +754,7 @@
     if (state === 'world' && (e.code === 'KeyF' || e.code === 'Enter')) { e.preventDefault(); mtAction(); return; }
     // 🔫 الكيبورد: G رمي (ضغط)، R تعبئة، V منظار، 1/2/3 الأسلحة، T علاج
     if (state === 'world' && WD && WD.S.match && !e.repeat) { const MA = matchApi();
+      if (e.code === 'KeyB') { if (!e.repeat && MA.nadeHold(true)) { CB.ndKey = true; } return; } if (e.code === 'KeyN') { nadeNext(); return; }
       if (e.code === 'KeyG') { MA.trigger(true); return; } if (e.code === 'KeyR') { MA.reload(); return; } if (e.code === 'KeyV' && WS) { WS.ads = !WS.ads; return; } if (e.code === 'KeyT') { MA.heal(); return; }
       if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { MA.swap(+e.code.slice(5) - 1); return; } }
     if (e.code === 'ArrowUp' || e.code === 'KeyW') keyU = true;
@@ -760,6 +773,7 @@
   });
   window.addEventListener('keyup', (e) => {
     if (e.code === 'KeyG' && WD && WD.S.match) WD.match.trigger(false);
+    if (e.code === 'KeyB' && WD && WD.S.match && CB.ndKey) { CB.ndKey = false; WD.match.nadeHold(false); }
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') keyL = false;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') keyR = false;
     if (e.code === 'ArrowUp' || e.code === 'KeyW') keyU = false;
@@ -882,15 +896,15 @@
   const CTL = [ // [المفتاح، العنصر، الاسم، العرض، الارتفاع]
     ['fire', 'fireBtn', 'الرمي', 80, 80], ['fireL', 'fireL', 'رمي يسار', 62, 62], ['ads', 'adsBtn', 'المنظار', 52, 52], ['rel', 'relBtn', 'التعبئة', 44, 44], ['heal', 'healBtn', 'العلاج', 48, 48],
     ['jump', 'jumpBtn', 'النطة', 62, 62], ['crouch', 'crBtn', 'انحني', 50, 50], ['prone', 'prBtn', 'انبطح', 50, 50], ['lean', 'leanRow', 'الميلان', 90, 40],
-    ['atk', 'atkBtn', 'الضربة', 62, 62, 'fire'], ['tool', 'toolBtn', 'الأداة', 50, 50], ['toolN', 'toolNext', 'بدّل الأداة', 34, 34], ['ping', 'pingBtn', 'علامات الفريق', 44, 44],
+    ['atk', 'atkBtn', 'الضربة', 62, 62, 'fire'], ['tool', 'toolBtn', 'الأداة', 50, 50], ['toolN', 'toolNext', 'بدّل الأداة', 34, 34], ['ping', 'pingBtn', 'علامات الفريق', 44, 44], ['nade', 'nadeBtn', 'القنبلة', 48, 48],
     ['act', 'actBtn', 'التفاعل', 170, 44], ['brake', 'brakeBtn', 'البريك', 62, 62, 'crouch'], ['horn', 'hornBtn', 'الهورن', 48, 48, 'prone'],
     ['guns', 'gunBar', 'الأسلحة', 324, 44], ['hp', 'hpBox', 'الدم', 300, 22], ['mini', null, 'الخريطة', 104, 104],
   ].map(([k, id, nm, w, h, alias]) => ({ k, id, nm, w, h, alias })); // alias: ياخذ مكان زر ثاني (الضربة بلا سلاح = مكان الرمي، البريك والهورن بالسيارة = مكان الانحناء والانبطاح)
   const HUD_DEF = { // مركز كل زر من حافة الشاشة الآمنة: [r/l/c، المسافة، b/t/c، المسافة]
     port: { fire: ['r', 86, 'b', 200], fireL: ['l', 60, 'b', 420], ads: ['r', 176, 'b', 196], rel: ['r', 50, 'b', 286], heal: ['r', 126, 'b', 290], jump: ['r', 42, 'b', 122], crouch: ['r', 112, 'b', 108], prone: ['r', 170, 'b', 108], lean: ['l', 70, 'b', 252],
-      atk: ['r', 86, 'b', 200], tool: ['r', 240, 'b', 156], toolN: ['r', 268, 'b', 204], ping: ['l', 34, 'b', 336], act: ['r', 118, 'b', 360], brake: ['r', 112, 'b', 108], horn: ['r', 176, 'b', 112], guns: ['c', 0, 'b', 54], hp: ['c', 0, 'b', 14], mini: ['r', 58, 't', 62] },
+      atk: ['r', 86, 'b', 200], tool: ['r', 240, 'b', 156], toolN: ['r', 268, 'b', 204], ping: ['l', 34, 'b', 336], nade: ['r', 180, 'b', 262], act: ['r', 118, 'b', 360], brake: ['r', 112, 'b', 108], horn: ['r', 176, 'b', 112], guns: ['c', 0, 'b', 54], hp: ['c', 0, 'b', 14], mini: ['r', 58, 't', 62] },
     land: { fire: ['r', 74, 'b', 152], fireL: ['l', 118, 'b', 196], ads: ['r', 160, 'b', 200], rel: ['r', 196, 'b', 140], heal: ['r', 240, 'b', 42], jump: ['r', 44, 'b', 52], crouch: ['r', 114, 'b', 42], prone: ['r', 172, 'b', 42], lean: ['r', 150, 'b', 92],
-      atk: ['r', 74, 'b', 152], tool: ['r', 168, 'b', 262], toolN: ['r', 222, 'b', 282], ping: ['l', 36, 'b', 122], act: ['c', 0, 'b', 112], brake: ['r', 114, 'b', 42], horn: ['r', 176, 'b', 46], guns: ['c', -40, 'b', 46], hp: ['c', -40, 'b', 13], mini: ['r', 62, 't', 64] },
+      atk: ['r', 74, 'b', 152], tool: ['r', 168, 'b', 262], toolN: ['r', 222, 'b', 282], ping: ['l', 36, 'b', 122], nade: ['r', 252, 'b', 202], act: ['c', -24, 'b', 112], brake: ['r', 114, 'b', 42], horn: ['r', 176, 'b', 46], guns: ['c', -40, 'b', 46], hp: ['c', -40, 'b', 13], mini: ['r', 62, 't', 64] },
   };
   if (!save.hud || typeof save.hud !== 'object') save.hud = { port: {}, land: {} };
   for (const o of ['port', 'land']) if (!save.hud[o] || typeof save.hud[o] !== 'object') save.hud[o] = {};
@@ -1382,13 +1396,16 @@
   const MP = { mode: 'squad', time: 'day', weather: 'clear' }; // ☀️ نهار وصافي دائماً (منو يصعد بالشعاع يقرره اللعب نفسه)
   document.querySelectorAll('#mpick .opts').forEach((g) => g.querySelectorAll('button').forEach((b) => { b.onclick = () => { g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); MP[g.dataset.k] = b.dataset.v; Sfx.click(); }; }));
   function startMatch() {
-    startWorld({ fresh: true, noSky: true, match: { mode: MP.mode, night: false, weather: 'clear', seed: window.__mseed, kit: save.kit.slice() } });
+    startWorld({ fresh: true, noSky: true, match: { mode: MP.mode, night: false, weather: 'clear', seed: window.__mseed, kit: JSON.parse(JSON.stringify(save.kit)) } });
   }
-  function showMatchHud(on) { for (const id of ['mhud', 'mbtns', 'pingBar', 'cbt', 'mTeam', 'mBag']) $(id).hidden = !on; if (!on) { $('pingMenu').hidden = true; $('healWheel').hidden = true; } if (!on) { $('mbtns').classList.remove('mc'); $('actBtn').classList.remove('mc'); if (WS) WS.ads = false; } if (!on) { $('mstorm').style.opacity = 0; $('mrain').style.opacity = 0; } }
+  function showMatchHud(on) { for (const id of ['mhud', 'mbtns', 'pingBar', 'cbt', 'mTeam', 'mBag']) $(id).hidden = !on; if (!on) { $('pingMenu').hidden = true; $('healWheel').hidden = true; $('nadeWheel').hidden = true; $('nadeX').hidden = true; $('shopSheet').hidden = true; $('kitBtn').hidden = true; if (KS.from !== 'lobby') $('kitSheet').hidden = true; $('mBlind').style.opacity = '0'; CB.nd = null; } if (!on) { $('mbtns').classList.remove('mc'); $('actBtn').classList.remove('mc'); if (WS) WS.ads = false; } if (!on) { $('mstorm').style.opacity = 0; $('mrain').style.opacity = 0; } }
   const matchApi = () => WD && WD.S.match ? WD.match : null;
   // ================================================================ 🔫 القتال: زر الرمي (تسحب منه وتصوّب)، المنظار، التعبئة، العلاج، الأسلحة، والمؤشر والعلامات
   const CB = { t: 0, hits: [], dirs: [], snd: [], feed: [], flashT: 0, drag: null, wheelT: 0, healHold: null, key: '' };
-  if (!Array.isArray(save.kit) || save.kit.length !== 2) save.kit = ['m416', 'kar'];
+  // 🎒 العدّة: سلاحين رئيسيين + منظار لكل سلاح + قنبلتين (النسخة القديمة كانت مصفوفة سلاحين)
+  if (Array.isArray(save.kit)) save.kit = { prim: save.kit.slice(0, 2), sc: {}, nades: ['frag', 'smoke'] };
+  if (!save.kit || typeof save.kit !== 'object' || !Array.isArray(save.kit.prim) || save.kit.prim.length !== 2) save.kit = { prim: ['m416', 'kar'], sc: {}, nades: ['frag', 'smoke'] };
+  if (!save.kit.sc || typeof save.kit.sc !== 'object') save.kit.sc = {}; if (!Array.isArray(save.kit.nades) || save.kit.nades.length !== 2) save.kit.nades = ['frag', 'smoke'];
   if (save.assist == null) save.assist = true;
   const NW = () => self.NattaWorld3D;
   /** إعلان طويل: عنوان قصير وتحته التفاصيل (نقسم عند — أو ! أو ، أو … الأقرب للنص) */
@@ -1424,6 +1441,46 @@
   $('gunBar').addEventListener('pointerdown', (e) => { const el = e.target.closest('.gs'); if (!el) return; e.preventDefault(); const MA = matchApi(); if (!MA) return; const p = MA.X.P[0], k = +el.dataset.k;
     if (k === p.cur) { const ids = NW().SCOPE_IDS, cur = p.guns[k].scope, nx = ids[(ids.indexOf(cur) + 1) % ids.length]; MA.setScope(k, nx); toast(`🔭 ${NW().SCOPES[nx].name} على ${NW().GUNS[p.guns[k].id].name}`, 1000); Sfx.click(); }
     else MA.swap(k); });
+  // ================================================================ 🎒 العدّة من أبو جاسم (باللوبي، ووقت الانتظار بعد الطرد)
+  const GUN_UI = { m416: ['🦅', 'الصقر'], akm: ['🐺', 'الكلاشن'], ump: ['🐝', 'الزنبور'], vector: ['🦟', 'الدبّور'], s1897: ['🦬', 'الچفت'], s12k: ['🐗', 'الشوزن'], mini14: ['🦌', 'الميني'], sks: ['🐆', 'السيمينوف'], slr: ['🦁', 'الفال'], kar: ['🎯', 'البرنو'], m24: ['🦉', 'الشاهين'], pistol: ['🔫', 'الفرد'] };
+  const NADE_UI = { frag: '💣', smoke: '🌫️', stun: '⚡', molo: '🔥' };
+  const SC_SHORT = { '1x': 'بلا', red: 'نقطة', '2x': '2×', '4x': '4×', '6x': '6×', '8x': '8×' };
+  function kitSummary() { const k = save.kit, g = (id) => (GUN_UI[id] ? GUN_UI[id].join(' ') : id); return `${g(k.prim[0])} + ${g(k.prim[1])} + 🔫 · ${k.nades.map((n) => NADE_UI[n] || '💣').join('')}`; }
+  const KS = { from: 'lobby', kit: null };
+  function openKit(from) {
+    if (!NW()) { toast('⏳ دا يحمّل العالم… جرّب بعد ثواني', 1500); return; }
+    KS.from = from; KS.kit = NW().normKit(JSON.parse(JSON.stringify(save.kit))); renderKit(); $('kitSheet').classList.toggle('lob', from === 'lobby'); $('kitWhen').textContent = from === 'out' ? 'تنط بيها الجاية' : ''; $('kitWhen').hidden = from !== 'out'; $('kitSheet').hidden = false;
+  }
+  function renderKit() {
+    const N = NW(), K = KS.kit, G3 = N.GUNS, CL = N.CLASS_NAME, order = ['ar', 'smg', 'sg', 'dmr', 'sr'];
+    const guns = N.PRIMARY.slice().sort((a, b) => order.indexOf(G3[a].cls) - order.indexOf(G3[b].cls));
+    let h = `<h4>سلاحين رئيسيين <em>(الثالث يبدّل الأقدم)</em></h4><div class="kg">${guns.map((id) => { const W = G3[id], k = K.prim.indexOf(id); return `<button class="kw${k >= 0 ? ' on' : ''}" data-g="${id}">${k >= 0 ? `<u>${k + 1}</u>` : ''}<span class="ic">${W.icon}</span>${W.name}<small>${CL[W.cls]} · ${W.real}</small></button>`; }).join('')}</div>`;
+    h += `<h4>المناظير <em>(لكل سلاح منظاره)</em></h4>` + [...K.prim, 'pistol'].map((id) => { const W = G3[id], ok = id === 'pistol' ? ['1x', 'red'] : N.SCOPE_IDS; return `<div class="ks"><span>${W.icon} ${W.name}</span><div class="kc">${ok.map((sc) => `<button data-s="${id}" data-v="${sc}" class="${K.sc[id] === sc ? 'on' : ''}">${SC_SHORT[sc] || N.SCOPES[sc].name}</button>`).join('')}</div></div>`; }).join('');
+    h += `<h4>قنبلتين</h4>` + [0, 1].map((i) => `<div class="ks"><span>القنبلة ${i + 1}</span><div class="kc n">${N.NADE_IDS.map((n) => `<button data-n="${i}" data-v="${n}" class="${K.nades[i] === n ? 'on' : ''}"><i>${N.NADES[n].icon}</i>${N.NADES[n].name}</button>`).join('')}</div></div>`).join('');
+    const am = (id) => N.CLS_AMMO[G3[id].cls];
+    h += `<div class="kst">+ 🔫 الفرد دائماً، ودرع مستوى 1 وعلاج البداية · رصاصك: ${K.prim.map((id) => `${G3[id].name} ${am(id)}`).join('، ')}، الفرد ${am('pistol')} · 🐍 الأفعى و🐻 أبو صحن بالبسطات بس</div>`;
+    $('kitBody').innerHTML = h;
+    $('kitBody').querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { const g = b.dataset.g; if (!K.prim.includes(g)) { K.prim = [K.prim[1], g]; if (!K.sc[g]) K.sc[g] = G3[g].scope; } Sfx.click(); renderKit(); }; });
+    $('kitBody').querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => { K.sc[b.dataset.s] = b.dataset.v; Sfx.click(); renderKit(); }; });
+    $('kitBody').querySelectorAll('[data-n]').forEach((b) => { b.onclick = () => { K.nades[+b.dataset.n] = b.dataset.v; Sfx.click(); renderKit(); }; });
+  }
+  function closeKit(saveIt) {
+    $('kitSheet').hidden = true; if (!saveIt || !KS.kit) return; const K = KS.kit, sc = {}; for (const id of [...K.prim, 'pistol']) sc[id] = K.sc[id]; save.kit = { prim: K.prim.slice(), sc, nades: K.nades.slice() }; persist();
+    if (KS.from === 'out' || KS.from === 'match') { const MA = matchApi(); const r = MA && MA.setKit(save.kit); toast(r === 'now' ? `🎒 عدّتك: ${kitSummary()}` : `🎒 تمام — تنط بالعدّة الجديدة: ${kitSummary()}`, 2200); }
+    else { refreshLobby(); toast(`🎒 عدّتك: ${kitSummary()}`, 1800); }
+  }
+  $('kitOk').onclick = () => { Sfx.click(); closeKit(true); }; $('kitX').onclick = () => { Sfx.click(); closeKit(false); };
+  $('kitBtn').onclick = () => { Sfx.click(); openKit('out'); };
+  // ================================================================ 🏪 بسطة أبو جاسم (شيت تحت، واللعب ما يوگف)
+  const BUY_FAIL = { cash: '💵 فلوسك ما تكفي', full: '🧺 زبيلك مليان من هالشي', have: '✋ عندك نفسه أو أحسن', teamawm: '🐍 الأفعى عند واحد من جماعتك — وحدة للفريق', cd: '🪁 الطيارة بعدها ما رجعت (مرة كل 3 دقايق للفريق)', late: '⏰ فات وقته', none: '🪂 ماكو أحد من جماعتك مطرود ينتظر', solo: '👥 بالفرق بس', team: '🎯 واحد من جماعتك هو المطلوب هسه', far: '🏪 لازم تكون يم البسطة', bad: '✋ ما ينفع هسه' };
+  function openShop(i) { const MA = matchApi(); if (!MA || !MA.X) return; const st = MA.X.stalls[i]; $('shopT').textContent = `🏪 بسطة أبو جاسم${st ? ' — ' + st.name : ''}`; renderShop(); $('shopSheet').hidden = false; Sfx.click(); }
+  function renderShop() {
+    const MA = matchApi(); if (!MA || !MA.X) return; const p = MA.X.P[0], c = p.cash || 0, N = NW();
+    $('shopCash').textContent = `💵 ${c.toLocaleString('en')}`;
+    $('shopList').innerHTML = N.SHOP.filter((q) => !(q.id === 'selfrev' && MA.X.size === 1) && !(q.id === 'buyback' && MA.X.size === 1)).map((q) => `<button class="si${c < q.price ? ' no' : ''}" data-b="${q.id}"><span class="ic">${q.icon}</span><span class="tx">${q.name}${q.note ? `<small>${q.note}</small>` : ''}<b class="pr">${q.price ? '💵 ' + q.price.toLocaleString('en') : 'ببلاش'}</b></span></button>`).join('');
+    $('shopList').querySelectorAll('[data-b]').forEach((b) => { b.onclick = () => { const r = MA.buy(b.dataset.b); if (r === true) { b.classList.add('ok'); setTimeout(renderShop, 260); } else if (r === 'cash' || r === 'far') { toast(BUY_FAIL[r], 1500); Sfx.click(); } }; });
+  }
+  $('shopX').onclick = () => { Sfx.click(); $('shopSheet').hidden = true; };
   /** حالة القتال بالواجهة: الأزرار، الأسلحة، الدم والدرع، والتقدّم (تعبئة/علاج/إنعاش) */
   function updateCombatHud(dt) {
     const MA = matchApi(); if (!MA || !MA.X) return; const X = MA.X, p = X.P[0], S3 = WD.S, h = S3.hero, G3 = NW().GUNS, A3 = NW().AMMO;
@@ -1446,9 +1503,18 @@
     for (const [id, a, ic, mx] of [['armH', p.helm, 'helm', 'helm'], ['armV', p.vest, 'vest', 'vest']]) { const el = $(id), t = a ? String(a.l) : '–'; if (el.dataset.t !== t) { el.dataset.t = t; el.innerHTML = `<svg><use href="#i-${ic}"/></svg>${t}`; } el.classList.toggle('x', !a); el.classList.toggle('w', !!a && a.d < NW().ARMOR[mx][a.l] * 0.3); }
     { const n = Object.values(p.heals).reduce((s, v) => s + v, 0), t = `${n}`; if ($('healN').textContent !== t) $('healN').textContent = t; $('healBtn').classList.toggle('on', !!p.healing); }
     if (CB.wheelT > 0) { CB.wheelT -= dt; if (CB.wheelT <= 0) $('healWheel').hidden = true; }
+    if (CB.nwT > 0) { CB.nwT -= dt; if (CB.nwT <= 0) $('nadeWheel').hidden = true; }
+    { // 💣 زر القنبلة: النوع المختار وعدده، ودائرة العدّ وانت ساحب الحلقة
+      const N3 = NW().NADES, tot = NW().nadeCount(p), sel = p.nadeSel, n = p.nades[sel] || 0, ck = p.cook, ok = (p.mode === 'walk' || p.mode === 'ride') && !drv;
+      show('nadeBtn', ok); const nb = $('nadeBtn'); nb.classList.toggle('none', !tot); nb.classList.toggle('cook', !!ck);
+      const left = ck ? MA.cookLeft() : null, ic = ck && left >= 0 ? left.toFixed(1) : (N3[sel] || N3.frag).icon; if ($('nadeIc').textContent !== ic) $('nadeIc').textContent = ic; $('nadeIc').style.fontSize = ck && left >= 0 ? '15px' : '';
+      { const t = tot ? String(n) : '0'; if ($('nadeN').textContent !== t) $('nadeN').textContent = t; }
+      if (ck && N3[ck.type].fuse) nb.style.setProperty('--k', `${Math.round(clamp(1 - left / N3[ck.type].fuse, 0, 1) * 100)}%`);
+      if (!ck && !$('nadeX').hidden && !CB.nd) $('nadeX').hidden = true; }
     // التقدّم: تعبئة، علاج، إنعاش، أو دا ينعشوك
     let prog = null;
-    if (p.relT > 0) prog = [1 - p.relT / W.reload, `🔄 تعبئة ${W.name}`];
+    if (p.cook) { const T3 = NW().NADES[p.cook.type], left = MA.cookLeft(); prog = T3.fuse ? [1 - left / T3.fuse, `${T3.icon} الحلقة مسحوبة — ارمِ قبل لا تنفجر (${left.toFixed(1)})`] : [1, `${T3.icon} ${T3.name} بإيدك — شيل إصبعك وارمِ`]; }
+    else if (p.relT > 0) prog = [1 - p.relT / W.reload, `🔄 تعبئة ${W.name}`];
     else if (p.healing) prog = [p.healing.t / p.healing.dur, `${NW().HEALS[p.healing.id].icon} ${NW().HEALS[p.healing.id].name}`];
     else if (p.reviving >= 0) prog = [p.revT / NW().BLOOD.REVIVE, `🤝 تنعش ${X.P[p.reviving].name}`];
     else if (down && X.t - (p.revByT || -9) < 0.3) { const r = X.P.find((q) => q.reviving === 0); if (r) prog = [r.revT / NW().BLOOD.REVIVE, `🤝 ${r.name} دا ينعشك`]; }
@@ -1502,9 +1568,31 @@
   $('atkBtn').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA) MA.attack(); };
   $('toolBtn').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA && !MA.useTool()) { const p = MA.X.P[0]; if (!p.tools.length) toast('🧰 ماعندك أدوات — دوّر على الصناديق الحمرة', 1800); } };
   $('toolNext').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA) { MA.nextTool(); Sfx.click(); } };
-  document.querySelectorAll('#pingBar [data-ping]').forEach((b) => { b.onclick = () => { const MA = matchApi(); if (MA) { MA.ping(b.dataset.ping); Sfx.click(); } $('pingMenu').hidden = true; $('pingBtn').classList.remove('on'); }; });
-  $('pingBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); const mn = $('pingMenu'), open = mn.hidden; mn.hidden = !open; $('pingBtn').classList.toggle('on', open); Sfx.click();
-    if (open) { const r = $('pingBtn').getBoundingClientRect(), w = mn.offsetWidth, h = mn.offsetHeight, left = r.left + r.width / 2 < cssW / 2 ? r.right + 10 : r.left - w - 10; mn.style.left = clamp(left, 6, cssW - w - 6) + 'px'; mn.style.top = clamp(r.top + r.height / 2 - h / 2, 6, cssH - h - 6) + 'px'; clearTimeout(CB.pingT); CB.pingT = setTimeout(() => { mn.hidden = true; $('pingBtn').classList.remove('on'); }, 4000); } });
+  // 📍 زر العلامات: نقرة = علامة ذكية وين ما يأشر المؤشر (عدو/غرض/مكان)، وضغطة طويلة = أوامر الفريق والكلام السريع
+  const PING_TX = { enemy: '⚠️ علّمت عدو', item: '🎒 علّمت غرض', place: '📍 علّمت مكان', come: '📣 اتبعوني', hold: '🏰 احموا هنا', guard: '🛡️ احموني', carry: '🟡 جيبوا الأغراض إلي', flare: '🎆 طلّعوا الشعلة', cancel: '✋ لغيت الأمر', retreat: '🏃 انسحبوا!', push: '⚔️ يلا نهجم!', heal: '🩹 محتاج علاج', ammo: '🔸 محتاج رصاص', ok: '👍 زين' };
+  function closePing() { $('pingMenu').hidden = true; $('pingBtn').classList.remove('on'); }
+  document.querySelectorAll('#pingBar [data-ping]').forEach((b) => { b.onclick = () => { const MA = matchApi(); if (MA && MA.X) { const k = b.dataset.ping; MA.ping(k, b.dataset.aim ? MA.aimNow() : null); toast(PING_TX[k] || '📍', 1100); Sfx.click(); } closePing(); }; });
+  function openPingMenu() { const mn = $('pingMenu'); mn.hidden = false; $('pingBtn').classList.add('on'); Sfx.click(); const r = $('pingBtn').getBoundingClientRect(), w = mn.offsetWidth, h = mn.offsetHeight, left = r.left + r.width / 2 < cssW / 2 ? r.right + 10 : r.left - w - 10; mn.style.left = clamp(left, 6, cssW - w - 6) + 'px'; mn.style.top = clamp(r.top + r.height / 2 - h / 2, 6, cssH - h - 6) + 'px'; clearTimeout(CB.pingT); CB.pingT = setTimeout(closePing, 6000); }
+  $('pingBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); Sfx.init(); if (!$('pingMenu').hidden) { closePing(); CB.pingHold = null; return; } CB.pingHold = setTimeout(() => { CB.pingHold = null; openPingMenu(); }, 380); });
+  ['pointerup', 'pointercancel'].forEach((ev) => $('pingBtn').addEventListener(ev, (e) => { e.preventDefault(); if (!CB.pingHold) return; clearTimeout(CB.pingHold); CB.pingHold = null; const MA = matchApi(); if (!MA || !MA.X) return; const k = MA.smartPing(); if (k) { toast(PING_TX[k], 1100); Sfx.click(); } }));
+  // 💣 زر القنبلة: ضغطة سريعة = تختار النوع، تضغط وتمسك = تسحب الحلقة (اسحب إصبعك تصوّب، وشوف القوس) وتشيل = ترمي، وتسحبه على ✕ = ترجّع الحلقة
+  function nadeNext() { const MA = matchApi(); if (!MA || !MA.X) return; const p = MA.X.P[0], ids = NW().NADE_IDS.filter((k) => p.nades[k] > 0); if (!ids.length) { toast('💣 ماعندك قنابل — بالصناديق والغنائم والبسطات', 1600); return; } const nx = ids[(ids.indexOf(p.nadeSel) + 1) % ids.length]; if (MA.nadeSel(nx)) { Sfx.click(); toast(`${NW().NADES[nx].icon} ${NW().NADES[nx].name}`, 800); } }
+  function openNadeWheel() {
+    const MA = matchApi(); if (!MA) return; const p = MA.X.P[0], N3 = NW().NADES, w = $('nadeWheel');
+    w.innerHTML = NW().NADE_IDS.map((k) => `<button data-n="${k}" class="${p.nadeSel === k ? 'on' : ''}" ${p.nades[k] ? '' : 'disabled'}><span>${N3[k].icon} ${N3[k].name}</span><b>×${p.nades[k] || 0}</b></button>`).join('');
+    w.hidden = false; CB.nwT = 4; Sfx.click();
+    { const r = $('nadeBtn').getBoundingClientRect(), ww = w.offsetWidth, wh = w.offsetHeight, left = r.left + r.width / 2 > cssW / 2 ? r.left - ww - 10 : r.right + 10; w.style.left = clamp(left, 6, cssW - ww - 6) + 'px'; w.style.top = clamp(r.top + r.height / 2 - wh / 2, 6, cssH - wh - 6) + 'px'; }
+    w.querySelectorAll('button').forEach((b) => { b.onpointerdown = (e) => { e.preventDefault(); MA.nadeSel(b.dataset.n); w.hidden = true; Sfx.click(); }; });
+  }
+  const nadeXHot = (x, y) => { const el = $('nadeX'); if (el.hidden) return false; const r = el.getBoundingClientRect(); return Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)) < r.width * 0.62; };
+  $('nadeBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); Sfx.init(); const MA = matchApi(); if (!MA || !MA.X) return; $('nadeWheel').hidden = true; try { $('nadeBtn').setPointerCapture(e.pointerId); } catch (er) { /* */ }
+    CB.nd = { id: e.pointerId, x: e.clientX, y: e.clientY, cook: false, t: setTimeout(() => { const d = CB.nd; if (!d) return; d.t = null; const p = MA.X.P[0];
+      if (!(p.nades[p.nadeSel] > 0)) { toast(NW().nadeCount(p) ? '💣 خلص هالنوع — بدّل (ضغطة سريعة)' : '💣 ماعندك قنابل — بالصناديق والغنائم والبسطات', 1600); return; }
+      if (MA.nadeHold(true)) { d.cook = true; const r = $('nadeBtn').getBoundingClientRect(), x = $('nadeX'); x.hidden = false; const up = r.top > cssH * 0.45; x.style.left = clamp(r.left + r.width / 2 - 32 + (r.left > cssW / 2 ? -40 : 40), 6, cssW - 70) + 'px'; x.style.top = clamp(up ? r.top - 150 : r.bottom + 60, 6, cssH - 70) + 'px'; x.classList.remove('hot'); } }, 200) }; });
+  $('nadeBtn').addEventListener('pointermove', (e) => { const d = CB.nd; if (!d || e.pointerId !== d.id || !d.cook) return; CAMD.dx += (e.clientX - d.x) / S; CAMD.dy += (e.clientY - d.y) / S; d.x = e.clientX; d.y = e.clientY; if (WS) WS.usedCam = true; $('nadeX').classList.toggle('hot', nadeXHot(e.clientX, e.clientY)); });
+  ['pointerup', 'pointercancel'].forEach((ev) => $('nadeBtn').addEventListener(ev, (e) => { e.preventDefault(); const d = CB.nd; if (!d || e.pointerId !== d.id) return; CB.nd = null; const MA = matchApi();
+    if (d.t) { clearTimeout(d.t); openNadeWheel(); return; }
+    if (!d.cook || !MA) return; if (ev === 'pointercancel' || nadeXHot(e.clientX, e.clientY)) MA.nadeCancel(); else MA.nadeHold(false); $('nadeX').hidden = true; }));
   $('specBtn').onclick = () => { if (!WS) return; WS.spec = (WS.spec == null ? -1 : WS.spec) + 1; Sfx.click(); };
   /** 🎬 إعادة اللقطة: نسجّل الشاشة وقت اللحظات الكبيرة (السلّة، عراك الحبل، الفوز) وتگدر تشاركها */
   const CLIP = { rec: null, chunks: [], url: null, blob: null, stopT: 0 };
@@ -1597,6 +1685,30 @@
       case 'mSpecGot': Sfx.coin(); toast('🎯 خذيته! وصّله لأقرب بسطة لأبو جاسم 🟧', 2400); break;
       case 'mEye': Sfx.mission(); break;
       case 'mPts': break;
+      // 💵 الفلوس والبسطات
+      case 'mCash': { const [n, why] = a, el = $('mCash'); el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); if (why !== 'loot') toast(`💵 +${n} ${{ pick: 'لگيت غرض', steal: 'سرقة', knock: 'وگّعت عدو', out: 'طردت عدو', revive: 'أنعشت صاحبك', protect: 'حميت الحامل', special: 'الطلب الخاص', wanted: 'صمدت مطلوب' }[why] || ''}`, 1300); Sfx.coin(); if (!$('shopSheet').hidden) renderShop(); break; }
+      case 'mShop': openShop(a[0]); break;
+      case 'mBuy': { Sfx.buy(); const q = NW().SHOP_BY[a[0]]; toast(`✅ ${q.icon} ${q.name}${a[1] ? ` (−${a[1]})` : ''}`, 1400); if (!$('shopSheet').hidden) renderShop(); break; }
+      case 'mBuyFail': toast(BUY_FAIL[a[1]] || BUY_FAIL.bad, 1700); break;
+      case 'mBuyback': toast(`🪂 ${P[a[0]].name} رجع للمعركة!`, 2000); break;
+      case 'mKite': Sfx.reward(); break;
+      case 'mWanted': if (a[0] === me) { if (a[1]) banner('🎯', 'صرت المطلوب!', 'مكانك مكشوف للكل 3 دقايق — اصمد', 'danger', 3200); else if (a[2]) banner('🎯', 'صمدت!', `+${NW().CASH.wanted} وجماعتك المطرودين رجعوا`, 'gold', 3200); } break;
+      case 'mDrop': Sfx.mission(); break;
+      case 'mDropLand': { const d = Math.hypot(a[1] - h.x, a[2] - h.z); if (d < 700) toast(`📦 صندوق الإمداد نزل (${Math.round(d)} م)`, 2000); break; }
+      case 'mGift': if (a[1] === me) { Sfx.coin(); toast(`🎁 ${P[a[0]].name} أعطاك ${a[2]}`, 1800); } break;
+      case 'mKitOn': toast(`🎒 نطيت بعدّتك الجديدة`, 1600); break;
+      case 'mSelfRev': toast('💉 دا تنعش نفسك… لا تنضرب (8 ث)', 1800); break;
+      case 'mSelfRevStop': toast('✋ انقطع الإنعاش الذاتي — حاول مرة ثانية', 1600); break;
+      // 💣 القنابل
+      case 'mCook': Sfx.pin(); break;
+      case 'mCookOff': toast('✋ رجّعت الحلقة', 900); break;
+      case 'mCookBoom': banner('💥', 'انفجرت بإيدك!', 'الرمانة تنفجر بعد 4.5 ث من تسحب الحلقة', '', 2200); break;
+      case 'mThrow': { const [i, , x, , z] = a; if (i === me) Sfx.whoosh(); else if (Math.hypot(x - h.x, z - h.z) < 30 && P[i].team !== 0) { CB.snd.push({ x, z, k: 'nade', t: CB.t }); } break; }
+      case 'mNade': { const [k, x, y, z] = a, d = Math.hypot(x - h.x, z - h.z);
+        if (k === 'frag' && d < 450) { Sfx.boom(Math.max(0.25, 1 - d / 450)); if (d < 40) shake = Math.max(shake, 0.5 * (1 - d / 40)); if (d < 60 && d > 3) CB.snd.push({ x, z, k: 'boom', t: CB.t }); }
+        else if (k === 'stun' && d < 200) Sfx.bang(Math.max(0.2, 1 - d / 200)); else if (k === 'smoke' && d < 150) Sfx.hiss(Math.max(0.2, 1 - d / 150)); else if (k === 'molo' && d < 150) Sfx.burn(Math.max(0.2, 1 - d / 150)); break; }
+      case 'mNadeSplash': if (Math.hypot(a[0] - h.x, a[2] - h.z) < 60) Sfx.splash(); break;
+      case 'mBlind': { const el = $('mBlind'), dur = a[0]; el.style.transition = 'none'; el.style.opacity = '1'; void el.offsetWidth; el.style.transition = `opacity ${dur.toFixed(2)}s cubic-bezier(.7,0,.9,.6)`; requestAnimationFrame(() => { el.style.opacity = '0'; }); Sfx.ring(dur); break; }
       default: break;
     }
   }
@@ -1622,6 +1734,9 @@
     { const nt = p.tools.length; if ($('toolBtn').hidden === (nt > 0)) $('toolBtn').hidden = !(nt > 0); if ($('toolNext').hidden === (nt > 1)) $('toolNext').hidden = !(nt > 1); }
     updateCombatHud(dt);
     const spec = T.won || p.mode === 'out' || X.over; $('specBtn').hidden = !spec;
+    { const t = p.mode === 'sky' && X.t < self.NattaWorld3D.MT.LOBBY ? '' : `💵 ${(p.cash || 0).toLocaleString('en')}`; if ($('mCash').textContent !== t) $('mCash').textContent = t; }
+    { const k = p.mode === 'out' && !T.won && !X.over; if ($('kitBtn').hidden === k) $('kitBtn').hidden = !k; if (!k && !$('kitSheet').hidden && KS.from === 'out') $('kitSheet').hidden = true; }
+    if (!$('shopSheet').hidden && (!MA.shopNear() || p.mode !== 'walk')) $('shopSheet').hidden = true;
     if (spec && WS.spec != null && WS.spec >= 0) { const list = X.P.filter((q) => q.bot && (q.mode === 'walk' || q.mode === 'rope' || q.mode === 'glide' || q.mode === 'drive')); const q = list.sort((a, b) => (a.team === 0 ? -1 : 0) - (b.team === 0 ? -1 : 0))[WS.spec % Math.max(1, list.length)]; if (q) { WD.S.focus = { t: 0.5, x: q.x, z: q.z, y: q.y, dist: 10 / 0.85, yaw: (WD.S.focus && WD.S.focus.yaw) || q.face + Math.PI }; if (WS.specName !== q.name) { WS.specName = q.name; toast(`👁️ تتفرّج على ${q.name}${q.team === 0 ? ' (زميلك)' : ''}`, 1600); } } }
     if (WS.fireworks > 0) { WS.fireworks -= dt; WS.fwT = (WS.fwT || 0) - dt; if (WS.fwT <= 0) { WS.fwT = 0.35; const hh = WD.S.hero, a = Math.random() * 6.28, r = 6 + Math.random() * 14; sparkleAt(hh.x + Math.cos(a) * r, hh.y + 8 + Math.random() * 10, hh.z + Math.sin(a) * r, [['#FFD23F', '#FF5A5F'], ['#4CC9F0', '#F72585'], ['#B5E48C', '#FFFFFF']][Math.floor(Math.random() * 3)], 'star', 22, 2.2); Sfx.coin(); } }
     clipTick();
@@ -1747,6 +1862,7 @@
     }
     { const g0 = WD.G.I.safari.gates[0], [x, y] = at(g0.x, g0.z); g.font = `${16 * f.d}px Readex,-apple-system,system-ui,sans-serif`; g.fillText('🏁', x, y - 10 * f.d); } // بداية السفاري
     { const gg = WD.G.I.garage, [x, y] = at(gg.x, gg.z); g.font = `${15 * f.d}px Readex,-apple-system,system-ui,sans-serif`; g.fillText('🔧', x, y); const c = WD.S.car; if (c && WD.S.hero.mode !== 'drive' && Math.hypot(c.x - gg.x, c.z - gg.z) > 15) { const [cx2, cy2] = at(c.x, c.z); g.fillText('🚙', cx2, cy2); } }
+    for (const q of matchMapMarks()) { const [x, y] = at(q.x, q.z); if (q.dot) { g.fillStyle = q.dot; g.beginPath(); g.arc(x, y, 5 * f.d, 0, TAU); g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1.2 * f.d; g.stroke(); g.fillStyle = '#FFFFFF'; } else { g.font = `${17 * f.d}px Readex,-apple-system,system-ui,sans-serif`; g.fillText(q.ic, x, y); } }
     const [px, py] = at(p.x, p.z);
     drawArrow(g, px, py, p.face, 11 * f.d, '#FFD23F');
     g.restore();
@@ -1879,6 +1995,16 @@
     ctx.save(); ctx.fillStyle = '#FFD98C'; ctx.beginPath(); ctx.moveTo(cx, y + 9); ctx.lineTo(cx - 4, y + 14); ctx.lineTo(cx + 4, y + 14); ctx.closePath(); ctx.fill();
     ctx.font = '600 10px Readex,-apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#FFFFFF'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 3; ctx.fillText(String(Math.round(hd) % 360), cx, y + 22); ctx.restore();
   }
+  /** علامات السباق عالخرائط: البسطات، صناديق الإمداد، المطلوب، أعداء الطيارة، وجماعتك */
+  function matchMapMarks() {
+    const MA = WD && WD.S.match ? WD.match : null, X = MA && MA.X; if (!X) return []; const out = [];
+    for (const st of X.stalls || []) out.push({ x: st.x, z: st.z, ic: '🏪', edge: false });
+    for (const d of X.drops || []) if (!d.open) out.push({ x: d.x, z: d.z, ic: '📦', edge: true });
+    for (const m of X.marks || []) if (m.wanted && m.i !== 0) out.push({ x: m.x, z: m.z, ic: '🎯', edge: true });
+    for (const k of X.kites || []) if (k.team === 0) for (const m of k.marks) out.push({ x: m.x, z: m.z, dot: '#FF3B3B', edge: false });
+    for (const i of X.teams[0].members) { const q = X.P[i]; if (i === 0 || q.mode === 'out' || q.mode === 'sky' || q.mode === 'won') continue; out.push({ x: q.x, z: q.z, dot: q.mode === 'down' ? '#FF8A3D' : X.teams[0].color, edge: true }); }
+    return out;
+  }
   function drawMinimap() {
     const m = WS.map; if (!m) return;
     const cx = MINI.x(), cy = MINI.y(), r = MINI.r, p = WD.S.hero, Wd = m.canvas.width, Hh = m.canvas.height;
@@ -1899,6 +2025,9 @@
     { const c = WD.S.car; if (c && WD.S.hero.mode !== 'drive' && Math.abs(c.x - p.x) < view && Math.abs(c.z - p.z) < view) { const dx = (c.z - p.z) * (r / view), dy = -(c.x - p.x) * (r / view); if (Math.hypot(dx, dy) < r - 6) ctx.fillText('🚙', cx + dx, cy + dy); } }
     for (const it of WD.S.items) { if (it.taken || Math.abs(it.x - p.x) > view || Math.abs(it.z - p.z) > view) continue; const dx = (it.z - p.z) * (r / view), dy = -(it.x - p.x) * (r / view); if (Math.hypot(dx, dy) < r - 6) ctx.fillText(WD.S.tasks.find((q) => q.id === it.task).def.icon, cx + dx, cy + dy); }
     { const tg = WD.trackTarget(); if (tg) { let dx = (tg.z - p.z) * (r / view), dy = -(tg.x - p.x) * (r / view); const l = Math.hypot(dx, dy); if (l > r - 10) { dx *= (r - 10) / l; dy *= (r - 10) / l; ctx.fillStyle = 'rgba(255,210,63,.9)'; ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 9, 0, TAU); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.font = '12px Readex,-apple-system,system-ui,sans-serif'; ctx.fillText(tg.icon, cx + dx, cy + dy + 0.5); } } }
+    { const mk = matchMapMarks(); if (mk.length) { ctx.font = '13px Readex,-apple-system,system-ui,sans-serif'; // 🏪📦🎯⚠️ علامات السباق (المهمّة تلزم الحافة إذا بعيدة)
+      for (const q of mk) { let dx = (q.z - p.z) * (r / view), dy = -(q.x - p.x) * (r / view); const l = Math.hypot(dx, dy); if (l > r - 9) { if (!q.edge) continue; dx *= (r - 9) / l; dy *= (r - 9) / l; }
+        if (q.dot) { ctx.fillStyle = q.dot; ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 3.6, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1; ctx.stroke(); } else ctx.fillText(q.ic, cx + dx, cy + dy); } } }
     ctx.restore();
     drawArrow(ctx, cx, cy, p.face, 7, '#FFD98C');
     ctx.save(); ctx.globalAlpha = clamp(+save.hudA || 1, 0.5, 1);
@@ -2016,7 +2145,7 @@
     $('a2hs').hidden = !(isIOS && !standalone && !save.a2hs);
     $('setA2hs').hidden = !(isIOS && !standalone);
     $('setGyro').classList.toggle('on', !!save.gyro); $('setAuto').classList.toggle('on', !!save.autoFire); $('setFireL').classList.toggle('on', !!save.fireL); $('setAssist').classList.toggle('on', save.assist !== false);
-    document.querySelectorAll('#lbKit button').forEach((b) => b.classList.toggle('on', save.kit.includes(b.dataset.g)));
+    { const t = kitSummary(); if ($('lbKitSum').textContent !== t) $('lbKitSum').textContent = t; }
     $('setSnd').classList.toggle('on', !!save.sound); $('setMus').classList.toggle('on', !!(save.music && save.sound)); $('setName').value = save.name || '';
     refreshSettings();
     setNews();
@@ -2092,7 +2221,7 @@
   window.addEventListener('devicemotion', (e) => { if (!save.gyro || !WD || !WD.S.armed) return; const r = e.rotationRate; if (!r) return; const dt = Math.min(0.05, (e.interval || 16) / (e.interval > 1 ? 1000 : 1)), ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0, k = Math.PI / 180;
     const a = r.alpha || 0, b = r.beta || 0, g = r.gamma || 0; let yaw, pitch; if (ang === 90) { yaw = b; pitch = -g; } else if (ang === -90 || ang === 270) { yaw = -b; pitch = g; } else { yaw = -g; pitch = -b; }
     GYRO.yaw += yaw * k * dt * (WD.S.ads ? 0.6 : 1); GYRO.pitch += pitch * k * dt * (WD.S.ads ? 0.6 : 1); void a; });
-  document.querySelectorAll('#lbKit button').forEach((b) => { b.onclick = () => { const g = b.dataset.g; if (save.kit.includes(g)) { Sfx.click(); return; } save.kit = [save.kit[1], g]; persist(); refreshLobby(); Sfx.click(); toast(`🔫 عدّتك: ${save.kit.map((k) => NW() ? NW().GUNS[k].name : k).join(' + ')} + الفرد`, 1400); }; });
+  $('lbKitBtn').onclick = () => { Sfx.init(); Sfx.click(); openKit('lobby'); };
   $('setMus').onclick = () => { Sfx.init(); save.music = !save.music; if (save.music) save.sound = true; persist(); refreshLobby(); Sfx.click(); };
   $('setName').addEventListener('change', () => { save.name = $('setName').value.trim().slice(0, 18); persist(); refreshLobby(); });
   $('a2hsX').onclick = () => { save.a2hs = true; persist(); refreshLobby(); };
