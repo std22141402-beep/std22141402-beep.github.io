@@ -754,6 +754,7 @@
     if (state === 'world' && (e.code === 'KeyF' || e.code === 'Enter')) { e.preventDefault(); mtAction(); return; }
     // 🔫 الكيبورد: G رمي (ضغط)، R تعبئة، V منظار، 1/2/3 الأسلحة، T علاج
     if (state === 'world' && WD && WD.S.match && !e.repeat) { const MA = matchApi();
+      if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); if ($('invSheet').hidden) openInv(); else $('invSheet').hidden = true; return; }
       if (e.code === 'KeyB') { if (!e.repeat && MA.nadeHold(true)) { CB.ndKey = true; } return; } if (e.code === 'KeyN') { nadeNext(); return; }
       if (e.code === 'KeyG') { MA.trigger(true); return; } if (e.code === 'KeyR') { MA.reload(); return; } if (e.code === 'KeyV' && WS) { WS.ads = !WS.ads; return; } if (e.code === 'KeyT') { MA.heal(); return; }
       if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { MA.swap(+e.code.slice(5) - 1); return; } }
@@ -1398,7 +1399,7 @@
   function startMatch() {
     startWorld({ fresh: true, noSky: true, match: { mode: MP.mode, night: false, weather: 'clear', seed: window.__mseed, kit: JSON.parse(JSON.stringify(save.kit)) } });
   }
-  function showMatchHud(on) { for (const id of ['mhud', 'mbtns', 'pingBar', 'cbt', 'mTeam', 'mBag']) $(id).hidden = !on; if (!on) { $('pingMenu').hidden = true; $('healWheel').hidden = true; $('nadeWheel').hidden = true; $('nadeX').hidden = true; $('shopSheet').hidden = true; $('kitBtn').hidden = true; if (KS.from !== 'lobby') $('kitSheet').hidden = true; $('mBlind').style.opacity = '0'; CB.nd = null; } if (!on) { $('mbtns').classList.remove('mc'); $('actBtn').classList.remove('mc'); if (WS) WS.ads = false; } if (!on) { $('mstorm').style.opacity = 0; $('mrain').style.opacity = 0; } }
+  function showMatchHud(on) { for (const id of ['mhud', 'mbtns', 'pingBar', 'cbt', 'mTeam', 'mBag', 'vBag']) $(id).hidden = !on; if (!on) { $('pingMenu').hidden = true; $('healWheel').hidden = true; $('nadeWheel').hidden = true; $('nadeX').hidden = true; $('shopSheet').hidden = true; $('invSheet').hidden = true; $('kitBtn').hidden = true; if (KS.from !== 'lobby') $('kitSheet').hidden = true; $('mBlind').style.opacity = '0'; CB.nd = null; } if (!on) { $('mbtns').classList.remove('mc'); $('actBtn').classList.remove('mc'); if (WS) WS.ads = false; } if (!on) { $('mstorm').style.opacity = 0; $('mrain').style.opacity = 0; } }
   const matchApi = () => WD && WD.S.match ? WD.match : null;
   // ================================================================ 🔫 القتال: زر الرمي (تسحب منه وتصوّب)، المنظار، التعبئة، العلاج، الأسلحة، والمؤشر والعلامات
   const CB = { t: 0, hits: [], dirs: [], snd: [], feed: [], flashT: 0, drag: null, wheelT: 0, healHold: null, key: '' };
@@ -1473,7 +1474,7 @@
   $('kitBtn').onclick = () => { Sfx.click(); openKit('out'); };
   // ================================================================ 🏪 بسطة أبو جاسم (شيت تحت، واللعب ما يوگف)
   const BUY_FAIL = { cash: '💵 فلوسك ما تكفي', full: '🧺 زبيلك مليان من هالشي', have: '✋ عندك نفسه أو أحسن', teamawm: '🐍 الأفعى عند واحد من جماعتك — وحدة للفريق', cd: '🪁 الطيارة بعدها ما رجعت (مرة كل 3 دقايق للفريق)', late: '⏰ فات وقته', none: '🪂 ماكو أحد من جماعتك مطرود ينتظر', solo: '👥 بالفرق بس', team: '🎯 واحد من جماعتك هو المطلوب هسه', far: '🏪 لازم تكون يم البسطة', bad: '✋ ما ينفع هسه' };
-  function openShop(i) { const MA = matchApi(); if (!MA || !MA.X) return; const st = MA.X.stalls[i]; $('shopT').textContent = `🏪 بسطة أبو جاسم${st ? ' — ' + st.name : ''}`; renderShop(); $('shopSheet').hidden = false; Sfx.click(); }
+  function openShop(i) { const MA = matchApi(); if (!MA || !MA.X) return; $('invSheet').hidden = true; const st = MA.X.stalls[i]; $('shopT').textContent = `🏪 بسطة أبو جاسم${st ? ' — ' + st.name : ''}`; renderShop(); $('shopSheet').hidden = false; Sfx.click(); }
   function renderShop() {
     const MA = matchApi(); if (!MA || !MA.X) return; const p = MA.X.P[0], c = p.cash || 0, N = NW();
     $('shopCash').textContent = `💵 ${c.toLocaleString('en')}`;
@@ -1481,6 +1482,33 @@
     $('shopList').querySelectorAll('[data-b]').forEach((b) => { b.onclick = () => { const r = MA.buy(b.dataset.b); if (r === true) { b.classList.add('ok'); setTimeout(renderShop, 260); } else if (r === 'cash' || r === 'far') { toast(BUY_FAIL[r], 1500); Sfx.click(); } }; });
   }
   $('shopX').onclick = () => { Sfx.click(); $('shopSheet').hidden = true; };
+  // ================================================================ 🎒 جنطتي: كل اللي عندك بمكان واحد (الأسلحة والرصاص والدروع والقنابل والعلاج والزبيل)
+  const INV = { key: '' };
+  function invKey(X, p) { return JSON.stringify([p.cur, p.guns.map((g) => g.id + ':' + g.mag + ':' + g.scope), p.ammo, p.nades, p.nadeSel, p.heals, p.helm && [p.helm.l, Math.round(p.helm.d)], p.vest && [p.vest.l, Math.round(p.vest.d)], p.bag, p.zbl, p.cash, p.selfRev, p.wanted && Math.ceil(p.wanted.until - X.t), p.tools, p.healing && p.healing.id]); }
+  function openInv() { const MA = matchApi(); if (!MA || !MA.X) return; $('shopSheet').hidden = true; INV.key = ''; renderInv(); $('invSheet').hidden = false; Sfx.click(); }
+  function renderInv() {
+    const MA = matchApi(); if (!MA || !MA.X) return; const X = MA.X, p = X.P[0], N = NW(), G3 = N.GUNS, cap = N.ammoCap(p), O = N.orders.byId, TL = N.TOOLS; INV.key = invKey(X, p);
+    $('invCash').textContent = `💵 ${(p.cash || 0).toLocaleString('en')}`;
+    let h = `<h4>الأسلحة <em>دوس عليه تحمله</em></h4><div class="ig">` + p.guns.map((g, k) => { const W = G3[g.id], r = p.ammo[W.ammo] || 0; return `<button class="iw${k === p.cur ? ' on' : ''}${g.mag + r === 0 ? ' low' : ''}" data-w="${k}">${k === p.cur ? '<span class="tag">بإيدك</span>' : ''}<span class="ic">${W.icon}</span>${W.name}<small>${N.CLASS_NAME[W.cls]} · ${W.real}</small><b>${g.mag}<u>/${r}</u></b><span class="sc" data-s="${k}">🔭 ${N.SCOPES[g.scope].name}</span></button>`; }).join('') + '</div>';
+    h += `<h4>الرصاص <em>لحد المخزون المليان</em></h4><div class="ir">` + Object.keys(cap).map((k) => { const n = p.ammo[k] || 0; return `<span class="ic2${n >= cap[k] ? ' full' : n === 0 ? ' no' : ''}"><i>🔸</i>${N.AMMO[k].name}<b>${n}/${cap[k]}</b></span>`; }).join('') + '</div>';
+    const arm = (slot, ic, nm) => { const a = p[slot], mx = a ? N.ARMOR[slot][a.l] : 1; return `<div class="ab${a ? '' : ' x'}">${ic} ${nm} ${a ? `مستوى ${a.l}` : '— ماكو'}<div class="bar"><i style="width:${a ? Math.round(100 * clamp(a.d / mx, 0, 1)) : 0}%"></i></div></div>`; };
+    h += `<h4>الدروع <em>الشريط = شگد باقي تحمّلها</em></h4><div class="ar">${arm('helm', '🪖', 'خوذة')}${arm('vest', '🦺', 'سترة')}</div>`;
+    h += `<h4>القنابل <em>${N.nadeCount(p)} من ${N.limOf(p, 'nades')} (حد زبيلك)</em></h4><div class="ir">` + N.NADE_IDS.map((k) => `<button class="ic2${p.nadeSel === k && p.nades[k] ? ' on' : ''}${p.nades[k] ? '' : ' no'}" data-n="${k}"><i>${N.NADES[k].icon}</i>${N.NADES[k].name}<b>×${p.nades[k] || 0}</b></button>`).join('') + '</div>';
+    h += `<h4>العلاج <em>دوس عليه تستعمله</em></h4><div class="ir">` + Object.keys(N.HEALS).map((k) => { const H = N.HEALS[k]; return `<button class="ic2${p.heals[k] ? '' : ' no'}${p.healing && p.healing.id === k ? ' on' : ''}" data-h="${k}"><i>${H.icon}</i>${H.name}<b>${p.heals[k] || 0}/${N.limOf(p, k)}</b></button>`; }).join('') + '</div>';
+    const nb = Object.values(p.bag).reduce((a, b) => a + b, 0), capN = N.MT.ZBL[Math.max(0, Math.min(2, (p.zbl || 1) - 1))];
+    h += `<h4>الزبيل (أغراض العقد) <em>${nb} من ${capN}</em></h4><div class="ir">` + (nb ? Object.entries(p.bag).map(([k, n]) => `<span class="ic2"><i>${O[k].icon}</i>${O[k].name}<b>×${n}</b></span>`).join('') : '<span class="kst">فاضي — اجمع أغراض العقد 📜</span>') + '</div>';
+    const ex = []; if (p.selfRev) ex.push('<span class="ic2"><i>💉</i>إنعاش ذاتي<b>×1</b></span>'); if (p.wanted) ex.push(`<span class="ic2 on"><i>🎯</i>إنت المطلوب<b>${Math.max(0, Math.ceil(p.wanted.until - X.t))} ث</b></span>`); for (const t of p.tools || []) if (TL[t]) ex.push(`<span class="ic2"><i>${TL[t].icon}</i>${TL[t].name}</span>`);
+    if (ex.length) h += `<h4>أشياء ثانية</h4><div class="ir">${ex.join('')}</div>`;
+    $('invBody').innerHTML = h;
+  }
+  $('invBody').addEventListener('click', (e) => { const MA = matchApi(); if (!MA || !MA.X) return; const p = MA.X.P[0], N = NW();
+    const sc = e.target.closest('[data-s]'); if (sc) { const k = +sc.dataset.s, ids = N.SCOPE_IDS, nx = ids[(ids.indexOf(p.guns[k].scope) + 1) % ids.length]; MA.setScope(k, nx); Sfx.click(); renderInv(); return; }
+    const w = e.target.closest('[data-w]'); if (w) { const k = +w.dataset.w; if (k !== p.cur) { MA.swap(k); Sfx.click(); } renderInv(); return; }
+    const n = e.target.closest('[data-n]'); if (n) { if (!MA.nadeSel(n.dataset.n)) toast('💣 ماعندك من هالقنبلة', 1200); else Sfx.click(); renderInv(); return; }
+    const hl = e.target.closest('[data-h]'); if (hl) { const id = hl.dataset.h; if (!p.heals[id]) toast(`${N.HEALS[id].icon} ماعندك ${N.HEALS[id].name}`, 1200); else if (!MA.heal(id)) toast(p.hp >= 100 && !N.HEALS[id].en ? '❤️ دمك كامل' : '💊 هالعلاج ما ينفع هسه (الضماد والإسعاف لحد 75)', 1500); else Sfx.click(); renderInv(); } });
+  $('invX').onclick = () => { Sfx.click(); $('invSheet').hidden = true; };
+  $('vBag').onclick = () => { if ($('invSheet').hidden) openInv(); else { $('invSheet').hidden = true; Sfx.click(); } };
+  $('mBag').addEventListener('click', () => openInv());
   /** حالة القتال بالواجهة: الأزرار، الأسلحة، الدم والدرع، والتقدّم (تعبئة/علاج/إنعاش) */
   function updateCombatHud(dt) {
     const MA = matchApi(); if (!MA || !MA.X) return; const X = MA.X, p = X.P[0], S3 = WD.S, h = S3.hero, G3 = NW().GUNS, A3 = NW().AMMO;
@@ -1737,6 +1765,7 @@
     { const t = p.mode === 'sky' && X.t < self.NattaWorld3D.MT.LOBBY ? '' : `💵 ${(p.cash || 0).toLocaleString('en')}`; if ($('mCash').textContent !== t) $('mCash').textContent = t; }
     { const k = p.mode === 'out' && !T.won && !X.over; if ($('kitBtn').hidden === k) $('kitBtn').hidden = !k; if (!k && !$('kitSheet').hidden && KS.from === 'out') $('kitSheet').hidden = true; }
     if (!$('shopSheet').hidden && (!MA.shopNear() || p.mode !== 'walk')) $('shopSheet').hidden = true;
+    if (!$('invSheet').hidden && invKey(X, p) !== INV.key) renderInv(); // 🎒 تتحدّث وهي مفتوحة
     if (spec && WS.spec != null && WS.spec >= 0) { const list = X.P.filter((q) => q.bot && (q.mode === 'walk' || q.mode === 'rope' || q.mode === 'glide' || q.mode === 'drive')); const q = list.sort((a, b) => (a.team === 0 ? -1 : 0) - (b.team === 0 ? -1 : 0))[WS.spec % Math.max(1, list.length)]; if (q) { WD.S.focus = { t: 0.5, x: q.x, z: q.z, y: q.y, dist: 10 / 0.85, yaw: (WD.S.focus && WD.S.focus.yaw) || q.face + Math.PI }; if (WS.specName !== q.name) { WS.specName = q.name; toast(`👁️ تتفرّج على ${q.name}${q.team === 0 ? ' (زميلك)' : ''}`, 1600); } } }
     if (WS.fireworks > 0) { WS.fireworks -= dt; WS.fwT = (WS.fwT || 0) - dt; if (WS.fwT <= 0) { WS.fwT = 0.35; const hh = WD.S.hero, a = Math.random() * 6.28, r = 6 + Math.random() * 14; sparkleAt(hh.x + Math.cos(a) * r, hh.y + 8 + Math.random() * 10, hh.z + Math.sin(a) * r, [['#FFD23F', '#FF5A5F'], ['#4CC9F0', '#F72585'], ['#B5E48C', '#FFFFFF']][Math.floor(Math.random() * 3)], 'star', 22, 2.2); Sfx.coin(); } }
     clipTick();

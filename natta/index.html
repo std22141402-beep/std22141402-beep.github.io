@@ -485,6 +485,20 @@ html.land .sheet{top:calc(env(safe-area-inset-top) + 8px);max-height:calc(100vh 
 #kitBody .ks{display:grid;grid-template-columns:68px 1fr;align-items:center;gap:6px;margin:5px 0}#kitBody .ks>span{font:500 12px/1.2 var(--f)}#kitBody .kc{display:flex;gap:3px}#kitBody .kc button{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-left:1px!important;padding-right:1px!important;font-size:11px!important}#kitBody .ks button{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--tx);border-radius:9px;padding:7px 4px;font:500 11.5px/1.15 var(--f);white-space:nowrap}#kitBody .kc.n button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px}#kitBody .kc.n button i{font-style:normal;font-size:16px}#kitBody .ks button.on{border-color:var(--ac);background:rgba(242,184,75,.25)}
 #kitBody .kst{font:400 11px/1.5 var(--f);color:var(--mu);margin:8px 2px 2px}
 .lb-kit b{font:500 12px/1.3 var(--f);color:#fff}.lb-kit #lbKitBtn{padding:5px 12px}
+
+/* 🎒 جنطتي */
+#mBag{pointer-events:auto;cursor:pointer}.sheet.inv{max-height:62vh}html.land .sheet.inv{max-height:calc(100vh - 110px)}
+#invBody{overflow:auto;padding:0 12px 4px;-webkit-overflow-scrolling:touch}#invBody h4{font:600 12px/1 var(--f);color:var(--ac2);margin:10px 2px 6px;display:flex;justify-content:space-between;gap:8px}#invBody h4 em{font-style:normal;color:var(--mu);font-weight:400}
+#invBody .ig{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#invBody .iw{position:relative;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);border-radius:12px;padding:8px 6px 7px;color:var(--tx);font:500 12.5px/1.2 var(--f);display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+#invBody .iw.on{border-color:var(--ac);background:rgba(242,184,75,.2)}#invBody .iw .ic{font-size:22px}#invBody .iw small{font:400 9.5px/1.2 var(--f);color:var(--mu)}
+#invBody .iw b{font:600 13px/1 var(--f);direction:ltr}#invBody .iw b u{text-decoration:none;color:var(--mu);font-weight:400;font-size:11px}#invBody .iw.low b{color:#FF8A7A}
+#invBody .iw .sc{border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.25);color:var(--tx);border-radius:7px;padding:3px 7px;font:500 10.5px/1 var(--f);margin-top:2px}
+#invBody .iw .tag{position:absolute;top:4px;left:5px;font:600 9px/14px var(--f);padding:0 5px;border-radius:7px;background:var(--ac);color:#2a1700}
+#invBody .ir{display:flex;flex-wrap:wrap;gap:5px}#invBody .ic2{display:flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);border-radius:10px;padding:7px 9px;color:var(--tx);font:500 12px/1.2 var(--f)}
+#invBody .ic2 i{font-style:normal;font-size:16px}#invBody .ic2 b{font:600 12px/1 var(--f);color:var(--ac2);direction:ltr}#invBody .ic2.on{border-color:var(--ac);background:rgba(242,184,75,.2)}#invBody .ic2.no{opacity:.4}#invBody .ic2.full b{color:#C7F5C9}
+#invBody .ar{display:grid;grid-template-columns:1fr 1fr;gap:5px}#invBody .ab{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);border-radius:10px;padding:8px 9px;font:500 12px/1.2 var(--f)}#invBody .ab .bar{height:5px;border-radius:3px;background:rgba(0,0,0,.4);margin-top:6px;overflow:hidden}#invBody .ab .bar i{display:block;height:100%;background:#5AA9F0;border-radius:3px}#invBody .ab.x{opacity:.45}
+#invBody .kst{font:400 11px/1.5 var(--f);color:var(--mu);margin:6px 2px 2px}
 </style>
 <script>
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
@@ -621,7 +635,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   <button id="brakeBtn" class="ctl cb" hidden aria-label="بريك"><svg><use href="#i-brake"/></svg></button>
   <button id="actBtn" class="ctl" hidden></button>
   <div id="vbar" hidden>
-    <div id="vtools"><button class="hud-btn" id="vPause" aria-label="إيقاف"><svg><use href="#i-pause"/></svg></button><button class="hud-btn" id="vOrders" aria-label="طلباتي"><svg><use href="#i-orders"/></svg><i id="vOrdN"></i></button><button class="hud-btn" id="vMap" aria-label="الخريطة"><svg><use href="#i-map"/></svg></button></div>
+    <div id="vtools"><button class="hud-btn" id="vPause" aria-label="إيقاف"><svg><use href="#i-pause"/></svg></button><button class="hud-btn" id="vOrders" aria-label="طلباتي"><svg><use href="#i-orders"/></svg><i id="vOrdN"></i></button><button class="hud-btn" id="vMap" aria-label="الخريطة"><svg><use href="#i-map"/></svg></button><button class="hud-btn" id="vBag" aria-label="جنطتي" hidden><svg><use href="#i-bag"/></svg></button></div>
     <div id="vobj"></div>
     <div id="mBag" hidden></div>
     <div id="mTeam" hidden></div>
@@ -700,6 +714,8 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
   <!-- 🏪 بسطة أبو جاسم (ما توگف اللعب) -->
   <section id="shopSheet" class="sheet" hidden><div class="shd"><b id="shopT">🏪 بسطة أبو جاسم</b><span class="cash" id="shopCash"></span><button id="shopX" class="shx" aria-label="سكّر"><svg><use href="#i-close"/></svg></button></div><div id="shopList"></div><div class="shf" id="shopFoot">تمشي وتسكر وحدها · الفلوس من الجمع والصيد والإنعاش</div></section>
+  <!-- 🎒 جنطتي: كل اللي عندك (الأسلحة والرصاص والدروع والقنابل والعلاج والزبيل) -->
+  <section id="invSheet" class="sheet inv" hidden><div class="shd"><b>🎒 جنطتي</b><span class="cash" id="invCash"></span><button id="invX" class="shx" aria-label="سكّر"><svg><use href="#i-close"/></svg></button></div><div id="invBody"></div><div class="shf">دوس على السلاح تحمله · على المنظار تبدّله · على العلاج تستعمله · على القنبلة تختارها</div></section>
   <!-- 🎒 العدّة من أبو جاسم -->
   <section id="kitSheet" class="sheet kit" hidden><div class="shd"><b>🎒 عدّتك من أبو جاسم</b><span class="cash" id="kitWhen"></span><button id="kitX" class="shx" aria-label="سكّر"><svg><use href="#i-close"/></svg></button></div><div id="kitBody"></div><div class="shf"><button class="btn primary" id="kitOk">تمام</button></div></section>
 </div>

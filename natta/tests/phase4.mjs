@@ -300,7 +300,7 @@ await page.mouse.move(bx.x, bx.y); await page.mouse.down(); await until(() => !!
 const u3 = await G(() => ({ cook: !!window.__natta.WD.match.X.P[0].cook, x: !document.getElementById('nadeX').hidden, prog: document.querySelector('#cbtProg b').textContent }));
 await shot('03-arc');
 const n0 = await G(() => window.__natta.WD.match.X.nades.length + window.__natta.WD.match.X.fires.length);
-await page.mouse.up(); await until(() => window.__natta.WD.match.X.fires.length > 0, 12000);
+await page.mouse.up(); await until(() => window.__natta.WD.match.X.nades.length + window.__natta.WD.match.X.fires.length > 0, 8000); await G(() => { const W = window.__natta.WD, X = W.match.X; for (let k = 0; k < 30 * 6 && !X.fires.length; k++) W.step(1 / 30, {}); }); // (المتصفح الوهمي بطيء: نمشي وقت اللعبة لحد ما تطيح)
 const u4 = await G(() => { const X = window.__natta.WD.match.X; return { n: X.nades.length + X.fires.length, fires: X.fires.length, cook: !!X.P[0].cook, molo: X.P[0].nades.molo || 0 }; });
 await shot('04-fire');
 await page.mouse.move(bx.x, bx.y); await page.mouse.down(); await until(() => !!window.__natta.WD.match.X.P[0].cook && !document.getElementById('nadeX').hidden, 5000);
@@ -317,6 +317,22 @@ if (!(u4.fires >= 1 && !u4.cook && u4.molo === 0 && !u5.cook && u7 && bx.vis)) c
 ok(bx.vis && u1.wheel && u1.n === 3 && u2 === 'molo' && u3.cook && u3.x && /مولوتوف|بإيدك/.test(u3.prog) && u4.fires >= 1 && !u4.cook && u4.molo === 0 && !u5.cook && u5.frag === 2 && u6.menu && u6.n === 13 && /💵/.test(u6.cash) && u7,
   `(14) الواجهة: نقرة القنبلة فتحت ${u1.n} أنواع، اخترت ${u2} · مسكة: الحلقة مسحوبة («${u3.prog}») وشيل = انذبت وولّعت نار · سحبتها على ✕: رجعت (رمانات ${u5.frag}) · مسكة العلامات: ${u6.n} أمر/كلام · ${u6.cash}`);
 await fast(1e-6);
+
+// (15) 🎒 جنطتي: كل عدّتك بمكان واحد — تحمل سلاح، تبدّل منظار، تستعمل علاج، وتختار قنبلة
+await G(() => { const W = window.__natta.WD, X = W.match.X, me = X.P[0], L = window.__lh; L.clean(); me.hp = 60; me.heals = { band: 4, kit: 1, drink: 1 }; me.cur = 0; me.swapT = 0; me.nades = { frag: 2, smoke: 1 }; me.nadeSel = 'frag'; me.selfRev = 1; });
+await fast(1); await wait(500);
+await page.tap('#vBag', { force: true }); await until(() => !document.getElementById('invSheet').hidden, 5000); await wait(400);
+const i1 = await G(() => { const b = document.getElementById('invBody'); return { open: !document.getElementById('invSheet').hidden, guns: b.querySelectorAll('.iw').length, names: [...b.querySelectorAll('.iw')].map((e) => e.textContent.slice(0, 14)).join(' | '), ammo: b.querySelectorAll('.ic2 i').length, cash: document.getElementById('invCash').textContent, txt: b.textContent }; });
+await shot('07-inv');
+await page.tap('#invBody [data-w="1"]', { force: true }); await wait(300);
+const i2 = await G(() => window.__natta.WD.match.X.P[0].cur);
+const sc0 = await G(() => window.__natta.WD.match.X.P[0].guns[1].scope); await page.tap('#invBody [data-s="1"]', { force: true }); await wait(250); const sc1 = await G(() => window.__natta.WD.match.X.P[0].guns[1].scope);
+await page.tap('#invBody [data-n="smoke"]', { force: true }); await wait(250); const i3 = await G(() => window.__natta.WD.match.X.P[0].nadeSel);
+await page.tap('#invBody [data-h="band"]', { force: true }); await wait(250); const i4 = await G(() => { const p = window.__natta.WD.match.X.P[0]; return p.healing && p.healing.id; });
+await page.tap('#invX', { force: true }); await wait(200); const i5 = await G(() => document.getElementById('invSheet').hidden);
+await fast(1e-6);
+ok(i1.open && i1.guns === 3 && /الأسلحة/.test(i1.txt) && /الرصاص/.test(i1.txt) && /الدروع/.test(i1.txt) && /القنابل/.test(i1.txt) && /العلاج/.test(i1.txt) && /الزبيل/.test(i1.txt) && /إنعاش ذاتي/.test(i1.txt) && i2 === 1 && sc1 !== sc0 && i3 === 'smoke' && i4 === 'band' && i5,
+  `(15) 🎒 جنطتي: ${i1.guns} أسلحة (${i1.names}) + الرصاص والدروع والقنابل والعلاج والزبيل (${i1.cash}) · حملت الثاني، بدّلت منظاره ${sc0}←${sc1}، اخترت ${i3}، واستعملت ${i4}`);
 
 // (13) 🎒 تبدّل عدّتك وانت مطرود: ترجع بالجديدة
 const r13 = await G(() => {
