@@ -468,7 +468,7 @@ export function createView(cfg, G, sim) {
   const heading = () => ((cam.yaw * 180) / Math.PI % 360 + 360) % 360;
 
   // ================================================================ الحركة والرسم كل فريم
-  let lastNow = 0, lastT = -1, slow = 0, frames = 0, pr = 2, cssW = 390, cssH = 844, camFov = 62;
+  let lastNow = 0, lastT = -1, frames = 0, pr = 2, cssW = 390, cssH = 844, camFov = 62;
   const o3 = new Object3D(); o3.rotation.order = 'YXZ';
   const tmp = new Vector3(), tmp2 = new Vector3();
   function setSize(w, h, ratio) { cssW = w; cssH = h; pr = ratio; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -619,7 +619,19 @@ export function createView(cfg, G, sim) {
   }
   // ⚡ النسخ (InstancedMesh) الفاضية (عددها 0) جانت تنرسم هم — رسمة لون ورسمة ظل لكل وحدة (~90 رسمة ضايعة بالغابة). نخفيها بس وقت الرسم
   let IMS = null, imsAt = 0; const hidIM = [];
+  // ⚙️ جودة الرسم (تتبدّل وحدها حسب سرعة الجهاز): حجم خريطة الظل وكم مرة تنحدّث، الحشيش، ومدى الرؤية
+  const Q = { shadow: 2048, every: 1, grass: true, far: 1 }; let shadowN = 0;
+  function setQuality(o) {
+    Object.assign(Q, o || {}); const want = Q.shadow > 0;
+    if (want) { if (sun.shadow.mapSize.x !== Q.shadow) { sun.shadow.mapSize.set(Q.shadow, Q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
+    if (sun.castShadow !== want) sun.castShadow = want; // (تطفّي الظل مرة وحدة تعيد بناء الشيدرز: نسويها بس بالجودة الخفيفة)
+    renderer.shadowMap.autoUpdate = Q.every <= 1; renderer.shadowMap.needsUpdate = true;
+    if (IV && IV.MEAD && IV.MEAD.setVisible) IV.MEAD.setVisible(Q.grass);
+  }
+  /** نجهّز كل الشيدرز مقدّماً (حتى أول انفجار أو نار أو صندوق ما يقطّع اللعب) */
+  function prewarm() { try { renderer.compile(scene, camera); } catch (e) { /* */ } }
   function drawScene() {
+    if (Q.every > 1 && (shadowN++ % Q.every) === 0) renderer.shadowMap.needsUpdate = true; // (الظل ينحدّث كل فريمين/ثلاثة بالجودة الأوطى)
     if (!IMS || frames - imsAt > 90) { IMS = []; imsAt = frames; scene.traverse((o) => { if (o.isInstancedMesh) IMS.push(o); }); }
     hidIM.length = 0; for (const m of IMS) if (m.visible && m.count === 0) { m.visible = false; hidIM.push(m); }
     renderer.render(scene, camera);
@@ -629,8 +641,8 @@ export function createView(cfg, G, sim) {
     const now = performance.now(), rdt = lastNow ? clamp((now - lastNow) / 1000, 0, 0.1) : 1 / 60; lastNow = now;
     const dt = lastT >= 0 ? clamp(t - lastT, 0, 0.1) : 1 / 60; lastT = t;
     U.time.value = t; U.wind.value = damp(U.wind.value, S.wind, 3, dt);
-    frames++; slow = slow * 0.97 + (rdt > 1 / 38 ? 1 : 0) * 0.03;
-    if (frames > 90 && slow > 0.6 && pr > 1.01) { setSize(cssW, cssH, Math.max(1, pr - 0.25)); slow = 0; frames = 0; }
+    frames++; void rdt;
+    // (تبديل الدقة والجودة حسب سرعة الجهاز صار بالواجهة: app.js ← GFX)
     const e = S.hero; if (!e || !hero) return;
     if (builtFor !== S.vq.camp) { placeCampVisual(); builtFor = S.vq.camp; }
     buildHi(opts.budget != null ? opts.budget : 4, e.x, e.z);
@@ -673,12 +685,12 @@ export function createView(cfg, G, sim) {
     sky.position.copy(camera.position);
     const cx = camera.position.x, cz = camera.position.z, bonus = (S.scope ? 500 : 0) + smooth(40, 95, camera.position.y) * 160;
     for (const c of chunks) {
-      const d2 = (c.x - cx) ** 2 + (c.z - cz) ** 2, far = c.small ? c.far : c.far + bonus, vis = d2 < far * far;
+      const d2 = (c.x - cx) ** 2 + (c.z - cz) ** 2, far = (c.small ? c.far : c.far + bonus) * Q.far, vis = d2 < far * far;
       if (c.lo) { const near = d2 < c.lodAt * c.lodAt && !S.scope; c.m.visible = vis && near; c.lo.visible = vis && !near; } else c.m.visible = vis;
     }
     IV.update(t, dt, camera.position, e, opts.budget != null ? opts.budget : 6); RV.update(camera.position, dt); SV.update(t, dt, camera.position); MTV.update(t, dt, camera.position, ENV.n || 0); OV.update(t, dt, camera.position); MV.update(t, dt, camera.position);
     // الظل ثابت (ما يرجف): مركزه ينقص على بكسلات خريطة الظل باتجاه الشمس، وبساحة السماء نسبةً للجزيرة العايمة نفسها
-    { const an = e.mode === 'sky' ? G.SKY.now(S.t) : null, ax = an ? an.x : 0, ay = an ? an.y : 0, az = an ? an.z : 0, tx = 48 / 2048;
+    { const an = e.mode === 'sky' ? G.SKY.now(S.t) : null, ax = an ? an.x : 0, ay = an ? an.y : 0, az = an ? an.z : 0, tx = 48 / (sun.shadow.mapSize.x || 2048);
       _sp.set(e.x - ax, e.y - ay, e.z - az); const a = Math.round(_sp.dot(_sR) / tx) * tx, b = Math.round(_sp.dot(_sU) / tx) * tx, c = _sp.dot(SUN);
       _sp.copy(_sR).multiplyScalar(a).addScaledVector(_sU, b).addScaledVector(SUN, c); _sp.x += ax; _sp.y += ay; _sp.z += az;
       sun.target.position.copy(_sp); sun.position.copy(_sp).addScaledVector(SUN, 90); }
@@ -722,5 +734,5 @@ export function createView(cfg, G, sim) {
   const ringBell = () => { fx.bell.v += 2.4; };
   /** مقاسات البطل الحقيقية (للفحص): الطول، عرض الكتوف، طول الرجل */
   function heroDims() { if (!hero) return null; hero.root.updateMatrixWorld(true); const v = new Vector3(), e = S.hero; hero.head.getWorldPosition(v); const top = v.y + 0.115 - (e.y + anim.pose.by); hero.arms[0].sh.getWorldPosition(v); const a = v.clone(); hero.arms[1].sh.getWorldPosition(v); return { height: +top.toFixed(3), shoulders: +a.distanceTo(v).toFixed(3), leg: +(hero.pelvis.position.y).toFixed(3) }; }
-  return { IV, setSize, render, project, heading, cam, aimRay, get camFP() { return camFP; }, portrait, mapShot, buildHi, setHero: ensureHero, heroDims, pourTea, talkNpc, ringBell, renderer, scene, camera, U, fx, npcs, get pr() { return pr; }, get hiLeft() { return IV.pending(); } };
+  return { IV, setSize, setQuality, prewarm, get Q() { return Q; }, render, project, heading, cam, aimRay, get camFP() { return camFP; }, portrait, mapShot, buildHi, setHero: ensureHero, heroDims, pourTea, talkNpc, ringBell, renderer, scene, camera, U, fx, npcs, get pr() { return pr; }, get hiLeft() { return IV.pending(); } };
 }

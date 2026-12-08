@@ -717,8 +717,8 @@
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     cvs.width = Math.round(cssW * dpr); cvs.height = Math.round(cssH * dpr);
     S = land ? Math.min(cssH / 400, cssW / 700) : cssW / 400; LW = cssW / S; viewH = cssH / S;
-    if (WD && WS) WD.setSize(cssW, cssH, window.__r3dPR || Math.min(window.devicePixelRatio || 1, 2));
-    if (LB.lobby && RR) { RR.setPixelRatio(window.__r3dPR || Math.min(window.devicePixelRatio || 1, 2)); RR.setSize(cssW, cssH, false); LB.lobby.resize(cssW, cssH); }
+    if (WD && WS) WD.setSize(cssW, cssH, gfxPR()); // (سفاري يبعث resize كل ما يطلع/يختفي شريط العنوان: لازم نحافظ على الدقة المختارة)
+    if (LB.lobby && RR) { RR.setPixelRatio(window.__r3dPR || Math.min(window.devicePixelRatio || 1, 1.75)); RR.setSize(cssW, cssH, false); LB.lobby.resize(cssW, cssH); }
     applyHud();
   }
   function rr(g, x, y, w, h, r) {
@@ -864,10 +864,35 @@
   const inWorld = () => !!WS && (state === 'world' || state === 'pause' || state === 'countdown');
   const fmtTime = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const TEA_SELLER = ['🧔🏻‍♂️', 'أبو علي الچايچي'], GUESTS = ['👳🏻‍♂️', 'زوار القمة'], MERCHANT = ['👳🏻‍♂️', 'أبو جاسم التاجر'];
+  // ================================================================ ⚙️ جودة الرسم: تلقائية حسب سرعة جهازك (أو تختارها بالإعدادات)
+  // الآيفون شاشته دقيقة هواية (×3): نرسم بدقة أوطى شوية ونشيل التنعيم، ونراقب الفريمات — إذا ثگلت ننزّل الدقة، وبعدين الظل والحشيش ومدى الرؤية، وإذا خفّت نرجّعها
+  const GFX_T = [
+    { id: 'high', name: 'عالية', shadow: 2048, every: 1, grass: true, far: 1, pr: [1.25, 2] },
+    { id: 'mid', name: 'متوسطة', shadow: 1024, every: 2, grass: true, far: 0.85, pr: [1, 1.6] },
+    { id: 'low', name: 'خفيفة', shadow: 0, every: 1, grass: false, far: 0.7, pr: [0.8, 1.25] },
+  ];
+  const GFX = { tier: 0, pr: 1, acc: 0, n: 0, good: 0, last: 0, drops: 0 };
+  const gfxHiDpi = () => (window.devicePixelRatio || 1) >= 2;
+  function gfxInit() {
+    const pref = save.gfx || 'auto', maxPR = Math.min(window.devicePixelRatio || 1, 2);
+    GFX.tier = pref === 'high' ? 0 : pref === 'mid' ? 1 : pref === 'low' ? 2 : gfxHiDpi() ? 1 : 0;
+    const T = GFX_T[GFX.tier]; GFX.pr = clamp(pref === 'auto' ? (gfxHiDpi() ? 1.5 : maxPR) : T.pr[1], Math.min(T.pr[0], maxPR), Math.min(T.pr[1], maxPR)); GFX.acc = GFX.n = GFX.good = 0; GFX.last = performance.now();
+  }
+  const gfxPR = () => window.__r3dPR || GFX.pr;
+  function gfxApply() { if (!WD) return; const T = GFX_T[GFX.tier]; WD.view.setQuality({ shadow: T.shadow, every: T.every, grass: T.grass, far: T.far }); if (WS) WD.setSize(cssW, cssH, gfxPR()); }
+  /** كل ثانيتين: معدّل الفريم — أبطأ من ~47 فريم ننزّل، وثابت على 60 ثماني ثواني نرجّع درجة */
+  function gfxTick(raw) {
+    if ((save.gfx && save.gfx !== 'auto') || window.__r3dPR || state !== 'world' || !WS || !(raw > 0) || raw > 0.25 || document.hidden) return;
+    GFX.acc += raw; GFX.n++; if (GFX.acc < 2) return; const avg = (GFX.acc / GFX.n) * 1000; GFX.acc = GFX.n = 0; const now = performance.now(); if (now - GFX.last < 3000) return;
+    const T = GFX_T[GFX.tier], maxPR = Math.min(window.devicePixelRatio || 1, 2), lo = Math.min(T.pr[0], maxPR), hi = Math.min(T.pr[1], maxPR);
+    if (avg > 21) { GFX.good = 0; if (GFX.pr > lo + 0.01) GFX.pr = Math.max(lo, +(GFX.pr - 0.2).toFixed(2)); else if (GFX.tier < 2) { GFX.tier++; GFX.pr = Math.min(GFX.pr, GFX_T[GFX.tier].pr[1]); } else return; GFX.drops++; GFX.last = now; gfxApply(); }
+    else if (avg < 17.6) { if (++GFX.good >= 4) { GFX.good = 0; if (GFX.pr < hi - 0.01) GFX.pr = Math.min(hi, +(GFX.pr + 0.15).toFixed(2)); else if (GFX.tier > (gfxHiDpi() ? 1 : 0) && GFX.drops < 4) { GFX.tier--; GFX.pr = Math.max(GFX.pr, GFX_T[GFX.tier].pr[0]); } else return; GFX.last = now; gfxApply(); } }
+    else GFX.good = 0;
+  }
   let glLost = 0;
   function sharedRenderer() {
     if (!RR) {
-      RR = self.NattaWorld3D.makeRenderer($('g3d'));
+      gfxInit(); RR = self.NattaWorld3D.makeRenderer($('g3d'), save.gfx === 'high' || (!gfxHiDpi() && save.gfx !== 'low')); // (التنعيم بس للشاشات العادية، أو إذا اخترت «عالية»)
       // 🛟 الآيفون أحياناً يسحب الرسم (لمن تطلع من سفاري أو الذاكرة تمتلي): ما نطلّعك، نحفظ ونوكّف ونرجّعه
       $('g3d').addEventListener('webglcontextlost', (e) => { e.preventDefault(); glLost = performance.now(); if (WS) { saveWorld(); if (state === 'world') pause(); } $('glLost').hidden = false; });
       $('g3d').addEventListener('webglcontextrestored', () => { glLost = 0; $('glLost').hidden = true; if (WS) { WD.view.IV.warm(WD.S.hero.x, WD.S.hero.z, WD.S.hero.y + 3); toast('✅ رجع الرسم — اضغط «كمّل ▶»', 2600); } });
@@ -1075,7 +1100,7 @@
     }
     if (WS) leaveWorld(); LB.on = false;
     WS = { t: 0, fade: 1, fadeCol: '255,255,255', warp: !!opts.warp, paid: 0, jumpBuf: 0, dlg: null, act: null, threat: 0, warned: {}, usedJ: false, usedCam: false, landedT: 0, pins: [], mapOpen: false, map: null, fog: null, lastReveal: null, revealed: 0, delivered: false, endT: 0, obj: '', hurtT: 0, mapHi: false, portrait: null, phase: 'walk', trail: [], saveT: 0 };
-    WD.setSize(cssW, cssH, window.__r3dPR || Math.min(window.devicePixelRatio || 1, 2));
+    WD.setSize(cssW, cssH, gfxPR()); gfxApply(); setTimeout(() => { if (WD) WD.view.prewarm(); }, 400); // ⚙️ الجودة + نبني الشيدرز مقدّماً
     const sn = !opts.fresh && !opts.at && !opts.warp && save.ws && save.ws.v === 1 && Date.now() - (save.ws.at || 0) < 30 * 864e5 ? save.ws : null; // 💾 رحلة محفوظة؟
     const seed = sn ? sn.seed : window.__seed != null ? window.__seed : (Math.random() * 4294967295) >>> 0;
     WD.setTools(save.tools || {});
@@ -2034,29 +2059,22 @@
     for (const i of X.teams[0].members) { const q = X.P[i]; if (i === 0 || q.mode === 'out' || q.mode === 'sky' || q.mode === 'won') continue; out.push({ x: q.x, z: q.z, dot: q.mode === 'down' ? '#FF8A3D' : X.teams[0].color, edge: true }); }
     return out;
   }
+  /** 🗺️ الخريطة الصغيرة: نرسم محتواها (الخريطة والضباب والعلامات) بكانفس صغير 10 مرات بالثانية بس، وكل فريم ننسخه ونرسم فوكه السهم والمخروط — الإيموجي والصور الكبيرة كل فريم چانت تثگّل */
+  const MM = { cv: null, t: -9, x: 1e9, z: 0, r: 0, sz: 0 };
   function drawMinimap() {
     const m = WS.map; if (!m) return;
-    const cx = MINI.x(), cy = MINI.y(), r = MINI.r, p = WD.S.hero, Wd = m.canvas.width, Hh = m.canvas.height;
-    const ppmMap = Wd / (m.z1 - m.z0), view = 140, sc = r / view / ppmMap;
-    const [u, v] = mapUV(m, p.x, p.z);
-    ctx.save();
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fillStyle = 'rgba(16,20,24,.88)'; ctx.fill(); ctx.clip();
-    ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-u * Wd, -v * Hh);
-    ctx.drawImage(m.canvas, 0, 0); ctx.drawImage(WS.fog, 0, 0);
-    ctx.restore();
+    const cx = MINI.x(), cy = MINI.y(), r = MINI.r, p = WD.S.hero, k = S * dpr, sz = Math.ceil((r * 2 + 6) * k);
+    if (!MM.cv) MM.cv = document.createElement('canvas');
+    if (MM.sz !== sz) { MM.cv.width = MM.cv.height = sz; MM.sz = sz; MM.t = -9; }
+    if (time - MM.t > 0.1 || time < MM.t || MM.r !== r || Math.hypot(p.x - MM.x, p.z - MM.z) > 3) {
+      MM.t = time; MM.x = p.x; MM.z = p.z; MM.r = r; const g = MM.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, sz, sz); g.setTransform(k, 0, 0, k, sz / 2, sz / 2);
+      drawMiniContent(g, 0, 0, r, p, m);
+    }
+    const hs = sz / k / 2; ctx.drawImage(MM.cv, cx - hs, cy - hs, hs * 2, hs * 2);
     ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.clip();
     const yaw = (WD.heading() * Math.PI) / 180, ca = Math.atan2(-Math.cos(yaw), Math.sin(yaw));
     const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, ca - 0.45, ca + 0.45); ctx.closePath(); ctx.fill();
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '15px Readex,-apple-system,system-ui,sans-serif';
-    for (const pin of WS.pins) { let dx = (pin.z - p.z) * (r / view), dy = -(pin.x - p.x) * (r / view); const l = Math.hypot(dx, dy); if (l > r - 9) { dx *= (r - 9) / l; dy *= (r - 9) / l; } ctx.fillText(PIN_ICON[pin.type], cx + dx, cy + dy); }
-    ctx.font = '13px Readex,-apple-system,system-ui,sans-serif';
-    { const c = WD.S.car; if (c && WD.S.hero.mode !== 'drive' && Math.abs(c.x - p.x) < view && Math.abs(c.z - p.z) < view) { const dx = (c.z - p.z) * (r / view), dy = -(c.x - p.x) * (r / view); if (Math.hypot(dx, dy) < r - 6) ctx.fillText('🚙', cx + dx, cy + dy); } }
-    for (const it of WD.S.items) { if (it.taken || Math.abs(it.x - p.x) > view || Math.abs(it.z - p.z) > view) continue; const dx = (it.z - p.z) * (r / view), dy = -(it.x - p.x) * (r / view); if (Math.hypot(dx, dy) < r - 6) ctx.fillText(WD.S.tasks.find((q) => q.id === it.task).def.icon, cx + dx, cy + dy); }
-    { const tg = WD.trackTarget(); if (tg) { let dx = (tg.z - p.z) * (r / view), dy = -(tg.x - p.x) * (r / view); const l = Math.hypot(dx, dy); if (l > r - 10) { dx *= (r - 10) / l; dy *= (r - 10) / l; ctx.fillStyle = 'rgba(255,210,63,.9)'; ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 9, 0, TAU); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.font = '12px Readex,-apple-system,system-ui,sans-serif'; ctx.fillText(tg.icon, cx + dx, cy + dy + 0.5); } } }
-    { const mk = matchMapMarks(); if (mk.length) { ctx.font = '13px Readex,-apple-system,system-ui,sans-serif'; // 🏪📦🎯⚠️ علامات السباق (المهمّة تلزم الحافة إذا بعيدة)
-      for (const q of mk) { let dx = (q.z - p.z) * (r / view), dy = -(q.x - p.x) * (r / view); const l = Math.hypot(dx, dy); if (l > r - 9) { if (!q.edge) continue; dx *= (r - 9) / l; dy *= (r - 9) / l; }
-        if (q.dot) { ctx.fillStyle = q.dot; ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 3.6, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1; ctx.stroke(); } else ctx.fillText(q.ic, cx + dx, cy + dy); } } }
     ctx.restore();
     drawArrow(ctx, cx, cy, p.face, 7, '#FFD98C');
     ctx.save(); ctx.globalAlpha = clamp(+save.hudA || 1, 0.5, 1);
@@ -2064,6 +2082,27 @@
     ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
     ctx.font = '600 10px Readex,-apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(10,13,18,.75)'; ctx.beginPath(); ctx.arc(cx, cy - r, 7, 0, TAU); ctx.fill(); ctx.fillStyle = '#FFD98C'; ctx.fillText('ش', cx, cy - r + 0.5); ctx.restore();
+  }
+  function drawMiniContent(g, cx, cy, r, p, m) {
+    const Wd = m.canvas.width, Hh = m.canvas.height;
+    const ppmMap = Wd / (m.z1 - m.z0), view = 140, sc = r / view / ppmMap;
+    const [u, v] = mapUV(m, p.x, p.z);
+    g.save();
+    g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fillStyle = 'rgba(16,20,24,.88)'; g.fill(); g.clip();
+    g.translate(cx, cy); g.scale(sc, sc); g.translate(-u * Wd, -v * Hh);
+    g.drawImage(m.canvas, 0, 0); g.drawImage(WS.fog, 0, 0);
+    g.restore();
+    g.save(); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.clip();
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '15px Readex,-apple-system,system-ui,sans-serif';
+    for (const pin of WS.pins) { let dx = (pin.z - p.z) * (r / view), dy = -(pin.x - p.x) * (r / view); const l = Math.hypot(dx, dy); if (l > r - 9) { dx *= (r - 9) / l; dy *= (r - 9) / l; } g.fillText(PIN_ICON[pin.type], cx + dx, cy + dy); }
+    g.font = '13px Readex,-apple-system,system-ui,sans-serif';
+    { const c = WD.S.car; if (c && WD.S.hero.mode !== 'drive' && Math.abs(c.x - p.x) < view && Math.abs(c.z - p.z) < view) { const dx = (c.z - p.z) * (r / view), dy = -(c.x - p.x) * (r / view); if (Math.hypot(dx, dy) < r - 6) g.fillText('🚙', cx + dx, cy + dy); } }
+    for (const it of WD.S.items) { if (it.taken || Math.abs(it.x - p.x) > view || Math.abs(it.z - p.z) > view) continue; const dx = (it.z - p.z) * (r / view), dy = -(it.x - p.x) * (r / view); if (Math.hypot(dx, dy) < r - 6) g.fillText(WD.S.tasks.find((q) => q.id === it.task).def.icon, cx + dx, cy + dy); }
+    { const tg = WD.trackTarget(); if (tg) { let dx = (tg.z - p.z) * (r / view), dy = -(tg.x - p.x) * (r / view); const l = Math.hypot(dx, dy); if (l > r - 10) { dx *= (r - 10) / l; dy *= (r - 10) / l; g.fillStyle = 'rgba(255,210,63,.9)'; g.beginPath(); g.arc(cx + dx, cy + dy, 9, 0, TAU); g.fill(); g.fillStyle = '#FFFFFF'; g.font = '12px Readex,-apple-system,system-ui,sans-serif'; g.fillText(tg.icon, cx + dx, cy + dy + 0.5); } } }
+    { const mk = matchMapMarks(); if (mk.length) { g.font = '13px Readex,-apple-system,system-ui,sans-serif'; // 🏪📦🎯⚠️ علامات السباق (المهمّة تلزم الحافة إذا بعيدة)
+      for (const q of mk) { let dx = (q.z - p.z) * (r / view), dy = -(q.x - p.x) * (r / view); const l = Math.hypot(dx, dy); if (l > r - 9) { if (!q.edge) continue; dx *= (r - 9) / l; dy *= (r - 9) / l; }
+        if (q.dot) { g.fillStyle = q.dot; g.beginPath(); g.arc(cx + dx, cy + dy, 3.6, 0, TAU); g.fill(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.stroke(); } else g.fillText(q.ic, cx + dx, cy + dy); } } }
+    g.restore();
   }
   function drawStatus() { // صحة، عملات، ارتفاع (كل شارة لحالها حتى ما تتلخبط الأرقام ويه العربي)
     const h = WD.S.hero, y = 104;
@@ -2190,7 +2229,7 @@
     LB.t += dt;
     if (!LB.lobby && r3State === 'ready') { try { LB.lobby = self.NattaWorld3D.createLobby(sharedRenderer()); LB.lobby.setSkin(save.skin || 'green'); LB.sized = false; } catch (e) { console.warn('lobby', e); LB.lobby = false; } }
     if (!LB.lobby || state !== 'lobby' && state !== 'warp') return;
-    if (!LB.sized) { LB.sized = true; RR.setPixelRatio(window.__r3dPR || Math.min(window.devicePixelRatio || 1, 2)); RR.setSize(cssW, cssH, false); LB.lobby.resize(cssW, cssH); $('g3d').hidden = false; $('lobby').classList.add('l3d'); }
+    if (!LB.sized) { LB.sized = true; RR.setPixelRatio(window.__r3dPR || Math.min(window.devicePixelRatio || 1, 1.75)); RR.setSize(cssW, cssH, false); LB.lobby.resize(cssW, cssH); $('g3d').hidden = false; $('lobby').classList.add('l3d'); }
     LB.lobby.render(LB.t, dt);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cvs.width, cvs.height);
   }
@@ -2231,11 +2270,13 @@
     rng('setSens', clamp(+save.sens || 1, 0.4, 2), (v) => (+v).toFixed(2) + '×'); rng('setSensA', clamp(+save.sensA || 1, 0.4, 2), (v) => (+v).toFixed(2) + '×');
     rng('setHudA', clamp(+save.hudA || 1, 0.35, 1), (v) => Math.round(v * 100) + '%'); rng('setCtlS', clamp(+save.ctlS || 1, 0.8, 1.3), (v) => Math.round(v * 100) + '%');
     document.querySelectorAll('#setMini button').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.v - (+save.mini || 1)) < 0.01));
+    document.querySelectorAll('#setGfx button').forEach((b) => b.classList.toggle('on', b.dataset.v === (save.gfx || 'auto'))); $('setGfxN').textContent = RR ? `(هسه: ${GFX_T[GFX.tier].name} · دقة ×${gfxPR().toFixed(2)})` : '';
     document.querySelectorAll('#setXh button').forEach((b) => b.classList.toggle('on', b.dataset.v === (save.xh || '#FFFFFF')));
     $('setCmp').classList.toggle('on', save.cmp !== false); $('setFeed').classList.toggle('on', save.feed !== false);
   }
   document.querySelectorAll('#setTabs button').forEach((b) => { b.onclick = () => { document.querySelectorAll('#setTabs button').forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('#settings .set-pane').forEach((pn) => { pn.hidden = pn.dataset.p !== b.dataset.t; }); Sfx.click(); }; });
   for (const [id, key] of [['setSens', 'sens'], ['setSensA', 'sensA'], ['setHudA', 'hudA'], ['setCtlS', 'ctlS']]) $(id).addEventListener('input', () => { save[key] = +$(id).value; persist(); refreshSettings(); applyHud(); });
+  document.querySelectorAll('#setGfx button').forEach((b) => { b.onclick = () => { const was = save.gfx || 'auto'; save.gfx = b.dataset.v; persist(); gfxInit(); gfxApply(); refreshSettings(); Sfx.click(); if (save.gfx === 'high' && was !== 'high' && gfxHiDpi()) toast('✨ التنعيم يشتغل من تفتح اللعبة مرة ثانية', 2200); }; });
   document.querySelectorAll('#setMini button').forEach((b) => { b.onclick = () => { save.mini = +b.dataset.v; persist(); refreshSettings(); applyHud(); Sfx.click(); }; });
   document.querySelectorAll('#setXh button').forEach((b) => { b.onclick = () => { save.xh = b.dataset.v; persist(); refreshSettings(); Sfx.click(); }; });
   $('setCmp').onclick = () => { save.cmp = save.cmp === false; persist(); refreshSettings(); Sfx.click(); };
@@ -2330,7 +2371,7 @@
   const PF = { on: false, n: 0, upd: 0, tot: 0, no2D: false }; // ⏱️ قياس وقت الفريم (للـ‎?bench‎ بس)
   function frame(now) {
     requestAnimationFrame(frame); const f0 = PF.on ? performance.now() : 0;
-    let dt = (now - lastT) / 1000; lastT = now;
+    let dt = (now - lastT) / 1000; lastT = now; gfxTick(dt);
     if (!(dt > 0)) dt = 0;
     if (dt > 0.1) dt = 0.1;
     if (window.__timeScale) dt *= window.__timeScale; // للتصوير البطيء فقط

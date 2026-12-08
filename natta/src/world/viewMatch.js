@@ -252,5 +252,7 @@ export function createMatchView({ scene, G, sim }) {
     while (traps.length < X.traps.length) { const m = trapMesh.clone(); root.add(m); traps.push(m); }
     const me = P[0]; traps.forEach((m, k) => { const tr = X.traps[k]; m.visible = !!tr && (tr.team === 0 || Math.hypot(tr.x - me.x, tr.z - me.z) < 2.5); if (tr) m.position.set(tr.x, tr.y + 0.03, tr.z); });
   }
+  // 🔥 نجهّز مقدّماً وحدة من كل شي ينخلق وقت اللعب (حتى تنبني شيدراته ويّا الباقي، وما يقطّع أول مرة يطلع)
+  stallPool(8); dropPool(1); { const m = new Mesh(fireGeo, fireMat); m.visible = false; root.add(m); fireDisc.push(m); } for (let k = 0; k < 9; k++) { const m = new Mesh(smokeGeo, smokeMat); m.visible = false; root.add(m); smokes.push(m); }
   return { update, root, flash };
 }

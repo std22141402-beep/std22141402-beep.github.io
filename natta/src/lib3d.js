@@ -89,8 +89,8 @@ export function makeSky(top = '#2F78DA', mid = '#86C4F7', hor = '#F8E6C8', sunDi
   }));
   sky.renderOrder = -10; sky.frustumCulled = false; return sky;
 }
-export function makeRenderer(canvas) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+export function makeRenderer(canvas, aa = true) {
+  const renderer = new WebGLRenderer({ canvas, antialias: aa, powerPreference: 'high-performance' }); // (التنعيم يثگّل هواية على شاشات الآيفون العالية الدقة)
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
   return renderer;

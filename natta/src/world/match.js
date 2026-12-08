@@ -192,7 +192,9 @@ export function createMatch(G, sim) {
   const carrierOf = (t) => { let best = null, bv = -1; for (const i of X.teams[t].members) { const p = X.P[i]; if (p.mode === 'out' || p.mode === 'won') continue; const v = Object.entries(p.bag).reduce((s, [k, n]) => s + (ORD[k] ? TIERS[ORD[k].tier].unit * n : 0), 0) + (p.bot ? 0 : 0.5); if (v > bv) { bv = v; best = p; } } return best; };
   const ground = (p) => p.mode === 'walk' || p.mode === 'down';
   /** 🌾 مختبي بالحشيش الطويل (واكف أو يمشي بهدوء): ما ينشاف إلا من قريب */
-  const hid = (q, d) => d > 6.5 && (q.speed || 0) < 3.8 && G.tallGrassAt && G.tallGrassAt(q.x, q.z) > 0.5;
+  /** 🌾 كثافة الحشيش الطويل تحت اللاعب: محفوظة ونعيد حسابها بس إذا تحرّك نص متر (چانت تنحسب لكل آلي يفتّش × كل لاعب) */
+  const tgAt = (q) => { if (q._tgx === undefined || Math.abs(q.x - q._tgx) + Math.abs(q.z - q._tgz) > 0.5) { q._tgx = q.x; q._tgz = q.z; q._tg = G.tallGrassAt ? G.tallGrassAt(q.x, q.z) : 0; } return q._tg; };
+  const hid = (q, d) => d > 6.5 && (q.speed || 0) < 3.8 && tgAt(q) > 0.5;
   const enemies = (p) => X.P.filter((q) => q.team !== p.team && ground(q) && q.mode !== 'down');
   const phaseOf = (t) => (t < MT.LOBBY ? 'lobby' : t < MT.JUMP_END ? 'jump' : t < MT.FLARES ? 'collect' : t < MT.DOCK ? 'flares' : t < MT.END ? 'dock' : 'end');
   const PHASE_NAME = { lobby: '☁️ ساحة السماء', jump: '🪂 القفز', collect: '🔎 الجمع والصيد', flares: '🎆 الشعلات', dock: '⛰️ الرسو على القمة', end: '🏁 النهاية' };
@@ -1377,17 +1379,18 @@ export function createMatch(G, sim) {
   }
   /** 🕳️ گاع الآلي: مثل G.H، بس فوك السرداب يمشي على أرضية الغرفة، وبالفتحة على الدرج */
   // ⚡ ارتفاع الگاع للآلي من شبكة 1 م محفوظة (G.H غالي؛ 100 آلي × 3 مرات بكل خطوة) — بالبيوت اللي بيها سرداب نحسبه بالضبط
-  const HQ = new Map(), HQS = 1.0;
-  function Hq(x, z) { const fx = x / HQS, fz = z / HQS, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-    const c = (a, b) => { const k = (a + 40000) * 80000 + (b + 40000); let h = HQ.get(k); if (h === undefined) { if (HQ.size > 400000) HQ.clear(); h = G.H(a * HQS, b * HQS); HQ.set(k, h); } return h; };
-    const h00 = c(i, j), h10 = c(i + 1, j), h01 = c(i, j + 1), h11 = c(i + 1, j + 1); return (h00 * (1 - u) + h10 * u) * (1 - v) + (h01 * (1 - u) + h11 * u) * v; }
+  // ⚡ (تحديث) الكاش صار جدول ثابت الحجم بدل Map: الـ Map چان يكبر لـ 400 ألف ويتصفّر مرة وحدة ⇒ خطوة تقطّع (20–30 ملي ث) لمن يرجع يحسب كلشي، وياكل ذاكرة هواية بالآيفون
+  function gridCache(bits, S) {
+    const N = 1 << bits, K = new Int32Array(N).fill(-2147483648), V = new Float32Array(N), sh = 32 - bits;
+    const c = (a, b) => { const key = (a & 0xffff) | (b << 16), ix = (Math.imul(a, 0x9E3779B1) ^ Math.imul(b, 0x85EBCA77)) >>> sh; if (K[ix] === key) return V[ix]; const h = G.H(a * S, b * S); K[ix] = key; V[ix] = h; return h; };
+    return (x, z) => { const fx = x / S, fz = z / S, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j; const h00 = c(i, j), h10 = c(i + 1, j), h01 = c(i, j + 1), h11 = c(i + 1, j + 1); return (h00 * (1 - u) + h10 * u) * (1 - v) + (h01 * (1 - u) + h11 * u) * v; };
+  }
+  const Hq = gridCache(19, 1.0); // (512 ألف خانة ≈ 4 ميغا)
   // 🔫 كاش أخشن (2 م) لفحص الطلقة بالأرض: الطلقة الطايرة 600 م فوك أرض جديدة كانت تحسب آلاف النقاط (قفزات 20 ملي ث)، والتأكيد بالارتفاع الحقيقي
-  const HQ2 = new Map(), HQ2S = 2.0;
-  function Hq2(x, z) { const fx = x / HQ2S, fz = z / HQ2S, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
-    const c = (a, b) => { const k = (a + 20000) * 40000 + (b + 20000); let h = HQ2.get(k); if (h === undefined) { if (HQ2.size > 300000) HQ2.clear(); h = G.H(a * HQ2S, b * HQ2S); HQ2.set(k, h); } return h; };
-    const h00 = c(i, j), h10 = c(i + 1, j), h01 = c(i, j + 1), h11 = c(i + 1, j + 1); return (h00 * (1 - u) + h10 * u) * (1 - v) + (h01 * (1 - u) + h11 * u) * v; }
+  const Hq2 = gridCache(18, 2.0);
+  let BGC = false; // (الآلي اللي نحرّكه هسه بعيد عن الكاميرا؟)
   function botGround(x, z, y) {
-    const cel = G.cellarAt(x, z, null), h = cel || G.houseAt(x, z, 1.5) ? G.H(x, z) : Hq(x, z); if (y == null || !cel) return h; // (جوّه وحوالين البنايات: بالضبط)
+    const cel = G.cellarAt(x, z, null), h = cel || G.houseAt(x, z, 1.5) ? G.H(x, z) : BGC ? Hq2(x, z) : Hq(x, z); /* (الآلي البعيد عنك: شبكة 2 م تكفي) */ if (y == null || !cel) return h; // (جوّه وحوالين البنايات: بالضبط)
     const st = cel.st, yy = Math.min(y, st.y + 0.3); if (yy > st.y - 0.6 && !cel.hatch) return st.y;
     const pl = G.platAt(x, z, yy + 0.4); return pl && (pl.step || pl.floor) && pl.y < st.y + 0.01 && pl.y > h ? pl.y : h;
   }
@@ -1462,6 +1465,7 @@ export function createMatch(G, sim) {
     p.ammo[k] -= m; me.ammo[k] = (me.ammo[k] || 0) + m; emit(['mGift', p.i, me.i, '🔸' + AMMO[k].name + '×' + m]); chat(p, `خذ 🔸×${m}`);
   }
   function botAct(p, dt) {
+    { const me = X.P[0], cam = me.mode === 'out' || me.mode === 'sky' ? null : me; BGC = !cam || Math.abs(p.x - cam.x) + Math.abs(p.z - cam.z) > 350; }
     const A = p.ai;
     if (p.mode === 'walk') {
       if (A.goal !== 'fight' && p.pose !== 'stand') p.pose = 'stand'; // (الگعدة والنومة بس بالعركة: بعد الوگعة والإنعاش والرجعة يوگف)
@@ -1504,7 +1508,7 @@ export function createMatch(G, sim) {
         { const tw = A.wp && !A.wp.detour ? A.wp : A.trueWp; A.trueWp = tw;
           if (tw && A.stuck >= 2 && !A.path && !A.pathWait && X.t >= (A.pathRetry || 0) && !X.pathJob) { // نطلب طريق (طلب واحد بالمرة للكل)
             X.pathJob = { i: p.i, to: { x: tw.x, z: tw.z }, gen: findPath(p.x, p.z, tw.x, tw.z) }; A.pathWait = true; A.wp = tw; A.think = 3; p.speed = 0; return; } } const a0 = Math.atan2(dz, dx), sg = X.R() < 0.5 ? 1 : -1; let a = a0 + sg * (0.9 + X.R() * 0.8), L = 45;
-        for (const o of [0.45, 0.8, 1.15, 1.5, 1.9, 2.4, 2.9]) { let hit = false; for (const s2 of [sg, -sg]) { const b = a0 + o * s2; let ok = true, hy = G.H(p.x, p.z); for (let r = 2; r <= 14; r += 2) { const qy = G.H(p.x + Math.cos(b) * r, p.z + Math.sin(b) * r); if (qy - hy > 2.4 || qy < G.SEA - 0.5) { ok = false; break; } hy = qy; } if (ok) { a = b; L = 16; hit = true; break; } } if (hit) break; }
+        for (const o of [0.45, 0.8, 1.15, 1.5, 1.9, 2.4, 2.9]) { let hit = false; for (const s2 of [sg, -sg]) { const b = a0 + o * s2; const HD = G.houseAt(p.x, p.z, 16) || G.cellarAt(p.x, p.z, null) ? G.H : Hq; /* (حوالين البيوت والسرداب: الارتفاع بالضبط) */ let ok = true, hy = HD(p.x, p.z); for (let r = 2; r <= 14; r += 2) { const qy = HD(p.x + Math.cos(b) * r, p.z + Math.sin(b) * r); if (qy - hy > 2.4 || qy < G.SEA - 0.5) { ok = false; break; } hy = qy; } if (ok) { a = b; L = 16; hit = true; break; } } if (hit) break; }
         A.wp = { x: p.x + Math.cos(a) * L, z: p.z + Math.sin(a) * L, detour: true, t: X.t, g: A.goal }; A.think = L < 20 ? 1.6 : 2.5; p.speed = 0; return; }
       const wet = ny < G.SEA + 0.1; const k = wet ? 0.4 : sl > 1.4 ? 0.25 : sl > 0.5 ? 0.6 : 1; // التسلّق بالحبل بطيء
       { const ix = p.x + ((dx / d) * sp * dt) * k, iz = p.z + ((dz / d) * sp * dt) * k; let [qx, qz] = G.collide(ix, iz, 0.4, HOUSEP, p.y, 1.7); // 🏠 حيطان البيوت تصد الآلي مثل اللاعب
@@ -1591,7 +1595,7 @@ export function createMatch(G, sim) {
     if (!w || D(c, w) < 45 || c.dead || c.burnT > 0) { out(); return; }
     const want = Math.atan2(w.z - c.z, w.x - c.x), da = Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw));
     c.yaw += clamp(da, -1.1 * dt, 1.1 * dt);
-    const ahead = 6 + c.v * 0.6, ax = c.x + Math.cos(c.yaw) * ahead, az = c.z + Math.sin(c.yaw) * ahead, ay = G.H(ax, az), sl = (ay - c.y) / ahead;
+    const ahead = 6 + c.v * 0.6, ax = c.x + Math.cos(c.yaw) * ahead, az = c.z + Math.sin(c.yaw) * ahead, ay = Hq(ax, az), sl = (ay - c.y) / ahead;
     const blocked = ay < G.SEA + 0.4 || G.water(ax, az, ay + 0.05) || Math.abs(sl) > 0.55;
     const vmax = blocked ? 0 : (X.weather === 'rain' ? 11 : VEH[c.kind].vBot) * (1 - clamp(Math.abs(sl) * 1.3, 0, 0.7)) * (Math.abs(da) > 0.8 ? 0.45 : 1) * (outStorm(p) ? 0.7 : 1);
     c.v += clamp(vmax - c.v, -9 * dt, 3.2 * dt);
@@ -1642,7 +1646,7 @@ export function createMatch(G, sim) {
     for (const p of X.P) {
       { const pose = p.pose || 'stand'; p.noiseT = Math.max(0, (p.noiseT || 0) - dt); p.reedT = (p.reedT || 0) - dt; // (الحشيش والقصب يكلفون: الواگف ما يحتاج فحص اختباء، وصوت القصب كل 0.4 ث)
         if (p.speed > 4 && p.reedT <= 0) { p.reedT = 0.4; if (G.reedK && G.reedK(p.x, p.z) > 0.4) p.noiseT = 2; }
-        const tg = pose !== 'stand' && G.tallGrassAt ? G.tallGrassAt(p.x, p.z) : 0; p.hidden = pose !== 'stand' && (pose === 'prone' ? tg > 0.12 : tg > 0.45) && !(p.noiseT > 0); }
+        const tg = pose !== 'stand' ? tgAt(p) : 0; p.hidden = pose !== 'stand' && (pose === 'prone' ? tg > 0.12 : tg > 0.45) && !(p.noiseT > 0); }
       p.cd = Math.max(0, p.cd - dt); p.hitT += dt; p.rootT = Math.max(0, p.rootT - dt); if (p.landT) p.landT = Math.max(0, p.landT - dt); if (p.scopeT) p.scopeT = Math.max(0, p.scopeT - dt);
       if (p.mode === 'walk' && outStorm(p) && p.hp > 25) p.hp = Math.max(25, p.hp - 2 * dt); // 🌪️ العجاجة تتعب (ما تقتل)
       if (p.mode === 'down') { if (X.t - (p.revByT || -9) > 0.15) { p.bleed -= p.bleedRate * dt; if (p.bleed <= 0) { eliminate(p, p.lastHitBy >= 0 ? X.P[p.lastHitBy] : null, { bleed: true }); continue; } } } // 🩸 ينزف (يوگف وقت الإنعاش)
