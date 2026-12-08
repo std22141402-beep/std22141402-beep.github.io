@@ -551,18 +551,30 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
   // 🚪 فرد الأبواب والكبنك: نسخ (instances) بثلاث رسمات بس (باب، كبنك شباك، كبنك دكان) بدل رسمة لكل فردة — أخف على الآيفون
   const LEAF_GEO = new BoxGeometry(1, 1, 1), LEAF_N = 1500, LEAVES = [DOOR_MAT, SHUT_MAT, KEP_MAT].map((mat) => { const m = new InstancedMesh(LEAF_GEO, mat, LEAF_N); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; });
   const _lm = new Matrix4(), _lt = new Matrix4();
-  function houseDoors(s, dt) {
-    if (!s.doors) { s.doors = []; const L = s.st.layout; if (!L) return; s.grp.updateMatrixWorld(true);
+  let leafSig = -1, leafId = 0; const nearDoors = [];
+  function stepDoors(s, dt) { // يحرّك الفرد (فتح/سد)؛ يرجّع true إذا بعده يتحرك
+    if (!s.doors) { s.doors = []; s.lid = ++leafId; const L = s.st.layout; if (!L) return true; s.grp.updateMatrixWorld(true);
       for (const d of L.doors) { if (d.noLeaf) continue; const openA = d.kep ? 0 : d.win ? (d.nu ? Math.sign(d.u || 1) : -Math.sign(d.v || 1)) * Math.PI / 2 : d.nu ? -Math.PI / 2 : Math.PI / 2; // (الكبنك ينفتح لبرّا: صوب جهة الحايط؛ كبنك الدكان ينرفع)
-        s.doors.push({ d, openA, a: d.open ? openA : 0, k: d.kep && d.open ? 0.06 : 1, pool: d.win ? 1 : d.kep ? 2 : 0 }); } }
-    const W = s.grp.matrixWorld;
+        s.doors.push({ d, openA, a: d.open ? openA : 0, k: d.kep && d.open ? 0.06 : 1, pool: d.win ? 1 : d.kep ? 2 : 0 }); } return true; }
+    let anim = false;
     for (const q of s.doors) { const d = q.d;
-      if (d.kep) { const tk = d.open ? 0.06 : 1; q.k += (tk - q.k) * Math.min(1, dt * 4); } else { const tg = d.open ? q.openA : 0; q.a += (tg - q.a) * Math.min(1, dt * 7); }
-      const P = LEAVES[q.pool]; if (P.count >= LEAF_N) continue; const y = (d.y || 0) + d.top * (1 - q.k);
+      if (d.kep) { const tk = d.open ? 0.06 : 1; if (Math.abs(tk - q.k) > 1e-3) { q.k += (tk - q.k) * Math.min(1, dt * 4); anim = true; } }
+      else { const tg = d.open ? q.openA : 0; if (Math.abs(tg - q.a) > 1e-3) { q.a += (tg - q.a) * Math.min(1, dt * 7); anim = true; } } }
+    return anim;
+  }
+  function writeDoors(s) {
+    const W = s.grp.matrixWorld;
+    for (const q of s.doors) { const d = q.d, P = LEAVES[q.pool]; if (P.count >= LEAF_N) continue; const y = (d.y || 0) + d.top * (1 - q.k);
       _lm.copy(W); if (d.nu) _lm.multiply(_lt.makeTranslation(d.lu, y, d.lv - d.w / 2 + 0.02)); else _lm.multiply(_lt.makeTranslation(d.lu - d.w / 2 + 0.02, y, d.lv));
       _lm.multiply(_lt.makeRotationY(q.a)).multiply(_lt.makeScale(1, q.k, 1));
       if (d.nu) _lm.multiply(_lt.makeTranslation(0, d.top / 2, (d.w - 0.04) / 2)); else _lm.multiply(_lt.makeTranslation((d.w - 0.04) / 2, d.top / 2, 0)).multiply(_lt.makeRotationY(Math.PI / 2));
       _lm.multiply(_lt.makeScale(0.08, d.top - 0.02, d.w - 0.06)); P.setMatrixAt(P.count++, _lm); }
+  }
+  function flushDoors(dt) { // ⚡ نعيد كتابة الفرد ونرفعها لكرت الرسم بس إذا تغيّرت (بيوت قريبة جديدة أو فردة تتحرك)
+    let sig = nearDoors.length, anim = false; for (const s of nearDoors) { if (stepDoors(s, dt)) anim = true; sig = (sig * 31 + s.lid) | 0; }
+    if (!anim && sig === leafSig) return; leafSig = sig;
+    for (const m of LEAVES) m.count = 0; for (const s of nearDoors) writeDoors(s);
+    for (const m of LEAVES) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, Math.max(16, m.count * 16)); m.instanceMatrix.needsUpdate = true; }
   }
   const siteObjs = [], lamps = [], fires = [], npcs = [], boardLamps = []; let boardTex = null, boardKey = '';
   for (const st of I.sites) {
@@ -784,9 +796,9 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     if (mapRow < MAPN && !left) mapRows(budget * 0.15);
     waterT += dt; for (const m of waters) { m.normalMap.offset.set(waterT * 0.01, waterT * 0.006); }
     fires.forEach((f, fi) => { const k = 0.85 + Math.sin(t * 13 + fi * 1.7) * 0.1 + Math.sin(t * 23 + fi) * 0.06; f.children.slice(0, 3).forEach((c, i) => { c.scale.set(1, k + i * 0.05, 1); c.rotation.y = t * (1 + i); }); });
-    for (const m of LEAVES) m.count = 0;
-    for (const s of siteObjs) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); s.grp.visible = d < (s.st.kind === 'lighthouse' ? 4000 : s.st.kind === 'house' || s.st.kind === 'stone' || s.st.kind === 'stable' ? 1200 : s.st.kind === 'khan' || s.st.silo || s.st.falcon ? 2500 : s.st.kind === 'mudhif' || s.st.kind === 'shan' ? 1600 : s.st.kind === 'stilt' || s.st.kind === 'shop' || s.st.kind === 'saw' ? 1000 : 700); if (s.near && s.grp.visible) { const n = d < 200; if (s.near.visible !== n) { s.near.visible = n; s.far.visible = !n; } if (n) houseDoors(s, dt); } else if (s.st.layout && s.grp.visible && d < 200) houseDoors(s, dt); }
-    for (const m of LEAVES) if (m.count) m.instanceMatrix.needsUpdate = true;
+    nearDoors.length = 0;
+    for (const s of siteObjs) { const d = Math.hypot(s.x - cam.x, s.z - cam.z); s.grp.visible = d < (s.st.kind === 'lighthouse' ? 4000 : s.st.kind === 'house' || s.st.kind === 'stone' || s.st.kind === 'stable' ? 1200 : s.st.kind === 'khan' || s.st.silo || s.st.falcon ? 2500 : s.st.kind === 'mudhif' || s.st.kind === 'shan' ? 1600 : s.st.kind === 'stilt' || s.st.kind === 'shop' || s.st.kind === 'saw' ? 1000 : 700); if (s.near && s.grp.visible) { const n = d < 200; if (s.near.visible !== n) { s.near.visible = n; s.far.visible = !n; } if (n) nearDoors.push(s); } else if (s.st.layout && s.grp.visible && d < 200) nearDoors.push(s); }
+    flushDoors(dt);
     for (const n of npcs) { n.head.rotation.y = Math.sin(t * 0.6 + n.root.position.x) * 0.35; }
     for (const f of fallsFx) f.m.material.map.offset.y = -t * 0.9;
     const snap = (26000 / 1400) * 11; sea.position.x = Math.round(cam.x / snap) * snap; sea.position.z = Math.round(cam.z / snap) * snap;
