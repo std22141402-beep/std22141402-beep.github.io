@@ -707,6 +707,7 @@
     S = land ? Math.min(cssH / 400, cssW / 700) : cssW / 400; LW = cssW / S; viewH = cssH / S;
     if (WD && WS) WD.setSize(cssW, cssH, window.__r3dPR || Math.min(window.devicePixelRatio || 1, 2));
     if (LB.lobby && RR) { RR.setPixelRatio(window.__r3dPR || Math.min(window.devicePixelRatio || 1, 2)); RR.setSize(cssW, cssH, false); LB.lobby.resize(cssW, cssH); }
+    applyHud();
   }
   function rr(g, x, y, w, h, r) {
     r = Math.min(r, h / 2, w / 2);
@@ -873,7 +874,122 @@
   function setPose(p) { POSE.p = p; if (p === 'prone') POSE.lean = 0; $('crBtn').classList.toggle('on', p === 'crouch'); $('prBtn').classList.toggle('on', p === 'prone'); $('leanRow').hidden = p !== 'crouch'; if (p !== 'crouch') { POSE.lean = 0; $('lnL').classList.remove('on'); $('lnR').classList.remove('on'); } }
   let keyU = false, keyD = false, keySh = false, keyQ = false, keyE = false, keyHand = false, keyBrake = false;
   const LAND = () => LW > viewH * 1.3; // الشاشة عرضية
-  const MINI = { x: () => LW - 60, y: () => (LAND() ? 104 : 150), r: 46 };
+  // ================================================================ 🎛️ تخطيط الواجهة: كل زر بمكانه، ويتحرّك ويكبر حسب اللاعب (العرضي والطولي كل وحده لحالها)
+  // الخريطة الصغيرة زر مثل الباقي، وعمود المعلومات (الوقت والفريق والناقص) يروح للجهة الثانية منها وحده
+  const SA = { t: 0, r: 0, b: 0, l: 0 };
+  const saProbe = document.createElement('div'); saProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(saProbe);
+  function readSA() { const cs = getComputedStyle(saProbe); SA.t = parseFloat(cs.paddingTop) || 0; SA.r = parseFloat(cs.paddingRight) || 0; SA.b = parseFloat(cs.paddingBottom) || 0; SA.l = parseFloat(cs.paddingLeft) || 0; }
+  const CTL = [ // [المفتاح، العنصر، الاسم، العرض، الارتفاع]
+    ['fire', 'fireBtn', 'الرمي', 80, 80], ['fireL', 'fireL', 'رمي يسار', 62, 62], ['ads', 'adsBtn', 'المنظار', 52, 52], ['rel', 'relBtn', 'التعبئة', 44, 44], ['heal', 'healBtn', 'العلاج', 48, 48],
+    ['jump', 'jumpBtn', 'النطة', 62, 62], ['crouch', 'crBtn', 'انحني', 50, 50], ['prone', 'prBtn', 'انبطح', 50, 50], ['lean', 'leanRow', 'الميلان', 90, 40],
+    ['atk', 'atkBtn', 'الضربة', 62, 62, 'fire'], ['tool', 'toolBtn', 'الأداة', 50, 50], ['toolN', 'toolNext', 'بدّل الأداة', 34, 34], ['ping', 'pingBtn', 'علامات الفريق', 44, 44],
+    ['act', 'actBtn', 'التفاعل', 170, 44], ['brake', 'brakeBtn', 'البريك', 62, 62, 'crouch'], ['horn', 'hornBtn', 'الهورن', 48, 48, 'prone'],
+    ['guns', 'gunBar', 'الأسلحة', 324, 44], ['hp', 'hpBox', 'الدم', 300, 22], ['mini', null, 'الخريطة', 104, 104],
+  ].map(([k, id, nm, w, h, alias]) => ({ k, id, nm, w, h, alias })); // alias: ياخذ مكان زر ثاني (الضربة بلا سلاح = مكان الرمي، البريك والهورن بالسيارة = مكان الانحناء والانبطاح)
+  const HUD_DEF = { // مركز كل زر من حافة الشاشة الآمنة: [r/l/c، المسافة، b/t/c، المسافة]
+    port: { fire: ['r', 86, 'b', 200], fireL: ['l', 60, 'b', 420], ads: ['r', 176, 'b', 196], rel: ['r', 50, 'b', 286], heal: ['r', 126, 'b', 290], jump: ['r', 42, 'b', 122], crouch: ['r', 112, 'b', 108], prone: ['r', 170, 'b', 108], lean: ['l', 70, 'b', 252],
+      atk: ['r', 86, 'b', 200], tool: ['r', 240, 'b', 156], toolN: ['r', 268, 'b', 204], ping: ['l', 34, 'b', 336], act: ['r', 118, 'b', 360], brake: ['r', 112, 'b', 108], horn: ['r', 176, 'b', 112], guns: ['c', 0, 'b', 54], hp: ['c', 0, 'b', 14], mini: ['r', 58, 't', 62] },
+    land: { fire: ['r', 74, 'b', 152], fireL: ['l', 118, 'b', 196], ads: ['r', 160, 'b', 200], rel: ['r', 196, 'b', 140], heal: ['r', 240, 'b', 42], jump: ['r', 44, 'b', 52], crouch: ['r', 114, 'b', 42], prone: ['r', 172, 'b', 42], lean: ['r', 150, 'b', 92],
+      atk: ['r', 74, 'b', 152], tool: ['r', 168, 'b', 262], toolN: ['r', 222, 'b', 282], ping: ['l', 36, 'b', 122], act: ['c', 0, 'b', 112], brake: ['r', 114, 'b', 42], horn: ['r', 176, 'b', 46], guns: ['c', -40, 'b', 46], hp: ['c', -40, 'b', 13], mini: ['r', 62, 't', 64] },
+  };
+  if (!save.hud || typeof save.hud !== 'object') save.hud = { port: {}, land: {} };
+  for (const o of ['port', 'land']) if (!save.hud[o] || typeof save.hud[o] !== 'object') save.hud[o] = {};
+  const HUD = { ori: 'port', pos: {}, W: 390, H: 844, mini: { x: 330, y: 120, r: 52 }, cmpY: 70, cmpW: 200 };
+  const hudScale = () => clamp(+save.ctlS || 1, 0.8, 1.3);
+  function ctlPos(c, ori = HUD.ori, lay = save.hud) {
+    if (c.alias) return ctlPos(CTL.find((q) => q.k === c.alias), ori, lay);
+    if (ori === 'land' && (c.k === 'guns' || c.k === 'hp') && !(lay[ori] || {}).guns && !(lay[ori] || {})[c.k]) { // العرضي: الأسلحة والدم يسار زر العلاج دائماً (حتى بالشاشات الضيقة)
+      const hl = ctlPos(CTL.find((q) => q.k === 'heal'), ori, lay), d = HUD_DEF.land[c.k], g = CTL.find((q) => q.k === 'guns'), sc0 = hudScale(), room = hl.x - 24 * hl.s - 12 - SA.l - 8, sc = clamp(Math.min(sc0, room / g.w), 0.78, sc0);
+      const x = clamp(Math.min(HUD.W / 2 - 40, hl.x - 24 * hl.s - 12 - (g.w * sc) / 2), SA.l + (g.w * sc) / 2 + 8, HUD.W);
+      return { x, y: HUD.H - SA.b - d[3], s: sc * (c.k === 'hp' ? 1 : 1) };
+    }
+    const u = (lay[ori] || {})[c.k], d = HUD_DEF[ori][c.k], ax = u ? u.ax : d[0], x = u ? u.x : d[1], ay = u ? u.ay : d[2], y = u ? u.y : d[3];
+    const W = HUD.W, H = HUD.H, px = ax === 'l' ? SA.l + x : ax === 'r' ? W - SA.r - x : W / 2 + x, py = ay === 't' ? SA.t + y : ay === 'b' ? H - SA.b - y : H / 2 + y;
+    let sc = (u && u.s ? u.s : 1) * (c.k === 'mini' ? clamp(+save.mini || 1, 0.7, 1.4) : hudScale()); if (c.w > 200) sc = Math.min(sc, (W - SA.l - SA.r - 16) / c.w); // (الشريط العريض لازم يوسع بالشاشة)
+    return { x: clamp(px, 8, W - 8), y: clamp(py, 8, H - 8), s: sc };
+  }
+  function toAnchor(px, py) {
+    const W = HUD.W, H = HUD.H, ax = px < W * 0.36 ? 'l' : px > W * 0.64 ? 'r' : 'c', ay = py < H * 0.36 ? 't' : py > H * 0.64 ? 'b' : 'c';
+    return { ax, x: Math.round(ax === 'l' ? px - SA.l : ax === 'r' ? W - SA.r - px : px - W / 2), ay, y: Math.round(ay === 't' ? py - SA.t : ay === 'b' ? H - SA.b - py : py - H / 2) };
+  }
+  function applyHud() {
+    readSA(); HUD.W = cssW || window.innerWidth; HUD.H = cssH || window.innerHeight; HUD.ori = HUD.W > HUD.H * 1.05 ? 'land' : 'port';
+    const app = $('app'), st = app.style, land = HUD.ori === 'land';
+    st.setProperty('--hudA', clamp(+save.hudA || 1, 0.35, 1)); st.setProperty('--sat', SA.t + 'px'); st.setProperty('--sab', SA.b + 'px');
+    for (const c of CTL) { const p = ctlPos(c); HUD.pos[c.k] = p; if (!c.id) continue; const el = $(c.id); el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.setProperty('--s', p.s.toFixed(3)); }
+    const m = HUD.pos.mini; HUD.mini = { x: m.x, y: m.y, r: (104 * m.s) / 2 };
+    const right = m.x < HUD.W / 2, colW = Math.min(land ? 230 : 210, HUD.W * 0.46); app.classList.toggle('colR', right);
+    st.setProperty('--colX', (right ? SA.r : SA.l) + 10 + 'px'); st.setProperty('--colY', SA.t + 10 + 'px'); st.setProperty('--colW', colW + 'px');
+    st.setProperty('--statX', m.x + 'px'); st.setProperty('--statY', m.y + HUD.mini.r + 8 + 'px');
+    // البوصلة بالنص فوك: عرضها بين عمود المعلومات والخريطة
+    HUD.cmpY = SA.t + (land ? 20 : 24);
+    { const cx = HUD.W / 2, miniEdge = Math.abs(m.x - cx) - HUD.mini.r - 12, colEdge = cx - (land ? 136 : 128) - (right ? SA.r : SA.l); HUD.cmpW = clamp(2 * Math.min(miniEdge, colEdge, land ? 150 : 110), 110, land ? 280 : 210); }
+    const bnY = land ? SA.t + 50 : Math.max(HUD.H * 0.29, m.y + HUD.mini.r + 76), bnW = land ? Math.min(460, HUD.W - 2 * (colW + 24)) : Math.min(440, HUD.W - 24);
+    st.setProperty('--bnY', bnY + 'px'); st.setProperty('--bnW', Math.max(240, bnW) + 'px');
+    st.setProperty('--toastY', (land ? bnY + 72 : HUD.H * 0.4) + 'px'); st.setProperty('--progY', HUD.H / 2 + (land ? 58 : 70) + 'px');
+    st.setProperty('--dlgB', SA.b + (land ? 96 : 108) + 'px'); st.setProperty('--postB', SA.b + (land ? 96 : 112) + 'px');
+    app.classList.toggle('noFeed', save.feed === false);
+  }
+  const MINI = { x: () => HUD.mini.x / S, y: () => HUD.mini.y / S, get r() { return HUD.mini.r / S; } };
+
+  // ---------------------------------------------------------------- 🎛️ محرّر الأزرار: تسحب كل زر لمكانه، وتكبّره وتصغّره، وتحفظ
+  const HE = { on: false, lay: null, sel: null, drag: null, from: null, ghosts: {} };
+  function openHudEdit(from) {
+    if (HE.on) return; applyHud(); HE.on = true; HE.from = from || state; HE.lay = JSON.parse(JSON.stringify(save.hud)); HE.sel = null; HE.dirty = false;
+    HE.alpha = clamp(+save.hudA || 1, 0.35, 1);
+    const st = $('heStage'); st.innerHTML = ''; HE.ghosts = {};
+    for (const c of CTL) {
+      if ((c.k === 'fireL' && !save.fireL) || c.alias) continue;
+      const g = document.createElement('div'); g.dataset.k = c.k;
+      if (c.k === 'mini') { g.className = 'ghost mini'; g.innerHTML = '<svg><use href="#i-map"/></svg>'; }
+      else if (c.k === 'guns') { g.className = 'ghost gbar'; g.innerHTML = ['الصقر', 'البرنو', 'الفرد'].map((n, i) => `<div class="gs${i === 0 ? ' on' : ''}"><span class="nm">${n}</span><i>${['4×', '8×', 'بلا منظار'][i]}</i><b>${[30, 5, 15][i]}<u>/${[90, 20, 45][i]}</u></b></div>`).join(''); }
+      else if (c.k === 'hp') { g.className = 'ghost hpb'; g.innerHTML = '<span class="arm"><svg><use href="#i-helm"/></svg>1</span><div class="bars"><div class="hp"><i></i></div><div class="en"><i style="width:40%"></i></div></div><b class="tx">100</b><span class="arm"><svg><use href="#i-vest"/></svg>1</span>'; }
+      else if (c.k === 'lean') { g.className = 'ghost lean'; g.innerHTML = $('leanRow').innerHTML; }
+      else if (c.k === 'act') { g.className = 'ghost actg'; g.textContent = 'التفاعل'; }
+      else { const src = $(c.id); g.className = 'ghost cb' + (src.classList.contains('fire') ? ' fire' : ''); g.style.width = c.w + 'px'; g.style.height = c.h + 'px'; g.innerHTML = src.innerHTML; }
+      g.insertAdjacentHTML('beforeend', `<span class="lb">${c.nm}</span>`);
+      st.appendChild(g); HE.ghosts[c.k] = g;
+      g.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); heSelect(c.k); const p = heGet(c); HE.drag = { id: e.pointerId, k: c.k, dx: p.x - e.clientX, dy: p.y - e.clientY }; try { g.setPointerCapture(e.pointerId); } catch (er) { /* */ } });
+      g.addEventListener('pointermove', (e) => { const d = HE.drag; if (!d || d.id !== e.pointerId) return; heSet(c, { x: e.clientX + d.dx, y: e.clientY + d.dy }); });
+      ['pointerup', 'pointercancel'].forEach((ev) => g.addEventListener(ev, (e) => { if (HE.drag && HE.drag.id === e.pointerId) { HE.drag = null; heCheck(); } }));
+    }
+    $('heOri').textContent = HUD.ori === 'land' ? '· الشاشة العرضية' : '· الشاشة الطولية';
+    $('heAlpha').value = HE.alpha; $('heAlphaV').textContent = Math.round(HE.alpha * 100) + '%'; $('hudEdit').style.setProperty('--hudA', HE.alpha);
+    $('heSize').disabled = true; $('heSizeV').textContent = ''; $('heSel').textContent = 'اسحب أي زر لمكانه · دوس عليه حتى تغيّر حجمه';
+    { const he = $('hudEdit'); he.style.setProperty('--heY', (HUD.ori === 'land' ? SA.t + 8 : Math.round(HUD.H * 0.34)) + 'px'); }
+    HE.hid = ['pause', 'settings'].filter((id) => !$(id).hidden); for (const id of HE.hid) $(id).hidden = true;
+    heRender(); $('hudEdit').hidden = false; Sfx.click(); requestAnimationFrame(() => $('hudEdit').style.setProperty('--heH', $('heTop').offsetHeight + 6 + 'px'));
+  }
+  function heGet(c) { return ctlPos(c, HUD.ori, HE.lay); }
+  function heSet(c, p) {
+    const W = HUD.W, H = HUD.H, cur = heGet(c), hw = (c.w * cur.s) / 2, hh = (c.h * cur.s) / 2;
+    const x = clamp(Math.round(p.x / 2) * 2, SA.l + hw + 2, W - SA.r - hw - 2), y = clamp(Math.round(p.y / 2) * 2, SA.t + hh + 2, H - SA.b - hh - 2);
+    const u = HE.lay[HUD.ori][c.k] || {}; HE.lay[HUD.ori][c.k] = Object.assign({}, u, toAnchor(x, y), { s: u.s || 1 }); HE.dirty = true; heRender();
+  }
+  function heRender() { for (const c of CTL) { const g = HE.ghosts[c.k]; if (!g) continue; const p = heGet(c); g.style.left = p.x + 'px'; g.style.top = p.y + 'px'; g.style.setProperty('--s', p.s.toFixed(3)); } heCheck(); }
+  function heCheck() { // الأزرار اللي فوك بعض: حدّها أحمر (البريك والهورن والضربة تتبادل وياهم، فما نحسبها)
+    const boxes = CTL.filter((c) => HE.ghosts[c.k]).map((c) => { const p = heGet(c), w = c.w * p.s, h = c.h * p.s; return { k: c.k, x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y - h / 2, y1: p.y + h / 2 }; });
+    for (const a of boxes) { const bad = boxes.some((b) => b !== a && a.x0 < b.x1 - 2 && b.x0 < a.x1 - 2 && a.y0 < b.y1 - 2 && b.y0 < a.y1 - 2); HE.ghosts[a.k].classList.toggle('bad', bad); }
+  }
+  function heSelect(k) {
+    HE.sel = k; for (const g of Object.values(HE.ghosts)) g.classList.toggle('sel', g.dataset.k === k);
+    const c = CTL.find((q) => q.k === k), u = HE.lay[HUD.ori][k], s = u && u.s ? u.s : 1;
+    $('heSel').textContent = c.nm; $('heSize').disabled = false; $('heSize').value = s; $('heSizeV').textContent = Math.round(s * 100) + '%';
+  }
+  function closeHudEdit(saveIt) {
+    if (!HE.on) return; HE.on = false; $('hudEdit').hidden = true; $('heStage').innerHTML = ''; HE.ghosts = {}; for (const id of HE.hid || []) $(id).hidden = false; HE.hid = [];
+    if (saveIt) { save.hud = HE.lay; save.hudA = HE.alpha; persist(); toast('✅ انحفظ ترتيب الأزرار', 1400); }
+    applyHud(); Sfx.click();
+  }
+  $('heSize').addEventListener('input', () => { if (!HE.sel) return; const v = +$('heSize').value, u = HE.lay[HUD.ori][HE.sel]; const c = CTL.find((q) => q.k === HE.sel);
+    if (u) u.s = v; else { const p = heGet(c), a = toAnchor(p.x, p.y); HE.lay[HUD.ori][HE.sel] = Object.assign(a, { s: v }); }
+    $('heSizeV').textContent = Math.round(v * 100) + '%'; HE.dirty = true; heRender(); });
+  $('heAlpha').addEventListener('input', () => { HE.alpha = +$('heAlpha').value; $('heAlphaV').textContent = Math.round(HE.alpha * 100) + '%'; $('hudEdit').style.setProperty('--hudA', HE.alpha); HE.dirty = true; });
+  $('heReset').onclick = () => { HE.lay[HUD.ori] = {}; HE.alpha = 1; $('heAlpha').value = 1; $('heAlphaV').textContent = '100%'; $('hudEdit').style.setProperty('--hudA', 1); HE.sel = null; for (const g of Object.values(HE.ghosts)) g.classList.remove('sel'); $('heSize').disabled = true; $('heSizeV').textContent = ''; $('heSel').textContent = 'رجعت للترتيب الافتراضي — اضغط «حفظ»'; heRender(); Sfx.click(); };
+  $('heCancel').onclick = () => closeHudEdit(false);
+  $('heSave').onclick = () => closeHudEdit(true);
+  $('heStage').addEventListener('pointerdown', (e) => { if (e.target === $('heStage')) { HE.sel = null; for (const g of Object.values(HE.ghosts)) g.classList.remove('sel'); $('heSize').disabled = true; $('heSizeV').textContent = ''; $('heSel').textContent = 'اسحب أي زر لمكانه · دوس عليه حتى تغيّر حجمه'; } });
+  window.addEventListener('resize', () => { if (HE.on) setTimeout(() => { applyHud(); $('heOri').textContent = HUD.ori === 'land' ? '· الشاشة العرضية' : '· الشاشة الطولية'; heRender(); }, 60); });
   const toLogical = (e) => { const r = cvs.getBoundingClientRect(); return { x: (e.clientX - r.left) / S, y: (e.clientY - r.top) / S }; };
   function valleyPointer(type, e) {
     const h = WS; if (!h) return;
@@ -892,6 +1008,7 @@
       if (e.pointerId === CAMD.id) CAMD.id = null;
     }
   }
+  const SENS = () => clamp(+(WS && WS.ads ? save.sensA : save.sens) || 1, 0.4, 2); // حساسية الكاميرا والمنظار (من الإعدادات)
   function valleyInput(dt) {
     let jx = 0, jy = 0, mag = 0;
     if (J.id !== null) {
@@ -905,14 +1022,14 @@
     }
     if (driving()) { // 🚙 مثل ببجي: الجويستك سرعة بس، وتلف الكاميرا (سحب الشاشة باليمين) والبكي يلف ويروح صوب وين تباوع
       jy = J.id !== null ? clamp((J.cy - J.y) / JOY_R, -1, 1) : jy; if (Math.abs(jy) < 0.08) jy = 0; mag = Math.abs(jy);
-      const dyaw = CAMD.dx * 0.0085 + ((keyE ? 1 : 0) - (keyQ ? 1 : 0)) * 1.9 * dt, dpitch = CAMD.dy * 0.006; CAMD.dx = 0; CAMD.dy = 0;
+      const dyaw = CAMD.dx * 0.0085 * SENS() + ((keyE ? 1 : 0) - (keyQ ? 1 : 0)) * 1.9 * dt, dpitch = CAMD.dy * 0.006 * SENS(); CAMD.dx = 0; CAMD.dy = 0;
       const car = WD.S.car, cam = WD.cam; cam.dragT = 9; if (!WS.drvCam) { WS.drvCam = 1; cam.yaw = car.yaw; } // أول ما تركب: الكاميرا ورا البكي // الكاميرا ما ترجع وحدها: انت توجّهها والبكي يلحگها
       let d = cam.yaw + dyaw - car.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
       jx = clamp(d * 3, -1, 1) * (car.vf < -0.5 ? -1 : 1); // بالريوس الدركسون ينعكس حتى يبقى الوجه صوب الكاميرا
       return { jx, jy, mag, sneak: false, dyaw, dpitch, kx, ky, hand: keyHand || (WS && WS.hand), brake: keyBrake || !!(WS && WS.brake) };
     }
     if (WS) WS.drvCam = 0;
-    const dyaw = CAMD.dx * 0.0085 + ((keyE ? 1 : 0) - (keyQ ? 1 : 0)) * 1.9 * dt + GYRO.yaw, dpitch = CAMD.dy * 0.006 + GYRO.pitch;
+    const dyaw = CAMD.dx * 0.0085 * SENS() + ((keyE ? 1 : 0) - (keyQ ? 1 : 0)) * 1.9 * dt + GYRO.yaw, dpitch = CAMD.dy * 0.006 * SENS() + GYRO.pitch;
     CAMD.dx = 0; CAMD.dy = 0; GYRO.yaw = 0; GYRO.pitch = 0;
     return { jx, jy, mag, sneak: keySh, dyaw, dpitch, kx, ky, hand: keyHand || (WS && WS.hand), brake: keyBrake || !!(WS && WS.brake), pose: POSE.p, lean: POSE.lean, ads: !!(WS && WS.ads), autoFire: !!save.autoFire, noAssist: save.assist === false };
   }
@@ -1223,13 +1340,13 @@
     m.act = it ? it.id : null;
     const label = S3.scope ? '🔭 طلّع من التلسكوب' : it ? it.label : '';
     const ab = $('actBtn');
-    if (state === 'world' && label) { if (ab.hidden || ab.textContent !== label) { ab.textContent = label; ab.hidden = false; } } else if (!ab.hidden) ab.hidden = true;
+    if (state === 'world' && label) { if (ab.hidden || ab.textContent !== label) { ab.textContent = label; ab.hidden = false; const p = HUD.pos.act || { x: cssW / 2, s: 1 }, hw = (ab.offsetWidth * p.s) / 2; ab.style.left = clamp(p.x, hw + 8 + SA.l, cssW - hw - 8 - SA.r) + 'px'; } } else if (!ab.hidden) ab.hidden = true;
     const drv = S3.hero.mode === 'drive';
     $('jumpBtn').hidden = !(state === 'world' && !S3.scope && (S3.hero.mode === 'walk' || S3.hero.mode === 'palm' || drv) && !(S3.summit && S3.summit.phase !== 'wait'));
-    { const pl = S3.hero.mode === 'palm'; if (m.jbPalm !== pl) { m.jbPalm = pl; if (!drv) $('jumpBtn').innerHTML = pl ? '⬇️<br>انزل' : '🦘<br>نط'; } }
+    { const pl = S3.hero.mode === 'palm'; if (m.jbPalm !== pl) { m.jbPalm = pl; if (!drv) $('jumpBtn').innerHTML = pl ? '<svg><use href="#i-down"/></svg>' : '<svg><use href="#i-jump"/></svg>'; } }
     $('posBtns').hidden = !(state === 'world' && !S3.scope && S3.hero.mode === 'walk' && !drv && !(S3.summit && S3.summit.phase !== 'wait'));
     if (S3.hero.mode !== 'walk' && POSE.p !== 'stand') setPose('stand');
-    if (m.jbDrive !== drv) { m.jbDrive = drv; $('jumpBtn').innerHTML = drv ? '🅿️<br>فرامل يد' : '🦘<br>نط'; $('jumpBtn').classList.toggle('hb', drv); }
+    if (m.jbDrive !== drv) { m.jbDrive = drv; $('jumpBtn').innerHTML = drv ? '<svg><use href="#i-hand"/></svg>' : '<svg><use href="#i-jump"/></svg>'; $('jumpBtn').classList.toggle('hb', drv); $('jumpBtn').setAttribute('aria-label', drv ? 'فرامل يد' : 'نطة'); }
     $('hornBtn').hidden = !(state === 'world' && drv); $('brakeBtn').hidden = !(state === 'world' && drv);
     { // 📜 عدّاد الطلبات على الزر: كم خلّصت من كم
       const C = S3.contract, el = $('vOrdN'); let txt = '';
@@ -1267,13 +1384,15 @@
   function startMatch() {
     startWorld({ fresh: true, noSky: true, match: { mode: MP.mode, night: false, weather: 'clear', seed: window.__mseed, kit: save.kit.slice() } });
   }
-  function showMatchHud(on) { for (const id of ['mhud', 'mbtns', 'pingBar', 'cbt']) $(id).hidden = !on; if (!on) { $('mbtns').classList.remove('mc'); $('actBtn').classList.remove('mc'); if (WS) WS.ads = false; } if (!on) { $('mstorm').style.opacity = 0; $('mrain').style.opacity = 0; } }
+  function showMatchHud(on) { for (const id of ['mhud', 'mbtns', 'pingBar', 'cbt', 'mTeam', 'mBag']) $(id).hidden = !on; if (!on) { $('pingMenu').hidden = true; $('healWheel').hidden = true; } if (!on) { $('mbtns').classList.remove('mc'); $('actBtn').classList.remove('mc'); if (WS) WS.ads = false; } if (!on) { $('mstorm').style.opacity = 0; $('mrain').style.opacity = 0; } }
   const matchApi = () => WD && WD.S.match ? WD.match : null;
   // ================================================================ 🔫 القتال: زر الرمي (تسحب منه وتصوّب)، المنظار، التعبئة، العلاج، الأسلحة، والمؤشر والعلامات
   const CB = { t: 0, hits: [], dirs: [], snd: [], feed: [], flashT: 0, drag: null, wheelT: 0, healHold: null, key: '' };
   if (!Array.isArray(save.kit) || save.kit.length !== 2) save.kit = ['m416', 'kar'];
   if (save.assist == null) save.assist = true;
   const NW = () => self.NattaWorld3D;
+  /** إعلان طويل: عنوان قصير وتحته التفاصيل (نقسم عند — أو ! أو ، أو … الأقرب للنص) */
+  function splitAnn(tx) { if (tx.length <= 40) return [tx, '']; let best = -1; for (const sep of [' — ', '! ', '… ', '، ', ': ']) { let i = tx.indexOf(sep); while (i > 0) { const k = i + sep.trimEnd().length; if (k >= 10 && k <= 48 && (best < 0 || Math.abs(k - 26) < Math.abs(best - 26))) best = k; i = tx.indexOf(sep, i + 1); } } if (best < 0) return [tx, '']; const t1 = tx.slice(0, best).replace(/\s*—\s*$/, '').trim(), t2 = tx.slice(best).replace(/^\s*[—،:]\s*/, '').trim(); return [t1, t2]; }
   function pushFeed(ai, bi, wid, head) {
     const X = WD.match.X, P = X.P, G3 = NW().GUNS, a = ai >= 0 ? P[ai] : null, b = P[bi];
     const ic = wid === 'bleed' ? '🩸' : wid === 'boom' ? '💥' : wid === 'car' ? '🚗' : wid && G3[wid] ? G3[wid].icon : wid === 'hit' || wid === 'hand' || wid === 'stick' ? '👊' : '💀';
@@ -1297,8 +1416,9 @@
     if (p.healing) { MA.cancelHeal(); toast('✋ وگّفت العلاج', 900); } else if (!MA.heal()) toast(Object.keys(p.heals).length ? (p.hp >= 100 ? '❤️ دمك كامل' : '💊 هالعلاج ما ينفع هسه (الضماد والإسعاف لحد 75)') : '💊 ماعندك علاج — فتّش الصناديق والأكياس', 1500); } }));
   function openHealWheel() {
     const MA = matchApi(); if (!MA) return; const p = MA.X.P[0], H = NW().HEALS, w = $('healWheel');
-    w.innerHTML = Object.keys(H).map((k) => `<button data-h="${k}" ${p.heals[k] && NW().healOK(p, k) ? '' : 'disabled'}>${H[k].icon} ${H[k].name} <b>×${p.heals[k] || 0}</b></button>`).join('');
+    w.innerHTML = Object.keys(H).map((k) => `<button data-h="${k}" ${p.heals[k] && NW().healOK(p, k) ? '' : 'disabled'}><span>${H[k].icon} ${H[k].name}</span><b>×${p.heals[k] || 0}</b></button>`).join('');
     w.hidden = false; CB.wheelT = 4; Sfx.click();
+    { const r = $('healBtn').getBoundingClientRect(), ww = w.offsetWidth, wh = w.offsetHeight, left = r.left + r.width / 2 > cssW / 2 ? r.left - ww - 10 : r.right + 10; w.style.left = clamp(left, 6, cssW - ww - 6) + 'px'; w.style.top = clamp(r.top + r.height / 2 - wh / 2, 6, cssH - wh - 6) + 'px'; }
     w.querySelectorAll('button').forEach((b) => { b.onpointerdown = (e) => { e.preventDefault(); MA.heal(b.dataset.h); w.hidden = true; }; });
   }
   $('gunBar').addEventListener('pointerdown', (e) => { const el = e.target.closest('.gs'); if (!el) return; e.preventDefault(); const MA = matchApi(); if (!MA) return; const p = MA.X.P[0], k = +el.dataset.k;
@@ -1312,18 +1432,18 @@
     $('cbt').hidden = !inGame; if (!inGame) { if (WS.ads) WS.ads = false; return; }
     const armed = !!S3.armed, show = (id, on) => { const el = $(id); if (el.hidden === on) el.hidden = !on; };
     if (!armed && WS.ads) WS.ads = false;
-    show('fireBtn', armed); show('fireL', armed && !!save.fireL); show('adsBtn', armed); show('relBtn', armed); show('healBtn', p.mode !== 'down'); show('gunBar', p.mode !== 'down');
+    const drv = h.mode === 'drive'; show('fireBtn', armed); show('fireL', armed && !!save.fireL); show('adsBtn', armed); show('relBtn', armed); show('healBtn', p.mode !== 'down' && !drv); show('gunBar', p.mode !== 'down' && !drv);
     $('mbtns').classList.add('mc'); $('actBtn').classList.add('mc');
     const g = p.guns[p.cur], W = G3[g.id], res = p.ammo[W.ammo] || 0;
-    $('fireBtn').classList.toggle('empty', g.mag <= 0 && res <= 0); if ($('fireIc').textContent !== W.icon) $('fireIc').textContent = W.icon;
+    $('fireBtn').classList.toggle('empty', g.mag <= 0 && res <= 0); { const t = String(g.mag); if ($('fireIc').textContent !== t) $('fireIc').textContent = t; }
     $('adsBtn').classList.toggle('on', !!WS.ads); { const t = NW().SCOPES[g.scope].name; if ($('adsTxt').textContent !== t) $('adsTxt').textContent = t; }
     const key = p.guns.map((q, k) => `${q.id}${q.mag}/${p.ammo[G3[q.id].ammo] || 0}${q.scope}${k === p.cur ? '*' : ''}`).join('|');
-    if (key !== CB.key) { CB.key = key; $('gunBar').innerHTML = p.guns.map((q, k) => { const w = G3[q.id], r = p.ammo[w.ammo] || 0; return `<div class="gs${k === p.cur ? ' on' : ''}${q.mag <= Math.ceil(w.mag * 0.2) ? ' low' : ''}" data-k="${k}"><i>${NW().SCOPES[q.scope].name}</i>${w.icon} ${w.name}<b>${q.mag} / ${r}</b></div>`; }).join(''); }
+    if (key !== CB.key) { CB.key = key; $('gunBar').innerHTML = p.guns.map((q, k) => { const w = G3[q.id], r = p.ammo[w.ammo] || 0; return `<div class="gs${k === p.cur ? ' on' : ''}${q.mag <= Math.ceil(w.mag * 0.2) ? ' low' : ''}" data-k="${k}"><span class="nm">${w.name}</span><i>${NW().SCOPES[q.scope].name}</i><b>${q.mag}<u>/${r}</u></b></div>`; }).join(''); }
     const down = p.mode === 'down', hp = down ? Math.max(0, p.bleed) : p.hp;
     $('hpFill').style.width = `${Math.max(0, Math.min(100, hp))}%`; const hb = $('hpFill').parentElement; hb.classList.toggle('low', !down && hp < 35); hb.classList.toggle('down', down);
     { const t = down ? `🩸 ${Math.ceil(p.bleed / Math.max(p.bleedRate, 0.01))} ث` : `${Math.ceil(hp)}`; if ($('hpTxt').textContent !== t) $('hpTxt').textContent = t; }
     $('enFill').style.width = `${p.en}%`;
-    for (const [id, a, ic, mx] of [['armH', p.helm, '🪖', 'helm'], ['armV', p.vest, '🦺', 'vest']]) { const el = $(id), t = a ? `${ic}${a.l}` : `${ic}–`; if (el.textContent !== t) el.textContent = t; el.classList.toggle('x', !a); el.classList.toggle('w', !!a && a.d < NW().ARMOR[mx][a.l] * 0.3); }
+    for (const [id, a, ic, mx] of [['armH', p.helm, 'helm', 'helm'], ['armV', p.vest, 'vest', 'vest']]) { const el = $(id), t = a ? String(a.l) : '–'; if (el.dataset.t !== t) { el.dataset.t = t; el.innerHTML = `<svg><use href="#i-${ic}"/></svg>${t}`; } el.classList.toggle('x', !a); el.classList.toggle('w', !!a && a.d < NW().ARMOR[mx][a.l] * 0.3); }
     { const n = Object.values(p.heals).reduce((s, v) => s + v, 0), t = `${n}`; if ($('healN').textContent !== t) $('healN').textContent = t; $('healBtn').classList.toggle('on', !!p.healing); }
     if (CB.wheelT > 0) { CB.wheelT -= dt; if (CB.wheelT <= 0) $('healWheel').hidden = true; }
     // التقدّم: تعبئة، علاج، إنعاش، أو دا ينعشوك
@@ -1332,7 +1452,7 @@
     else if (p.healing) prog = [p.healing.t / p.healing.dur, `${NW().HEALS[p.healing.id].icon} ${NW().HEALS[p.healing.id].name}`];
     else if (p.reviving >= 0) prog = [p.revT / NW().BLOOD.REVIVE, `🤝 تنعش ${X.P[p.reviving].name}`];
     else if (down && X.t - (p.revByT || -9) < 0.3) { const r = X.P.find((q) => q.reviving === 0); if (r) prog = [r.revT / NW().BLOOD.REVIVE, `🤝 ${r.name} دا ينعشك`]; }
-    const pe = $('cbtProg'); if (!prog) { if (!pe.hidden) pe.hidden = true; } else { if (pe.hidden) pe.hidden = false; pe.firstChild.style.width = `${Math.round(Math.max(0, Math.min(1, prog[0])) * 150)}px`; if (pe.lastChild.textContent !== prog[1]) pe.lastChild.textContent = prog[1]; }
+    const pe = $('cbtProg'); if (!prog) { if (!pe.hidden) pe.hidden = true; } else { if (pe.hidden) pe.hidden = false; pe.querySelector('u').style.width = `${Math.round(Math.max(0, Math.min(1, prog[0])) * 100)}%`; const pb = pe.querySelector('b'); if (pb.textContent !== prog[1]) pb.textContent = prog[1]; }
     if (CB.feed.length && CB.t - CB.feed[CB.feed.length - 1].t > 9) { CB.feed.pop(); $('kfeed').innerHTML = CB.feed.map((f) => `<div class="${f.cls}">${f.txt}</div>`).join(''); }
   }
   /** المؤشر، علامات الإصابة، اتجاه الضربة، الأصوات المرئية، والمنظار */
@@ -1348,19 +1468,19 @@
       ctx.strokeStyle = 'rgba(10,10,10,.92)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx - 9, cy); ctx.moveTo(cx + 9, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy - 9); ctx.moveTo(cx, cy + 9); ctx.lineTo(cx, cy + r); ctx.stroke();
       ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx - r * 0.55, cy); ctx.moveTo(cx + r * 0.55, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy + r * 0.55); ctx.lineTo(cx, cy + r); ctx.stroke();
       ctx.fillStyle = '#FF3030'; ctx.beginPath(); ctx.arc(cx, cy, 1.8, 0, TAU); ctx.fill();
-      if (sc.marks) { ctx.font = '800 10px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.strokeStyle = 'rgba(10,10,10,.92)'; ctx.fillStyle = 'rgba(10,10,10,.92)'; ctx.lineWidth = 1.4;
+      if (sc.marks) { ctx.font = '800 10px Readex,-apple-system,system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.strokeStyle = 'rgba(10,10,10,.92)'; ctx.fillStyle = 'rgba(10,10,10,.92)'; ctx.lineWidth = 1.4;
         for (const d of [100, 200, 300, 400]) { const y = cy + pxA(Math.atan(NW().dropAt(W.v, d) / d)); if (y - cy < 3) continue; const w = 14 - d / 50; ctx.beginPath(); ctx.moveTo(cx - w, y); ctx.lineTo(cx + w, y); ctx.stroke(); ctx.fillText(String(d / 100), cx + w + 3, y); } }
       ctx.strokeStyle = 'rgba(201,161,59,.9)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, r + 2, 0, TAU); ctx.stroke();
-      if (sc.z >= 4) { ctx.font = '900 12px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; // 📍 مسافة العلامة اللي أشّرها صاحبك
+      if (sc.z >= 4) { ctx.font = '900 12px Readex,-apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; // 📍 مسافة العلامة اللي أشّرها صاحبك
         for (const pg of X.pings || []) { if (X.t - pg.t > 15) continue; const q = WD.project(pg.x, (pg.y || h.y) + 1, pg.z); if (!q.vis) continue; const x = q.x * LW, y = q.y * viewH; if (Math.hypot(x - cx, y - cy) > r - 10) continue; const d = Math.round(Math.hypot(pg.x - h.x, pg.z - h.z));
           ctx.fillStyle = 'rgba(20,26,54,.75)'; rr(ctx, x - 30, y - 24, 60, 18, 8); ctx.fill(); ctx.fillStyle = '#FFE7A8'; ctx.fillText(`${pg.icon || '📍'} ${d}م`, x, y - 15); } }
     } else if (S3.armed && !S3.ads && p.mode !== 'down') { // ➕ المؤشر: يكبر ويّا التشتت (الحركة، الطلقات المتتالية)
       const mv = (h.speed || 0) > 3 ? 2.2 : (h.speed || 0) > 0.5 ? 1.4 : 1, pk = h.pose === 'crouch' ? 0.8 : h.pose === 'prone' ? 0.6 : 1, cone = W.hip * mv * pk + p.spray * W.bloom;
-      const r = Math.max(6, pxA(cone)) + (CB.flashT > 0 ? 2 : 0), L = 7; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 2;
+      const r = Math.max(6, pxA(cone)) + (CB.flashT > 0 ? 2 : 0), L = 7; ctx.strokeStyle = save.xh || '#FFFFFF'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 2;
       ctx.beginPath(); ctx.moveTo(cx - r - L, cy); ctx.lineTo(cx - r, cy); ctx.moveTo(cx + r, cy); ctx.lineTo(cx + r + L, cy); ctx.moveTo(cx, cy - r - L); ctx.lineTo(cx, cy - r); ctx.moveTo(cx, cy + r); ctx.lineTo(cx, cy + r + L); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 1.4, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.fillStyle = save.xh || '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 1.4, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
     } else if (S3.armed && S3.ads) { ctx.fillStyle = sc.dot ? '#FF2A2A' : '#FFFFFF'; ctx.shadowColor = sc.dot ? 'rgba(255,0,0,.8)' : 'rgba(0,0,0,.6)'; ctx.shadowBlur = 6; ctx.beginPath(); ctx.arc(cx, cy, sc.dot ? 3 : 2.2, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
-      if (!sc.dot) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx - 5, cy); ctx.moveTo(cx + 5, cy); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx, cy + 5); ctx.lineTo(cx, cy + 14); ctx.stroke(); } }
+      if (!sc.dot) { ctx.strokeStyle = save.xh || '#FFFFFF'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx - 14, cy); ctx.lineTo(cx - 5, cy); ctx.moveTo(cx + 5, cy); ctx.lineTo(cx + 14, cy); ctx.moveTo(cx, cy + 5); ctx.lineTo(cx, cy + 14); ctx.stroke(); } }
     // ✖️ علامات الإصابة: بيضة للجسم، حمرة للراس، وكبيرة للوگعة/الطرد
     CB.hits = CB.hits.filter((q) => CB.t - q.t < (q.big ? 0.6 : 0.3));
     for (const q of CB.hits) { const k = 1 - (CB.t - q.t) / (q.big ? 0.6 : 0.3), s = q.big ? 14 : 9, o = q.big ? 6 : 4; ctx.globalAlpha = k; ctx.strokeStyle = q.kill ? '#FF3B3B' : q.big ? '#FF9A3A' : q.head ? '#FF4D4D' : q.down ? '#C8C8C8' : '#FFFFFF'; ctx.lineWidth = q.big ? 3.2 : 2.4;
@@ -1374,7 +1494,7 @@
     CB.snd = CB.snd.filter((q) => CB.t - q.t < 1.3); const marks = CB.snd.map((q) => ({ x: q.x, z: q.z, ic: '💥', k: 1 - (CB.t - q.t) / 1.3 }));
     for (const q of X.P) { if (q.team === 0 || q.mode !== 'walk' || (q.speed || 0) < 3.2) continue; const d = Math.hypot(q.x - h.x, q.z - h.z); if (d < 40 && d > 3) marks.push({ x: q.x, z: q.z, ic: '👣', k: 0.8 * (1 - d / 40) + 0.2 }); }
     for (const c of X.cars) { if (c.dead || c.linked || c.driver < 0 || Math.abs(c.v) < 2 || X.P[c.driver].team === 0) continue; const d = Math.hypot(c.x - h.x, c.z - h.z); if (d < NW().MT.HEAR) marks.push({ x: c.x, z: c.z, ic: c.kind === 'boat' ? '🚤' : '🚗', k: 1 - d / 100 }); }
-    if (marks.length) { const Rx = LW * 0.44, Ry = viewH * 0.4; ctx.font = '20px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (marks.length) { const Rx = LW * 0.44, Ry = viewH * 0.4; ctx.font = '20px Readex,-apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const m of marks.slice(0, 10)) { const dx = m.x - h.x, dz = m.z - h.z, f = dx * Math.cos(yaw) + dz * Math.sin(yaw), rgt = -dx * Math.sin(yaw) + dz * Math.cos(yaw), a = Math.atan2(rgt, f); ctx.globalAlpha = Math.max(0.25, Math.min(1, m.k)); ctx.fillText(m.ic, cx + Math.sin(a) * Rx, cy - Math.cos(a) * Ry); }
       ctx.globalAlpha = 1; }
     ctx.restore();
@@ -1382,7 +1502,9 @@
   $('atkBtn').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA) MA.attack(); };
   $('toolBtn').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA && !MA.useTool()) { const p = MA.X.P[0]; if (!p.tools.length) toast('🧰 ماعندك أدوات — دوّر على الصناديق الحمرة', 1800); } };
   $('toolNext').onpointerdown = (e) => { e.preventDefault(); const MA = matchApi(); if (MA) { MA.nextTool(); Sfx.click(); } };
-  document.querySelectorAll('#pingBar [data-ping]').forEach((b) => { b.onclick = () => { const MA = matchApi(); if (MA) { MA.ping(b.dataset.ping); Sfx.click(); } }; });
+  document.querySelectorAll('#pingBar [data-ping]').forEach((b) => { b.onclick = () => { const MA = matchApi(); if (MA) { MA.ping(b.dataset.ping); Sfx.click(); } $('pingMenu').hidden = true; $('pingBtn').classList.remove('on'); }; });
+  $('pingBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); const mn = $('pingMenu'), open = mn.hidden; mn.hidden = !open; $('pingBtn').classList.toggle('on', open); Sfx.click();
+    if (open) { const r = $('pingBtn').getBoundingClientRect(), w = mn.offsetWidth, h = mn.offsetHeight, left = r.left + r.width / 2 < cssW / 2 ? r.right + 10 : r.left - w - 10; mn.style.left = clamp(left, 6, cssW - w - 6) + 'px'; mn.style.top = clamp(r.top + r.height / 2 - h / 2, 6, cssH - h - 6) + 'px'; clearTimeout(CB.pingT); CB.pingT = setTimeout(() => { mn.hidden = true; $('pingBtn').classList.remove('on'); }, 4000); } });
   $('specBtn').onclick = () => { if (!WS) return; WS.spec = (WS.spec == null ? -1 : WS.spec) + 1; Sfx.click(); };
   /** 🎬 إعادة اللقطة: نسجّل الشاشة وقت اللحظات الكبيرة (السلّة، عراك الحبل، الفوز) وتگدر تشاركها */
   const CLIP = { rec: null, chunks: [], url: null, blob: null, stopT: 0 };
@@ -1413,7 +1535,7 @@
   function onMatchEvent(type, a) {
     const S3 = WD.S, h = S3.hero, MA = WD.match, X = MA.X, P = X && X.P, me = 0;
     switch (type) {
-      case 'mAnn': { const [ic, tx, kind] = a; if (kind === 'gold' || kind === 'red') { Sfx.mission(); banner(ic, tx.length > 46 ? tx.slice(0, 44) + '…' : tx, tx.length > 46 ? tx.slice(44) : '', kind === 'red' ? '' : 'gold', 3400); } else toast(`${ic} ${tx}`, 3000); break; }
+      case 'mAnn': { const [ic, tx, kind] = a; if (kind === 'gold' || kind === 'red') { Sfx.mission(); const [t1, t2] = splitAnn(tx); banner(ic, t1, t2, kind === 'red' ? 'danger' : 'gold', 3400); } else toast(`${ic} ${tx}`, 3000); break; }
       case 'mSwing': if (a[0] === me) Sfx.whoosh(); break;
       // 🔫 القتال
       case 'mFire': { const [i, wid, x, y, z] = a; if (i === me) { Sfx.gun(wid, 0); CB.flashT = 0.06; break; } const d = Math.hypot(x - h.x, z - h.z); if (d < 340) Sfx.gun(wid, d); if (d < self.NattaWorld3D.MT.HEAR && P[i].team !== 0) CB.snd.push({ x, z, k: 'shot', t: CB.t }); break; }
@@ -1487,15 +1609,17 @@
     $('mStorm').textContent = X.storm.r < 6000 ? (out ? '🌪️ بالعجاجة!' : `🌪️ ${Math.round(X.storm.r)}م`) : X.eye ? '👁️ عين أبو جاسم' : '';
     $('mstorm').style.opacity = out && (p.mode === 'walk' || p.mode === 'drive') ? 1 : 0;
     $('mrain').style.opacity = X.weather === 'rain' && p.mode !== 'sky' && p.mode !== 'won' ? 0.85 : 0;
-    const tk = T.members.map((i) => { const q = X.P[i], n = Object.values(q.bag).reduce((a, b) => a + b, 0); return `<div class="mm${i === 0 ? ' me' : ''}">${i === 0 ? 'إنت' : q.name}${q.mode === 'down' ? ' 😵' : q.mode === 'out' ? ' ☁️' : q.mode === 'won' ? ' 🏆' : ''}${n ? ' 🎒' + n : ''}<i style="width:${Math.round(q.bal)}%;background:${q.bal < 35 ? '#E63946' : '#2A9D8F'}"></i></div>`; }).join('');
+    const tk = T.members.length < 2 ? '' : T.members.map((i) => { const q = X.P[i], n = Object.values(q.bag).reduce((a, b) => a + b, 0), dn = q.mode === 'down', hp = dn ? Math.max(0, q.bleed) : q.mode === 'out' ? 0 : q.hp;
+      return `<div class="mm${i === 0 ? ' me' : ''}${dn ? ' dn' : ''}${q.mode === 'out' ? ' out' : ''}${q.mode === 'won' ? ' won' : ''}"><span class="dt"></span>${i === 0 ? 'إنت' : q.name}${dn ? ' · واگع' : q.mode === 'out' ? ' · مطرود' : ''}${n ? `<em>${n}</em>` : ''}<u><i style="width:${Math.round(clamp(hp, 0, 100) / 5) * 5}%"></i></u></div>`; }).join('');
     if (WS.mTeam !== tk) { WS.mTeam = tk; $('mTeam').innerHTML = tk; }
     const O = self.NattaWorld3D.orders.byId, TL = self.NattaWorld3D.TOOLS;
     const nb = Object.values(p.bag).reduce((a, b) => a + b, 0), capN = [6, 9, 12][Math.max(0, (p.zbl || 1) - 1)];
-    const bag = `🧺 ${nb}/${capN}` + (nb ? ' · ' + Object.entries(p.bag).map(([k, n]) => O[k].icon + (n > 1 ? n : '')).join(' ') : ' فاضي'); // الزبيل: كم شايل من سعته
-    if (WS.mBag !== bag) { WS.mBag = bag; $('mBag').textContent = bag; }
+    const bag = `<svg><use href="#i-bag"/></svg><span>${nb}/${capN}${nb ? ' · ' + Object.entries(p.bag).map(([k, n]) => O[k].icon + (n > 1 ? n : '')).join(' ') : ' فاضي'}</span>`; // الزبيل: كم شايل من سعته
+    if (WS.mBag !== bag) { WS.mBag = bag; $('mBag').innerHTML = bag; }
     const tid = p.tools[p.tool], tb = tid ? TL[tid].icon : '➖'; if (WS.mTool !== tb + p.tools.length) { WS.mTool = tb + p.tools.length; $('toolBtn').innerHTML = `${tb}<small>${p.tools.length ? (p.tool + 1) + '/' + p.tools.length : ''}</small>`; }
-    $('atkBtn').textContent = p.tools.includes('stick') ? '🪵' : '👊';
+    { const st = p.tools.includes('stick'); if (WS.mAtk !== st) { WS.mAtk = st; $('atkBtn').innerHTML = st ? '<span style="font-size:24px">🪵</span>' : '<svg><use href="#i-fist"/></svg>'; } }
     const canFight = p.mode === 'walk' || p.mode === 'rope'; $('mbtns').hidden = !canFight;
+    { const nt = p.tools.length; if ($('toolBtn').hidden === (nt > 0)) $('toolBtn').hidden = !(nt > 0); if ($('toolNext').hidden === (nt > 1)) $('toolNext').hidden = !(nt > 1); }
     updateCombatHud(dt);
     const spec = T.won || p.mode === 'out' || X.over; $('specBtn').hidden = !spec;
     if (spec && WS.spec != null && WS.spec >= 0) { const list = X.P.filter((q) => q.bot && (q.mode === 'walk' || q.mode === 'rope' || q.mode === 'glide' || q.mode === 'drive')); const q = list.sort((a, b) => (a.team === 0 ? -1 : 0) - (b.team === 0 ? -1 : 0))[WS.spec % Math.max(1, list.length)]; if (q) { WD.S.focus = { t: 0.5, x: q.x, z: q.z, y: q.y, dist: 10 / 0.85, yaw: (WD.S.focus && WD.S.focus.yaw) || q.face + Math.PI }; if (WS.specName !== q.name) { WS.specName = q.name; toast(`👁️ تتفرّج على ${q.name}${q.team === 0 ? ' (زميلك)' : ''}`, 1600); } } }
@@ -1611,25 +1735,25 @@
       const px = zz.r / (m.x1 - m.x0) * f.W; if (px < 16 * f.d && zz.r < 600) continue;
       if (zz.id === 'shoulder' && f.Z < 4) continue;
       const [x, y] = at(zz.x, zz.z), fs = clamp(px / 9, 10 * f.d, 15 * f.d);
-      g.font = `900 ${fs}px -apple-system,system-ui,sans-serif`; g.strokeStyle = 'rgba(16,24,48,.85)'; g.lineWidth = 3.2 * f.d; g.fillStyle = '#FFFFFF';
+      g.font = `900 ${fs}px Readex,-apple-system,system-ui,sans-serif`; g.strokeStyle = 'rgba(16,24,48,.85)'; g.lineWidth = 3.2 * f.d; g.fillStyle = '#FFFFFF';
       const yy = zz.id === 'mount' ? y + 34 * f.d : y; const t = `${zz.icon} ${zz.name}`;
       g.strokeText(t, x, yy); g.fillText(t, x, yy);
     }
-    for (const pin of WS.pins) { const [x, y] = at(pin.x, pin.z); g.font = `${24 * f.d}px -apple-system,system-ui,sans-serif`; g.fillText(PIN_ICON[pin.type], x, y - 10 * f.d); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y + 3 * f.d, 6 * f.d, 2.5 * f.d, 0, 0, TAU); g.fill(); g.fillStyle = '#FFFFFF'; }
+    for (const pin of WS.pins) { const [x, y] = at(pin.x, pin.z); g.font = `${24 * f.d}px Readex,-apple-system,system-ui,sans-serif`; g.fillText(PIN_ICON[pin.type], x, y - 10 * f.d); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y + 3 * f.d, 6 * f.d, 2.5 * f.d, 0, 0, TAU); g.fill(); g.fillStyle = '#FFFFFF'; }
     for (const t of WD.S.tasks) { // 📜 الطلبات: علامة بمنطقة كل طلب، والمتتبَّع بحلقة صفرة
       if (t.done) continue; const d = t.def, tg = WD.trackTarget(), on = WD.S.track === t.id || (tg && tg.icon === d.icon), [x, y] = at(d.at.x, d.at.z);
       if (on) { g.strokeStyle = '#FFD23F'; g.lineWidth = 3 * f.d; g.beginPath(); g.arc(x, y, 17 * f.d, 0, TAU); g.stroke(); }
-      g.fillStyle = 'rgba(90,55,32,.88)'; g.beginPath(); g.arc(x, y, 13 * f.d, 0, TAU); g.fill(); g.font = `${15 * f.d}px -apple-system,system-ui,sans-serif`; g.fillStyle = '#FFFFFF'; g.fillText(d.icon, x, y + 1);
+      g.fillStyle = 'rgba(90,55,32,.88)'; g.beginPath(); g.arc(x, y, 13 * f.d, 0, TAU); g.fill(); g.font = `${15 * f.d}px Readex,-apple-system,system-ui,sans-serif`; g.fillStyle = '#FFFFFF'; g.fillText(d.icon, x, y + 1);
     }
-    { const g0 = WD.G.I.safari.gates[0], [x, y] = at(g0.x, g0.z); g.font = `${16 * f.d}px -apple-system,system-ui,sans-serif`; g.fillText('🏁', x, y - 10 * f.d); } // بداية السفاري
-    { const gg = WD.G.I.garage, [x, y] = at(gg.x, gg.z); g.font = `${15 * f.d}px -apple-system,system-ui,sans-serif`; g.fillText('🔧', x, y); const c = WD.S.car; if (c && WD.S.hero.mode !== 'drive' && Math.hypot(c.x - gg.x, c.z - gg.z) > 15) { const [cx2, cy2] = at(c.x, c.z); g.fillText('🚙', cx2, cy2); } }
+    { const g0 = WD.G.I.safari.gates[0], [x, y] = at(g0.x, g0.z); g.font = `${16 * f.d}px Readex,-apple-system,system-ui,sans-serif`; g.fillText('🏁', x, y - 10 * f.d); } // بداية السفاري
+    { const gg = WD.G.I.garage, [x, y] = at(gg.x, gg.z); g.font = `${15 * f.d}px Readex,-apple-system,system-ui,sans-serif`; g.fillText('🔧', x, y); const c = WD.S.car; if (c && WD.S.hero.mode !== 'drive' && Math.hypot(c.x - gg.x, c.z - gg.z) > 15) { const [cx2, cy2] = at(c.x, c.z); g.fillText('🚙', cx2, cy2); } }
     const [px, py] = at(p.x, p.z);
     drawArrow(g, px, py, p.face, 11 * f.d, '#FFD23F');
     g.restore();
     g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2 * f.d; rr(g, f.fx, f.fy, f.fw, f.fh, 18 * f.d); g.stroke();
-    g.font = `900 ${13 * f.d}px -apple-system,system-ui,sans-serif`; g.fillStyle = '#FFFFFF'; g.textAlign = 'center';
+    g.font = `900 ${13 * f.d}px Readex,-apple-system,system-ui,sans-serif`; g.fillStyle = '#FFFFFF'; g.textAlign = 'center';
     g.fillText('⬆ ش', f.cv.width / 2, f.fy + 16 * f.d);
-    g.font = `${11 * f.d}px -apple-system,system-ui,sans-serif`; g.fillStyle = 'rgba(255,255,255,.8)';
+    g.font = `${11 * f.d}px Readex,-apple-system,system-ui,sans-serif`; g.fillStyle = 'rgba(255,255,255,.8)';
     g.fillText(`🔍 ×${f.Z.toFixed(1)} — اسحب وكبّر بإصبعين`, f.cv.width / 2, f.fy + f.fh - 14 * f.d);
   }
   function drawArrow(g, x, y, face, s, col) {
@@ -1679,7 +1803,7 @@
     for (const q of uparts) {
       ctx.globalAlpha = clamp(q.life / q.max, 0, 1);
       if (q.kind === 'star') star(ctx, q.x, q.y, q.r * 1.5, q.r * 0.6, q.c);
-      else if (q.kind === 'heart') { ctx.fillStyle = q.c; ctx.font = `${q.r * 3.2}px -apple-system,system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('♥', q.x, q.y); }
+      else if (q.kind === 'heart') { ctx.fillStyle = q.c; ctx.font = `${q.r * 3.2}px Readex,-apple-system,system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('♥', q.x, q.y); }
       else { ctx.save(); ctx.translate(q.x, q.y); ctx.scale(Math.abs(Math.cos(q.rot)), 1); ctx.fillStyle = '#E09B00'; ctx.beginPath(); ctx.arc(0, 0, q.r * 1.6, 0, TAU); ctx.fill(); ctx.fillStyle = '#FFD23F'; ctx.beginPath(); ctx.arc(0, 0, q.r * 1.2, 0, TAU); ctx.fill(); ctx.restore(); }
     }
     ctx.globalAlpha = 1;
@@ -1691,70 +1815,69 @@
     if (WS.lapShow > 0) WS.lapShow -= dt;
     if (!L || (!L.on && !(WS.lapShow > 0))) return;
     const t = L.on ? L.t : L.last || 0, cx = LW / 2, y = 138, txt = `⏱️ ${lapFmt(t)}`, sub = L.on ? `تفتيش ${Math.min(L.next, 3)}/3${L.best ? ` · 🏆 ${lapFmt(L.best)}` : ''}` : L.best === L.last ? '🏆 أحسن وقت' : `🏆 ${lapFmt(L.best)}`;
-    ctx.save(); ctx.font = '900 22px -apple-system,system-ui,sans-serif'; const w = Math.max(ctx.measureText(txt).width, 120) + 34;
+    ctx.save(); ctx.font = '900 22px Readex,-apple-system,system-ui,sans-serif'; const w = Math.max(ctx.measureText(txt).width, 120) + 34;
     ctx.fillStyle = 'rgba(14,20,38,.72)'; rr(ctx, cx - w / 2, y - 22, w, 46, 14); ctx.fill(); ctx.strokeStyle = L.on ? 'rgba(255,210,63,.85)' : 'rgba(124,242,154,.9)'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, cx, y - 5);
-    ctx.font = '800 11px -apple-system,system-ui,sans-serif'; ctx.fillStyle = '#FFD23F'; ctx.fillText(sub, cx, y + 13); ctx.restore();
+    ctx.font = '800 11px Readex,-apple-system,system-ui,sans-serif'; ctx.fillStyle = '#FFD23F'; ctx.fillText(sub, cx, y + 13); ctx.restore();
   }
   function drawSpeedo(car) {
-    const cx = LW / 2, cy = viewH - 74, R = 54, kmh = Math.abs(car.vf) * 3.6, a0 = Math.PI * 0.75, sweep = Math.PI * 1.5, max = 160;
+    const land = HUD.ori === 'land', cx = (HUD.W * 0.3) / S, cy = (HUD.H - SA.b - (land ? 84 : 78)) / S, R = 50, kmh = Math.abs(car.vf) * 3.6, a0 = Math.PI * 0.75, sweep = Math.PI * 1.5, max = 160;
     ctx.save();
     ctx.fillStyle = 'rgba(14,20,38,.62)'; ctx.beginPath(); ctx.arc(cx, cy, R + 8, 0, TAU); ctx.fill();
     ctx.lineCap = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.beginPath(); ctx.arc(cx, cy, R - 4, a0, a0 + sweep); ctx.stroke();
     const k = Math.min(1, kmh / max), gr = ctx.createLinearGradient(cx - R, cy, cx + R, cy); gr.addColorStop(0, '#5EE7FF'); gr.addColorStop(0.6, '#FFD23F'); gr.addColorStop(1, '#FF4D4D');
     if (k > 0.005) { ctx.strokeStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, R - 4, a0, a0 + sweep * k); ctx.stroke(); }
-    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.font = '700 9px -apple-system,system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.font = '700 9px Readex,-apple-system,system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let v = 0; v <= max; v += 10) { const a = a0 + sweep * (v / max), big = v % 40 === 0, r1 = R - 12, r2 = big ? R - 19 : R - 15; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); ctx.stroke(); if (big && v % 40 === 0) ctx.fillText(String(v), cx + Math.cos(a) * (R - 28), cy + Math.sin(a) * (R - 28)); }
     const rk = Math.min(1, car.rpm / 8000); ctx.lineWidth = 3; ctx.strokeStyle = rk > 0.9 ? '#FF4D4D' : '#FF9A3A'; ctx.beginPath(); ctx.arc(cx, cy, R + 4, a0, a0 + sweep * rk); ctx.stroke(); // الدورة
     const na = a0 + sweep * k; ctx.strokeStyle = '#FF5A1F'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - Math.cos(na) * 6, cy - Math.sin(na) * 6); ctx.lineTo(cx + Math.cos(na) * (R - 10), cy + Math.sin(na) * (R - 10)); ctx.stroke();
-    ctx.fillStyle = '#FFFFFF'; ctx.font = '900 24px -apple-system,system-ui,sans-serif'; ctx.fillText(String(Math.round(kmh)), cx, cy + 16);
-    ctx.font = '700 9px -apple-system,system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText('كم/س', cx, cy + 33);
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '900 24px Readex,-apple-system,system-ui,sans-serif'; ctx.fillText(String(Math.round(kmh)), cx, cy + 16);
+    ctx.font = '700 9px Readex,-apple-system,system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillText('كم/س', cx, cy + 33);
     const gear = car.gear || 'N', gc = gear === 'R' ? '#FF6B6B' : gear === 'D' ? '#7CF29A' : '#C9D3E8';
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(ctx, cx - 11, cy - 30, 22, 20, 6); ctx.fill(); ctx.fillStyle = gc; ctx.font = '900 14px -apple-system,system-ui,sans-serif'; ctx.fillText(gear, cx, cy - 19.5);
-    if (car.hand) { ctx.fillStyle = '#FF6B6B'; ctx.font = '900 11px -apple-system,system-ui,sans-serif'; ctx.fillText('🅿️', cx + 30, cy - 20); }
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(ctx, cx - 11, cy - 30, 22, 20, 6); ctx.fill(); ctx.fillStyle = gc; ctx.font = '900 14px Readex,-apple-system,system-ui,sans-serif'; ctx.fillText(gear, cx, cy - 19.5);
+    if (car.hand) { ctx.fillStyle = '#FF6B6B'; ctx.font = '900 11px Readex,-apple-system,system-ui,sans-serif'; ctx.fillText('🅿️', cx + 30, cy - 20); }
     ctx.restore();
   }
   function drawJoystick(t, h = WS) {
     if (J.id !== null) {
       const dx = J.x - J.cx, dy = J.y - J.cy, l = Math.hypot(dx, dy), k = l > JOY_R ? JOY_R / l : 1, run = l > JOY_R * 0.62;
-      ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.beginPath(); ctx.arc(J.cx, J.cy, JOY_R, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.arc(J.cx, J.cy, JOY_R * 0.62, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = run ? 'rgba(255,183,3,.9)' : 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(J.cx + dx * k, J.cy + dy * k, 21, 0, TAU); ctx.fill();
-      ctx.font = '900 11px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#24305e';
-      ctx.fillText(run ? 'ركض' : 'هادئ', J.cx + dx * k, J.cy + dy * k);
+      ctx.save(); ctx.globalAlpha = clamp(+save.hudA || 1, 0.45, 1);
+      ctx.fillStyle = 'rgba(10,13,18,.22)'; ctx.beginPath(); ctx.arc(J.cx, J.cy, JOY_R, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(J.cx, J.cy, JOY_R * 0.62, 0, TAU); ctx.stroke();
+      ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 6; ctx.fillStyle = run ? 'rgba(242,184,75,.92)' : 'rgba(255,255,255,.88)'; ctx.beginPath(); ctx.arc(J.cx + dx * k, J.cy + dy * k, 19, 0, TAU); ctx.fill(); ctx.restore();
     } else if (!h.usedJ || h.t - (h.landedT || 0) < 12) {
-      const a = 0.35 + 0.15 * Math.sin(t * 3), x = 74, y = viewH - 170;
-      ctx.globalAlpha = a; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, JOY_R, 0, TAU); ctx.stroke();
-      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, y, 18, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
-      if (!h.usedCam) { ctx.globalAlpha = a; ctx.font = '30px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👆', LW - 80, viewH - 250 + Math.sin(t * 3) * 6); ctx.font = '900 12px -apple-system,system-ui,sans-serif'; ctx.fillStyle = '#FFFFFF'; ctx.fillText('⟷ لف الكاميرا', LW - 80, viewH - 208); ctx.globalAlpha = 1; }
+      const a = 0.22 + 0.1 * Math.sin(t * 3), x = 74, y = viewH - 170;
+      ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, JOY_R, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, y, 16, 0, TAU); ctx.fill(); ctx.restore();
+      if (!h.usedCam) { ctx.save(); ctx.globalAlpha = 0.5 + 0.2 * Math.sin(t * 3); ctx.font = '500 12px Readex,-apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#FFFFFF'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 4; ctx.fillText('اسحب هنا حتى تلف الكاميرا', LW * 0.7, viewH * 0.36); ctx.restore(); }
     }
   }
   function drawCompass() {
-    const hd = WD.heading(), cx = LW / 2, y = 82, w = 220, ppd = w / 110, p = WD.S.hero;
+    if (save.cmp === false) return;
+    const hd = WD.heading(), cx = LW / 2, y = HUD.cmpY / S, w = HUD.cmpW / S, ppd = w / 100, p = WD.S.hero;
     ctx.save();
-    ctx.fillStyle = 'rgba(20,28,56,.42)'; rr(ctx, cx - w / 2 - 8, y - 15, w + 16, 30, 15); ctx.fill();
-    ctx.beginPath(); ctx.rect(cx - w / 2, y - 16, w, 32); ctx.clip();
+    { const g = ctx.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0); g.addColorStop(0, 'rgba(10,13,18,0)'); g.addColorStop(0.2, 'rgba(10,13,18,.34)'); g.addColorStop(0.8, 'rgba(10,13,18,.34)'); g.addColorStop(1, 'rgba(10,13,18,0)'); ctx.fillStyle = g; ctx.fillRect(cx - w / 2, y - 12, w, 24); }
+    ctx.beginPath(); ctx.rect(cx - w / 2, y - 20, w, 40); ctx.clip();
     const lab = { 0: 'ش', 90: 'ق', 180: 'ج', 270: 'غ' };
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    for (let a = 0; a < 360; a += 15) {
-      const d = ((a - hd + 540) % 360) - 180; if (Math.abs(d) > 58) continue;
-      const x = cx + d * ppd;
-      if (lab[a]) { ctx.font = '900 13px -apple-system,system-ui,sans-serif'; ctx.fillStyle = a === 0 ? '#FFD23F' : '#FFFFFF'; ctx.fillText(lab[a], x, y + 1); }
-      else { ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y - (a % 45 ? 3 : 6)); ctx.lineTo(x, y + (a % 45 ? 3 : 6)); ctx.stroke(); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 3;
+    for (let a = 0; a < 360; a += 5) {
+      const d = ((a - hd + 540) % 360) - 180; if (Math.abs(d) > 52) continue;
+      const x = cx + d * ppd, fade = 1 - Math.max(0, Math.abs(d) - 34) / 18;
+      ctx.globalAlpha = Math.max(0, fade);
+      if (lab[a] != null) { ctx.font = '600 12px Readex,-apple-system,system-ui,sans-serif'; ctx.fillStyle = a === 0 ? '#FFD98C' : '#FFFFFF'; ctx.fillText(lab[a], x, y); }
+      else if (a % (ppd * 15 > 24 ? 15 : 45) === 0) { ctx.font = '500 8.5px Readex,-apple-system,system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.78)'; ctx.fillText(String(a), x, y + 1); }
+      else { ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y - 2.5); ctx.lineTo(x, y + 2.5); ctx.stroke(); }
     }
-    ctx.font = '15px -apple-system,system-ui,sans-serif';
+    ctx.globalAlpha = 1; ctx.font = '13px Readex,-apple-system,system-ui,sans-serif';
     const marks = [...WS.pins.map((pin) => [pin.x, pin.z, PIN_ICON[pin.type]])];
     const tg = WD.trackTarget(); if (tg) marks.push([tg.x, tg.z, tg.icon]); // 🧭 الطلب اللي تتبعه
     { const c = WD.S.car, hh = WD.S.hero; if (c && hh.mode !== 'drive' && (c.x - hh.x) ** 2 + (c.z - hh.z) ** 2 > 30 * 30) marks.push([c.x, c.z, '🚙']); }
     if (!WD.S.boardRead && WD.S.hero.mode !== 'sky') { const M = WD.info.M; marks.push([M.x, M.z, '📜']); }
-    for (const [mx, mz, ic] of marks) {
-      const b = ((Math.atan2(mz - p.z, mx - p.x) * 180) / Math.PI + 360) % 360, d = ((b - hd + 540) % 360) - 180;
-      if (Math.abs(d) > 58) continue;
-      ctx.fillText(ic, cx + d * ppd, y - 1);
-    }
+    for (const [mx, mz, ic] of marks) { const b = ((Math.atan2(mz - p.z, mx - p.x) * 180) / Math.PI + 360) % 360, d = ((b - hd + 540) % 360) - 180; if (Math.abs(d) > 50) continue; ctx.fillText(ic, cx + d * ppd, y - 14); }
     ctx.restore();
-    ctx.fillStyle = '#FFD23F'; ctx.beginPath(); ctx.moveTo(cx, y + 13); ctx.lineTo(cx - 5, y + 20); ctx.lineTo(cx + 5, y + 20); ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.fillStyle = '#FFD98C'; ctx.beginPath(); ctx.moveTo(cx, y + 9); ctx.lineTo(cx - 4, y + 14); ctx.lineTo(cx + 4, y + 14); ctx.closePath(); ctx.fill();
+    ctx.font = '600 10px Readex,-apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#FFFFFF'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 3; ctx.fillText(String(Math.round(hd) % 360), cx, y + 22); ctx.restore();
   }
   function drawMinimap() {
     const m = WS.map; if (!m) return;
@@ -1762,7 +1885,7 @@
     const ppmMap = Wd / (m.z1 - m.z0), view = 140, sc = r / view / ppmMap;
     const [u, v] = mapUV(m, p.x, p.z);
     ctx.save();
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fillStyle = 'rgba(14,20,38,.85)'; ctx.fill(); ctx.clip();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fillStyle = 'rgba(16,20,24,.88)'; ctx.fill(); ctx.clip();
     ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-u * Wd, -v * Hh);
     ctx.drawImage(m.canvas, 0, 0); ctx.drawImage(WS.fog, 0, 0);
     ctx.restore();
@@ -1770,22 +1893,23 @@
     const yaw = (WD.heading() * Math.PI) / 180, ca = Math.atan2(-Math.cos(yaw), Math.sin(yaw));
     const gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, ca - 0.45, ca + 0.45); ctx.closePath(); ctx.fill();
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '15px -apple-system,system-ui,sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '15px Readex,-apple-system,system-ui,sans-serif';
     for (const pin of WS.pins) { let dx = (pin.z - p.z) * (r / view), dy = -(pin.x - p.x) * (r / view); const l = Math.hypot(dx, dy); if (l > r - 9) { dx *= (r - 9) / l; dy *= (r - 9) / l; } ctx.fillText(PIN_ICON[pin.type], cx + dx, cy + dy); }
-    ctx.font = '13px -apple-system,system-ui,sans-serif';
+    ctx.font = '13px Readex,-apple-system,system-ui,sans-serif';
     { const c = WD.S.car; if (c && WD.S.hero.mode !== 'drive' && Math.abs(c.x - p.x) < view && Math.abs(c.z - p.z) < view) { const dx = (c.z - p.z) * (r / view), dy = -(c.x - p.x) * (r / view); if (Math.hypot(dx, dy) < r - 6) ctx.fillText('🚙', cx + dx, cy + dy); } }
     for (const it of WD.S.items) { if (it.taken || Math.abs(it.x - p.x) > view || Math.abs(it.z - p.z) > view) continue; const dx = (it.z - p.z) * (r / view), dy = -(it.x - p.x) * (r / view); if (Math.hypot(dx, dy) < r - 6) ctx.fillText(WD.S.tasks.find((q) => q.id === it.task).def.icon, cx + dx, cy + dy); }
-    { const tg = WD.trackTarget(); if (tg) { let dx = (tg.z - p.z) * (r / view), dy = -(tg.x - p.x) * (r / view); const l = Math.hypot(dx, dy); if (l > r - 10) { dx *= (r - 10) / l; dy *= (r - 10) / l; ctx.fillStyle = 'rgba(255,210,63,.9)'; ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 9, 0, TAU); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.font = '12px -apple-system,system-ui,sans-serif'; ctx.fillText(tg.icon, cx + dx, cy + dy + 0.5); } } }
+    { const tg = WD.trackTarget(); if (tg) { let dx = (tg.z - p.z) * (r / view), dy = -(tg.x - p.x) * (r / view); const l = Math.hypot(dx, dy); if (l > r - 10) { dx *= (r - 10) / l; dy *= (r - 10) / l; ctx.fillStyle = 'rgba(255,210,63,.9)'; ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 9, 0, TAU); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.font = '12px Readex,-apple-system,system-ui,sans-serif'; ctx.fillText(tg.icon, cx + dx, cy + dy + 0.5); } } }
     ctx.restore();
-    drawArrow(ctx, cx, cy, p.face, 8, '#FFD23F');
-    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
-    ctx.font = '900 11px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#FFD23F'; ctx.fillText('ش', cx, cy - r + 9);
-    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '900 10px -apple-system,system-ui,sans-serif'; ctx.fillText('🗺️ اضغط', cx, cy + r + 10);
+    drawArrow(ctx, cx, cy, p.face, 7, '#FFD98C');
+    ctx.save(); ctx.globalAlpha = clamp(+save.hudA || 1, 0.5, 1);
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, r + 1.5, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.78)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.stroke();
+    ctx.font = '600 10px Readex,-apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(10,13,18,.75)'; ctx.beginPath(); ctx.arc(cx, cy - r, 7, 0, TAU); ctx.fill(); ctx.fillStyle = '#FFD98C'; ctx.fillText('ش', cx, cy - r + 0.5); ctx.restore();
   }
   function drawStatus() { // صحة، عملات، ارتفاع (كل شارة لحالها حتى ما تتلخبط الأرقام ويه العربي)
     const h = WD.S.hero, y = 104;
-    ctx.save(); ctx.font = '900 13px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.save(); ctx.font = '900 13px Readex,-apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const chip = (txt, cx, w) => { w = w || ctx.measureText(txt).width + 22; ctx.fillStyle = 'rgba(20,28,56,.5)'; rr(ctx, cx - w / 2, y, w, 26, 13); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.fillText(txt, cx, y + 13.5); };
     // الصحة
     const hw = 96, hx = LW / 2 - 60, k = clamp(h.hp / h.maxHp, 0, 1);
@@ -1808,7 +1932,7 @@
     const g = ctx.createLinearGradient(0, y1, 0, y0); g.addColorStop(0, '#4FB86A'); g.addColorStop(0.6, '#9BD86B'); g.addColorStop(1, '#FFFFFF');
     ctx.fillStyle = g; rr(ctx, x - 4, cy(alt), 8, Math.max(4, y1 - cy(alt)), 4); ctx.fill();
     for (const c of M.rest) { if (!c.flag) continue; const k = clamp((c.y - SEA) / TOP, 0, 1); ctx.fillStyle = WD.S.reached.has(c.id) ? '#FFD23F' : 'rgba(255,255,255,.55)'; ctx.fillRect(x - 8, cy(k) - 1, 16, 2.5); }
-    ctx.font = '15px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🏔️', x, y0 - 14);
+    ctx.font = '15px Readex,-apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🏔️', x, y0 - 14);
     ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, cy(alt), 6.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#FF7A3D'; ctx.beginPath(); ctx.arc(x, cy(alt), 4, 0, TAU); ctx.fill();
     ctx.restore();
   }
@@ -1817,7 +1941,7 @@
     ctx.save();
     const a = 0.18 + 0.12 * Math.sin(t * 10), gr = ctx.createRadialGradient(LW / 2, viewH / 2, Math.min(LW, viewH) * 0.35, LW / 2, viewH / 2, Math.max(LW, viewH) * 0.75);
     gr.addColorStop(0, 'rgba(255,40,40,0)'); gr.addColorStop(1, `rgba(255,40,40,${a})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, LW, viewH);
-    ctx.font = '26px -apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '26px Readex,-apple-system,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const b of th) {
       const q = WD.project(b.x, b.y + 0.8, b.z);
       if (q.vis && q.x > 0.04 && q.x < 0.96 && q.y > 0.08 && q.y < 0.92) { if (b.state === 'notice') ctx.fillText('❗', q.x * LW, q.y * viewH - 34); continue; }
@@ -1846,7 +1970,7 @@
     drawUParts();
     const live = state === 'world' && !S3.scope && !m.mapOpen && !m.shopOpen && !m.boardOpen && ['walk', 'glide', 'fish', 'climb', 'drive'].includes(h.mode);
     const liveM = live || (state === 'world' && S3.match && !m.mapOpen && ['down', 'ride', 'boat'].includes(h.mode));
-    if (liveM) { if (h.mode === 'walk') drawThreats(t); drawCompass(); drawMinimap(); if (!S3.match) drawStatus(); drawAltitude(); drawJoystick(t, m); if (h.mode === 'drive') { drawSpeedo(S3.car); drawLap(S3.lap, 1 / 60); } }
+    if (liveM) { if (h.mode === 'walk') drawThreats(t); drawCompass(); drawMinimap(); if (!S3.match) { drawStatus(); drawAltitude(); } drawJoystick(t, m); if (h.mode === 'drive') { drawSpeedo(S3.car); drawLap(S3.lap, 1 / 60); } }
     if (S3.match && state === 'world' && !m.mapOpen) drawCombat(t);
     if (m.hurtT > 0) { ctx.fillStyle = `rgba(255,30,30,${m.hurtT * 0.45})`; ctx.fillRect(-4, -4, LW + 8, viewH + 8); }
     if (m.fade > 0) { ctx.fillStyle = `rgba(${m.fadeCol},${m.fade})`; ctx.fillRect(-4, -4, LW + 8, viewH + 8); }
@@ -1894,6 +2018,7 @@
     $('setGyro').classList.toggle('on', !!save.gyro); $('setAuto').classList.toggle('on', !!save.autoFire); $('setFireL').classList.toggle('on', !!save.fireL); $('setAssist').classList.toggle('on', save.assist !== false);
     document.querySelectorAll('#lbKit button').forEach((b) => b.classList.toggle('on', save.kit.includes(b.dataset.g)));
     $('setSnd').classList.toggle('on', !!save.sound); $('setMus').classList.toggle('on', !!(save.music && save.sound)); $('setName').value = save.name || '';
+    refreshSettings();
     setNews();
   }
   function goHome() {
@@ -1933,14 +2058,33 @@
   document.querySelectorAll('.opts[data-k]').forEach((g) => g.querySelectorAll('button').forEach((b) => { b.onclick = () => { MP[g.dataset.k] = b.dataset.v; Sfx.click(); refreshLobby(); }; }));
   $('lbWard').onclick = () => { Sfx.click(); buildWard(); show('ward'); };
   $('lbHow').onclick = () => { Sfx.click(); show('howto'); };
-  $('lbSet').onclick = () => { Sfx.click(); refreshLobby(); show('settings'); };
+  $('lbSet').onclick = () => { Sfx.click(); setFrom = 'lobby'; refreshLobby(); show('settings'); };
   $('lbNews').onclick = () => { newsI++; setNews(); Sfx.click(); };
   setInterval(() => { if (state === 'lobby') { newsI++; setNews(); } }, 7000);
-  document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => { Sfx.click(); show('lobby'); refreshLobby(); }; });
+  document.querySelectorAll('[data-back]').forEach((b) => { b.onclick = () => { Sfx.click(); if (state === 'pause' && setFrom === 'pause') { setFrom = 'lobby'; show('pause'); return; } show('lobby'); refreshLobby(); }; });
   $('setSnd').onclick = () => { Sfx.init(); save.sound = !save.sound; persist(); refreshLobby(); Sfx.click(); };
   $('setAuto').onclick = () => { save.autoFire = !save.autoFire; persist(); refreshLobby(); Sfx.click(); };
   $('setFireL').onclick = () => { save.fireL = !save.fireL; persist(); refreshLobby(); Sfx.click(); };
   $('setAssist').onclick = () => { save.assist = save.assist === false; persist(); refreshLobby(); Sfx.click(); };
+  // ⚙️ الإعدادات الجديدة: تبويبات، حساسية، شفافية وحجم الأزرار، الخريطة، لون المؤشر، وتخصيص الأزرار
+  let setFrom = 'lobby';
+  function refreshSettings() {
+    const rng = (id, v, fmt) => { const el = $(id); if (document.activeElement !== el) el.value = v; $(id + 'V').textContent = fmt(v); };
+    rng('setSens', clamp(+save.sens || 1, 0.4, 2), (v) => (+v).toFixed(2) + '×'); rng('setSensA', clamp(+save.sensA || 1, 0.4, 2), (v) => (+v).toFixed(2) + '×');
+    rng('setHudA', clamp(+save.hudA || 1, 0.35, 1), (v) => Math.round(v * 100) + '%'); rng('setCtlS', clamp(+save.ctlS || 1, 0.8, 1.3), (v) => Math.round(v * 100) + '%');
+    document.querySelectorAll('#setMini button').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.v - (+save.mini || 1)) < 0.01));
+    document.querySelectorAll('#setXh button').forEach((b) => b.classList.toggle('on', b.dataset.v === (save.xh || '#FFFFFF')));
+    $('setCmp').classList.toggle('on', save.cmp !== false); $('setFeed').classList.toggle('on', save.feed !== false);
+  }
+  document.querySelectorAll('#setTabs button').forEach((b) => { b.onclick = () => { document.querySelectorAll('#setTabs button').forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('#settings .set-pane').forEach((pn) => { pn.hidden = pn.dataset.p !== b.dataset.t; }); Sfx.click(); }; });
+  for (const [id, key] of [['setSens', 'sens'], ['setSensA', 'sensA'], ['setHudA', 'hudA'], ['setCtlS', 'ctlS']]) $(id).addEventListener('input', () => { save[key] = +$(id).value; persist(); refreshSettings(); applyHud(); });
+  document.querySelectorAll('#setMini button').forEach((b) => { b.onclick = () => { save.mini = +b.dataset.v; persist(); refreshSettings(); applyHud(); Sfx.click(); }; });
+  document.querySelectorAll('#setXh button').forEach((b) => { b.onclick = () => { save.xh = b.dataset.v; persist(); refreshSettings(); Sfx.click(); }; });
+  $('setCmp').onclick = () => { save.cmp = save.cmp === false; persist(); refreshSettings(); Sfx.click(); };
+  $('setFeed').onclick = () => { save.feed = save.feed === false; persist(); refreshSettings(); applyHud(); Sfx.click(); };
+  $('setLayout').onclick = () => openHudEdit('settings');
+  $('pLayout').onclick = () => openHudEdit('pause');
+  $('pSet').onclick = () => { Sfx.click(); setFrom = 'pause'; refreshLobby(); show('settings'); };
   $('setGyro').onclick = () => { const on = !save.gyro; const done = (ok) => { save.gyro = on && ok; persist(); refreshLobby(); Sfx.click(); if (on && !ok) toast('📱 الجهاز ما سمح بالجيروسكوب', 1800); };
     if (on && window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().then((r) => done(r === 'granted')).catch(() => done(false)); else done(true); };
   /** 📱 الجيروسكوب: لمن تكون مسلّح، تمييل التلفون يلف الكاميرا (حسب اتجاه الشاشة) */
@@ -2051,7 +2195,7 @@
   // ويمر على 8 أماكن (6 ث بكل مكان، الكاميرا تدور) ويطلع جدول: الفريمات بالثانية، أسوأ فريمات، الرسمات والمثلثات
   if (/[?&]bench\b/.test(location.search)) (async () => {
     const box = document.createElement('div'); box.id = 'benchBox';
-    box.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:9999;background:rgba(10,14,20,.92);color:#fff;font:600 13px/1.5 -apple-system,system-ui,sans-serif;padding:10px 12px;border-radius:14px;direction:rtl;pointer-events:auto;max-height:80vh;overflow:auto';
+    box.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:9999;background:rgba(10,14,20,.92);color:#fff;font:600 13px/1.5 Readex,-apple-system,system-ui,sans-serif;padding:10px 12px;border-radius:14px;direction:rtl;pointer-events:auto;max-height:80vh;overflow:auto';
     document.body.appendChild(box); const say = (t) => { box.innerHTML = t; };
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (f) => { while (!f()) await sleep(200); };
     say('⏱️ قياس السرعة: ننتظر الرسم ثلاثي الأبعاد…'); want3D(); await until(() => r3State === 'ready');
@@ -2092,5 +2236,5 @@
     document.getElementById('benchX').onclick = () => box.remove();
     window.__bench = { rows, avg, low, info, diag };
   })();
-  window.__natta = { get state() { return state; }, save, goHome, startMatch, Sfx, Music, renderSounds, renderMusic, SKINS, MP, want3D, get r3State() { return r3State; }, openMap, closeMap, get J() { return J; }, startWorld, leaveWorld, worldEvent: (t, a) => onWorldEvent(t, a || []), get WD() { return WD; }, get WS() { return WS; }, get LB() { return LB; }, mtJump, mtAction, drawMap: () => drawFullMap(), refreshLobby, pause, resume };
+  window.__natta = { get state() { return state; }, save, goHome, startMatch, Sfx, Music, renderSounds, renderMusic, SKINS, MP, want3D, get r3State() { return r3State; }, openMap, closeMap, get J() { return J; }, startWorld, leaveWorld, worldEvent: (t, a) => onWorldEvent(t, a || []), get WD() { return WD; }, get WS() { return WS; }, get LB() { return LB; }, mtJump, mtAction, drawMap: () => drawFullMap(), refreshLobby, pause, resume, toast, banner, openHudEdit, closeHudEdit, applyHud, HUD, CTL };
 })();

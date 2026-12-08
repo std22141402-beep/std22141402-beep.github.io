@@ -92,15 +92,17 @@ const mt = await G(() => { const W = window.__natta.WD, X = W.match.X; return { 
 ok(mt.n === 100 && mt.size === 2 && mt.hud, `👥 ثنائي: 100 لاعب = 50 فريق، والواجهة تبين (${JSON.stringify(mt)})`);
 await G(() => { const W = window.__natta.WD, X = W.match.X, h = W.S.hero; while (X.t < 151) W.step(1 / 30, {}); for (let k = 0; k < 30 * 200 && h.mode !== 'walk'; k++) W.step(1 / 30, {}); for (let k = 0; k < 30 * 4; k++) W.step(1 / 30, {}); W.cam.init = false; });
 await fast(1); await wait(1500); await fast(1e-6); await shot('06-match-landscape');
-const hud = await G(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(); const J = r('jumpBtn'), A = document.getElementById('mbtns').getBoundingClientRect(); return { J, A, vis: !document.getElementById('jumpBtn').hidden }; });
-ok(hud.vis && hud.J.bottom <= 390 && hud.J.right <= 844 && hud.A.top > 120, '🎮 بالعرضي: الأزرار تحت يمين وما تغطّي الخريطة الصغيرة');
+const hud = await G(() => { const J = document.getElementById('jumpBtn').getBoundingClientRect(), M = window.__natta.HUD.mini, bad = [];
+  document.querySelectorAll('.ctl').forEach((e) => { if (e.hidden || e.offsetParent === null) return; const b = e.getBoundingClientRect(); if (b.width < 1) return; const nx = Math.max(b.left, Math.min(M.x, b.right)), ny = Math.max(b.top, Math.min(M.y, b.bottom)); if (Math.hypot(nx - M.x, ny - M.y) < M.r || b.right > innerWidth + 1 || b.bottom > innerHeight + 1 || b.left < -1 || b.top < -1) bad.push(e.id); });
+  return { J, bad, vis: !document.getElementById('jumpBtn').hidden }; });
+ok(hud.vis && hud.J.bottom <= 390 && hud.J.right <= 844 && !hud.bad.length, '🎮 بالعرضي: الأزرار تحت يمين، كلها بالشاشة، وما تغطّي الخريطة الصغيرة' + (hud.bad.length ? ' ' + hud.bad.join(',') : ''));
 await page.setViewportSize({ width: 390, height: 844 }); await wait(600); await shot('07-match-portrait');
 ok(await G(() => document.documentElement.classList.contains('port')), '📱 ترجع طولي وسط الجولة بلا مشاكل');
 // إيقاف ← اللوبي
 await page.tap('#vPause', { force: true }); await wait(200);
 ok(await G(() => !document.getElementById('pause').hidden), '⏸ الإيقاف');
 await page.tap('#quit', { force: true }); await wait(500);
-ok(await until(() => window.__natta.state === 'lobby' && !window.__natta.WS && !document.getElementById('g3d').hidden, 8000), '🏠 «طلع للوبي» يرجعك للشخصية');
+{ const okq = await until(() => window.__natta.state === 'lobby' && !window.__natta.WS && !document.getElementById('g3d').hidden, 8000); const dq = okq ? '' : ' ' + JSON.stringify(await G(() => ({ st: window.__natta.state, ws: !!window.__natta.WS, g3d: document.getElementById('g3d').hidden, lb: !!window.__natta.LB.lobby, pause: document.getElementById('pause').hidden, edit: document.getElementById('hudEdit').hidden }))); ok(okq, '🏠 «طلع للوبي» يرجعك للشخصية' + dq); }
 await wait(400); await shot('08-back');
 
 console.log(errors.length ? '  ✗ أخطاء: ' + errors.slice(0, 5).join(' | ') : '  ✓ بلا أخطاء بالصفحة');
