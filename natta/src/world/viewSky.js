@@ -13,7 +13,7 @@ import { cherryTree } from './cherryTree.js';
 
 const FONT = '-apple-system, "Geeza Pro", "SF Arabic", sans-serif';
 
-export function createSkyView({ scene, G, sim, mapShot, makeBoard }) {
+export function createSkyView({ scene, G, sim, mapShot, mapStep, makeBoard }) {
   const SKY = G.SKY, R = SKY.R;
   const root = new Group(); root.name = 'sky-island'; scene.add(root);
   const vc = (o = {}) => new MeshLambertMaterial({ vertexColors: true, fog: false, ...o });
@@ -222,7 +222,7 @@ export function createSkyView({ scene, G, sim, mapShot, makeBoard }) {
     const cheer = sim.S.match && sim.S.match.X && sim.S.match.X.cheerUntil > sim.S.match.X.t; // 🎉 فريقك رجع: الناس تهلهل
     if (near && cheer) people.forEach(({ m, p }) => { const ph = t * 6 + p.seed * 10; m.root.position.y = Math.max(0, Math.sin(ph)) * 0.35; if (m.arms) for (const a of m.arms) if (a && a.sh) a.sh.rotation.z = (a.s || 1) * -2.6 + Math.sin(ph * 1.3) * 0.3; });
     else if (near) people.forEach(({ m, p }) => { m.root.position.y = 0; const ph = t * 1.3 + p.seed * 10; if (p.act === 0 && m.arms) { const a = m.arms[1]; if (a && a.sh) a.sh.rotation.z = -1.9 + Math.sin(ph * 3) * 0.4; } if (m.head) m.head.rotation.y = Math.sin(ph * 0.5) * 0.5; });
-    if (!mapDone && near && mapShot) { try { const ms = mapShot(512); if (ms && ms.canvas) { const tx = canvasTex(512, 512, (c) => { c.save(); c.beginPath(); c.arc(256, 256, 256, 0, TAU); c.clip(); c.drawImage(ms.canvas, 0, 0, 512, 512); c.restore(); }); mapMat.map = tx; mapMat.color.set('#FFFFFF'); mapMat.needsUpdate = true; mapDone = true; } } catch (e) { mapDone = true; } }
+    if (!mapDone && near && mapShot && !(mapStep && mapStep(3) > 0)) { /* ⚡ الخريطة تكمل شوية شوية (3 ملي ث بالفريم) — چانت تنحسب كلها بفريم واحد أول ما توصل السما (توكّف ~1.5 ث) */ try { const ms = mapShot(512); if (ms && ms.canvas) { const tx = canvasTex(512, 512, (c) => { c.save(); c.beginPath(); c.arc(256, 256, 256, 0, TAU); c.clip(); c.drawImage(ms.canvas, 0, 0, 512, 512); c.restore(); }); mapMat.map = tx; mapMat.color.set('#FFFFFF'); mapMat.needsUpdate = true; mapDone = true; } } catch (e) { mapDone = true; } }
   }
   return { root, update, get near() { return near; } };
 }

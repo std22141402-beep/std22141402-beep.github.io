@@ -175,12 +175,32 @@ export function createMeadowView({ scene, G, U }) {
   }
   let at = null;
   const RMAX = Math.max(...Object.values(TYPES).map((T) => T.R));
-  function update(cx, cz, force = false) {
-    if (!force && at && Math.hypot(cx - at[0], cz - at[1]) < 6) return; at = [cx, cz];
+  // ⚡ الخلايا الجديدة (كل وحدة ~6 ملي ث) چانت تنحسب كلها بنفس الفريم كل 6 م ⇒ تقطيع 30–110 ملي ث وانت تركض.
+  //    هسه: نحسبها مقدّماً (لحد 3 خلايا ورا حافة الرؤية) بشوية ملي ثواني بكل فريم، الأقرب أول، والتعبئة بس من الجاهز
+  let pfAt = null, pf = [], nearNew = false, lastRB = 0, vis = true;
+  const has = (ci, cj) => (G.meadowHas ? G.meadowHas(ci, cj) : false);
+  function prefetch(cx, cz, budget) {
+    const MC = G.MC, R = RMAX + MC * 3;
+    if (!pfAt || Math.abs(cx - pfAt[0]) + Math.abs(cz - pfAt[1]) > MC / 2) {
+      pfAt = [cx, cz]; pf = []; const ci0 = Math.floor((cx - R) / MC), ci1 = Math.floor((cx + R) / MC), cj0 = Math.floor((cz - R) / MC), cj1 = Math.floor((cz + R) / MC);
+      for (let ci = ci0; ci <= ci1; ci++) for (let cj = cj0; cj <= cj1; cj++) { const d = Math.hypot((ci + 0.5) * MC - cx, (cj + 0.5) * MC - cz); if (d <= R && !has(ci, cj)) pf.push([d, ci, cj]); }
+      pf.sort((p, q) => p[0] - q[0]);
+    }
+    const t0 = performance.now(); let k = 0;
+    while (k < pf.length && performance.now() - t0 < budget) { const [d, ci, cj] = pf[k++]; if (!has(ci, cj)) { G.meadowCell(ci, cj); if (d <= RMAX + MC) nearNew = true; } }
+    if (k) pf.splice(0, k);
+  }
+  function update(cx, cz, force = false, budget = 2) {
+    if (!vis && !force) return; // (الحشيش مطفي بالجودة الخفيفة: لا نحسب ولا نعبّي)
+    if (!force) prefetch(cx, cz, budget);
+    const now = performance.now(), moved = !at || Math.hypot(cx - at[0], cz - at[1]) >= 6;
+    if (!force && !moved && !(nearNew && now - lastRB > 250)) return;
+    at = [cx, cz]; nearNew = false; lastRB = now;
     const n = {}; for (const t in IM) n[t] = IM[t].map(() => 0);
     const MC = G.MC, ci0 = Math.floor((cx - RMAX) / MC), ci1 = Math.floor((cx + RMAX) / MC), cj0 = Math.floor((cz - RMAX) / MC), cj1 = Math.floor((cz + RMAX) / MC);
     for (let ci = ci0; ci <= ci1; ci++) for (let cj = cj0; cj <= cj1; cj++) {
       const ccx = (ci + 0.5) * MC, ccz = (cj + 0.5) * MC; if (Math.hypot(ccx - cx, ccz - cz) > RMAX + MC) continue;
+      if (!force && !has(ci, cj)) { nearNew = true; continue; } // (بعدها ما جاهزة: تنضاف بالفريمات الجاية)
       for (const it of G.meadowCell(ci, cj).items) {
         const T = TYPES[it.t]; if (!T || T.only) continue; const d = Math.hypot(it.x - cx, it.z - cz); if (d > T.R) continue;
         const vi = Math.floor(hash2(it.x * 1.3, it.z * 0.7) * T.geos.length) % T.geos.length, im = IM[it.t][vi]; if (n[it.t][vi] >= im.instanceMatrix.count) continue;
@@ -192,6 +212,6 @@ export function createMeadowView({ scene, G, U }) {
     }
     for (const t in IM) IM[t].forEach((im, vi) => { im.count = n[t][vi]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
   }
-  function setVisible(v) { for (const t in IM) for (const im of IM[t]) im.visible = v; }
+  function setVisible(v) { if (v && !vis) at = null; vis = v; for (const t in IM) for (const im of IM[t]) im.visible = v; }
   return { update, setVisible, IM, TYPES };
 }

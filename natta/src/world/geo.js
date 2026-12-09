@@ -538,6 +538,6 @@ export function buildGeo(map = NATTA_ISLAND) {
   return {
     SKY, gate, CAR_F,
     map, HALF, M, V, H, slope, plains, surfaceAt, groundKind: (x, z, y) => { const k = groundKind(x, z, y); return WET.wet && (k === 'grass' || k === 'trail' || k === 'track' || k === 'forest' || k === 'dune' || k === 'sand') ? 'mud' : k; }, wetState: WET, water, collide, colliders, addColl, removeColl: (c) => { cgrid.remove(c); const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }, tallNear, cgrid,
-    veg, reedK, forestAt, houseAt, topAt, cellarAt, CABLE, platBlock, CELLARS, Hmesh: (x, z) => H(x, z, true), restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors, cover, meadowCell, MC, tallGrassAt,
+    veg, meadowHas: (ci, cj) => mcells.has(gk(ci, cj)), reedK, forestAt, houseAt, topAt, cellarAt, CABLE, platBlock, CELLARS, Hmesh: (x, z) => H(x, z, true), restPoints, bridgeAt, deck, I, SEA, VC, vegCell, ensureVeg, platAt, zoneAt: I.zoneAt, zips, anchors, cover, meadowCell, MC, tallGrassAt,
   };
 }

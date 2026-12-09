@@ -91,6 +91,7 @@ export function makeSky(top = '#2F78DA', mid = '#86C4F7', hor = '#F8E6C8', sunDi
 }
 export function makeRenderer(canvas, aa = true) {
   const renderer = new WebGLRenderer({ canvas, antialias: aa, powerPreference: 'high-performance' }); // (التنعيم يثگّل هواية على شاشات الآيفون العالية الدقة)
+  renderer.debug.checkShaderErrors = false; // ⚡ فحص أخطاء الشيدر يجبر المتصفح يستنّى كل شيدر يخلص (توكّف) — الشيدرات مجرّبة، ما نحتاجه
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
   return renderer;

@@ -87,10 +87,12 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     near.sort((a, b) => a[0] - b[0]);
     for (let i = 0; i < HN; i++) { const q = near[i]; if (!q) { uHB[i].set(0, 0, 0, 0); continue; } const st = q[1], cl = st.layout.cellar, r = st.rot || 0; uHA[i].set(cl.hx, cl.hz, Math.cos(r), Math.sin(r)); uHB[i].set(cl.hatch.hw, cl.hatch.hd, st.y - 1.5, 0); }
   }
-  function buildTile(lv, i, j) {
+  // ⚡ القطعة الوحدة تاخذ ~15–20 ملي ث (1200 ارتفاع + 1100 لون) — هسه تنبني على مراحل (كم سطر بكل فريم) بدل ما توكّف الفريم
+  function buildTile(lv, i, j) { const g = tileGen(lv, i, j); let r; do r = g.next(); while (!r.done); return r.value; }
+  function* tileGen(lv, i, j) {
     const size = LV[lv].size, step = size / NSEG, x0 = X0 + i * size, z0 = X0 + j * size, n = NSEG + 1, ext = n + 2;
     const Hs = new Float32Array(ext * ext);
-    for (let b = 0; b < ext; b++) for (let a = 0; a < ext; a++) Hs[b * ext + a] = G.Hmesh(x0 + (a - 1) * step, z0 + (b - 1) * step); // (بلا حفرة السرداب: الفتحة تنخرم بالشيدر)
+    for (let b = 0; b < ext; b++) { for (let a = 0; a < ext; a++) Hs[b * ext + a] = G.Hmesh(x0 + (a - 1) * step, z0 + (b - 1) * step); if ((b & 3) === 3) yield; } // (بلا حفرة السرداب: الفتحة تنخرم بالشيدر)
     const hAt = (a, b) => Hs[(b + 1) * ext + (a + 1)];
     const pos = new Float32Array((n * n + 4 * NSEG) * 3), nor = new Float32Array(pos.length), col = new Float32Array(pos.length), idx = [];
     let v = 0;
@@ -100,6 +102,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
       pos[v * 3] = x; pos[v * 3 + 1] = y; pos[v * 3 + 2] = z; nor[v * 3] = -gx / nl; nor[v * 3 + 1] = 1 / nl; nor[v * 3 + 2] = -gz / nl;
       if (!colorBase(x, y, z, sl, KO, lv)) colorIsland(x, y, z, sl, KO, lv); col[v * 3] = KO.r; col[v * 3 + 1] = KO.g; col[v * 3 + 2] = KO.b; v++;
       if (a < n - 1 && b < n - 1) { const q = b * n + a; idx.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
+      if (a === n - 1 && (b & 3) === 3) yield;
     }
     const ring = []; for (let a = 0; a < n; a++) ring.push(a); for (let b = 1; b < n; b++) ring.push(b * n + n - 1); for (let a = n - 2; a >= 0; a--) ring.push((n - 1) * n + a); for (let b = n - 2; b > 0; b--) ring.push(b * n);
     const base = v, drop = step * 0.9 + 1;
@@ -135,7 +138,15 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     want.sort((a, b) => (a.lv === 0 ? -1e6 : 0) + rectDist(a, cx, cz) / (a.lv + 1) - ((b.lv === 0 ? -1e6 : 0) + rectDist(b, cx, cz) / (b.lv + 1)));
   }
   for (const r of roots) { const t = tileOf(0, r.i, r.j); t.mesh = buildTile(0, r.i, r.j); }
-  function buildSome(budget) { const t0 = performance.now(); let n = 0; while (want.length && (performance.now() - t0 < budget || n === 0)) { const t = want.shift(); if (!t.mesh) { t.mesh = buildTile(t.lv, t.i, t.j); n++; } } return want.length; }
+  let job = null; // (القطعة اللي دا تنبني على مراحل)
+  function buildSome(budget) {
+    const t0 = performance.now(); let n = 0;
+    while (performance.now() - t0 < budget || (n === 0 && !job && budget >= 1e8)) {
+      if (!job) { let t; do t = want.shift(); while (t && t.mesh); if (!t) break; job = { t, g: tileGen(t.lv, t.i, t.j) }; }
+      const r = job.g.next(); if (r.done) { if (!job.t.mesh && tiles.get(tkey(job.t.lv, job.t.i, job.t.j)) === job.t) job.t.mesh = r.value; else { scene.remove(r.value); r.value.geometry.dispose(); } job = null; n++; }
+    }
+    return want.length + (job ? 1 : 0);
+  }
 
   // ================================================================ 🌲 الشجر بمقاسات حقيقية
   const boulderGeo = () => paint(new DodecahedronGeometry(1, 0), (c, x, y, z) => mix(c, '#7A746A', '#B9B2A2', 0.4 + y * 0.5 + (hash2(x * 5, z * 5) - 0.5) * 0.35));
@@ -809,6 +820,7 @@ export function createIslandView({ scene, G, U, camera, waterN, glowTex, colorBa
     const ci = Math.floor(x / G.VC), cj = Math.floor(z / G.VC);
     for (const [i, j, d] of spiral) { if (d > 260) break; const kk = (ci + i) * 100003 + (cj + j); if (!known.has(kk)) { G.vegCell(ci + i, cj + j); known.add(kk); } }
     updateVeg(x, z, 1e9, 0); refill(x, z); updateGrass(x, z, true);
+    for (let k = 0; k < 80 && buildHiStep(); k++); // ⚡ الأشجار المفصّلة (كل وحدة 50–100 ملي ث) تنبني بشاشة التحميل، مو وانت تلعب
   }
   const pending = () => want.length + (mapRow < MAPN ? 1 : 0);
   const api = { update, warm, colorIsland, mapShot, makeBoard, pending, buildSome, selectTerrain, tiles, refill, nearChunks, mid, far, sea, mapRows, mapExtra: null, MEAD };

@@ -188,7 +188,7 @@ export function createView(cfg, G, sim) {
   IV = createIslandView({ scene, G, U, camera, waterN, glowTex, colorBase: colorAt, S });
   const RV = createRoadsView({ scene, G }); IV.mapExtra = RV.drawMap; // 🛣️ الطرق المعبّدة والسفاري
   const MTV = createMountainView({ scene, G }); // ⛰️ ساحة الچنار والقمة ولوحات طريق الجبل
-  const SV = createSkyView({ scene, G, sim, mapShot: (n) => IV.mapShot(n), makeBoard: () => IV.makeBoard() }); // ☁️ ساحة السماء العايمة
+  const SV = createSkyView({ scene, G, sim, mapShot: (n) => IV.mapShot(n), mapStep: (b) => IV.mapRows(b), makeBoard: () => IV.makeBoard() }); // ☁️ ساحة السماء العايمة
   const OV = createOrdersView({ scene, sim }); // 📦 أغراض عقد اليوم
   const MV = createMatchView({ scene, G, sim }); // ⚔️ سباق أبو جاسم
   // ================================================================ الجسور، الحجار، الدرج، اللافتات، الاستراحات، صخور الجرف، الجذوع
@@ -629,7 +629,16 @@ export function createView(cfg, G, sim) {
     if (IV && IV.MEAD && IV.MEAD.setVisible) IV.MEAD.setVisible(Q.grass);
   }
   /** نجهّز كل الشيدرز مقدّماً (حتى أول انفجار أو نار أو صندوق ما يقطّع اللعب) */
-  function prewarm() { try { renderer.compile(scene, camera); } catch (e) { /* */ } }
+  // ⚡ نبني كل الشيدرات مقدّماً — حتى للأشياء المخفية هسه (الانفجار، الدخان، الصناديق…) — حتى ما يتوكّف أول ما تبيّن
+  //    compileAsync: المتصفح يبنيهن بالخلفية بلا ما يوكّف اللعب (إذا يدعمه)
+  let warming = null;
+  function prewarm() {
+    if (warming) return warming;
+    const hid = []; scene.traverse((o) => { if (!o.visible && (o.isMesh || o.isGroup || o.isInstancedMesh || o.isPoints || o.isSprite || o.isLine)) { hid.push(o); o.visible = true; } });
+    const back = () => { for (const o of hid) o.visible = false; };
+    try { if (renderer.compileAsync) { const p = renderer.compileAsync(scene, camera); back(); warming = p.catch(() => {}).then(() => { warming = null; }); return warming; } renderer.compile(scene, camera); } catch (e) { /* */ }
+    back(); return Promise.resolve();
+  }
   function drawScene() {
     if (Q.every > 1 && (shadowN++ % Q.every) === 0) renderer.shadowMap.needsUpdate = true; // (الظل ينحدّث كل فريمين/ثلاثة بالجودة الأوطى)
     if (!IMS || frames - imsAt > 90) { IMS = []; imsAt = frames; scene.traverse((o) => { if (o.isInstancedMesh) IMS.push(o); }); }

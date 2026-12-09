@@ -1100,7 +1100,7 @@
     }
     if (WS) leaveWorld(); LB.on = false;
     WS = { t: 0, fade: 1, fadeCol: '255,255,255', warp: !!opts.warp, paid: 0, jumpBuf: 0, dlg: null, act: null, threat: 0, warned: {}, usedJ: false, usedCam: false, landedT: 0, pins: [], mapOpen: false, map: null, fog: null, lastReveal: null, revealed: 0, delivered: false, endT: 0, obj: '', hurtT: 0, mapHi: false, portrait: null, phase: 'walk', trail: [], saveT: 0 };
-    WD.setSize(cssW, cssH, gfxPR()); gfxApply(); setTimeout(() => { if (WD) WD.view.prewarm(); }, 400); // ⚙️ الجودة + نبني الشيدرز مقدّماً
+    WD.setSize(cssW, cssH, gfxPR()); gfxApply(); setTimeout(() => { if (WD) WD.view.prewarm(); }, 400); setTimeout(() => { if (WD) WD.view.prewarm(); }, 2500); // ⚙️ الجودة + نبني الشيدرز مقدّماً (ومرة ثانية بعد ما تنضاف أشياء الجولة)
     const sn = !opts.fresh && !opts.at && !opts.warp && save.ws && save.ws.v === 1 && Date.now() - (save.ws.at || 0) < 30 * 864e5 ? save.ws : null; // 💾 رحلة محفوظة؟
     const seed = sn ? sn.seed : window.__seed != null ? window.__seed : (Math.random() * 4294967295) >>> 0;
     WD.setTools(save.tools || {});
