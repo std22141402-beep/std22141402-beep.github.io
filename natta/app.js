@@ -869,7 +869,7 @@
   const GFX_T = [
     { id: 'high', name: 'عالية', shadow: 2048, every: 1, grass: true, far: 1, pr: [1.25, 2] },
     { id: 'mid', name: 'متوسطة', shadow: 1024, every: 2, grass: true, far: 0.85, pr: [1, 1.6] },
-    { id: 'low', name: 'خفيفة', shadow: 0, every: 1, grass: false, far: 0.7, pr: [0.8, 1.25] },
+    { id: 'low', name: 'خفيفة', shadow: 0, every: 1, grass: true, far: 0.7, pr: [0.8, 1.25] },
   ];
   const GFX = { tier: 0, pr: 1, acc: 0, n: 0, good: 0, last: 0, drops: 0 };
   const gfxHiDpi = () => (window.devicePixelRatio || 1) >= 2;

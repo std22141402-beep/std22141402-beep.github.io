@@ -1,5 +1,5 @@
 /* سَما — تخلي اللعبة تشتغل بدون انترنت بعد أول فتحة */
-const V = 'natta-fc8ccf7601';
+const V = 'natta-893ef2c7dd';
 const SHELL = ['./', './index.html', './app.js', './world3d.js', './manifest.webmanifest', './live/orders.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './fonts/readex.woff'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
