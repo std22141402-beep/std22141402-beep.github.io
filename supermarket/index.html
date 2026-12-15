@@ -1136,7 +1136,7 @@ function productList() {
     name: (a, b) => collator.compare(a.name, b.name),
     qty: (a, b) => (a.qty - a.minQty) - (b.qty - b.minQty),
     price: (a, b) => b.retail - a.retail,
-    cheap: (a, b) => ((a.retail > 0 ? a.retail : Infinity) - (b.retail > 0 ? b.retail : Infinity)) || 0   // المواد اللي بلا سعر تنزل آخر شي
+    cheap: (a, b) => (a.retail || 0) - (b.retail || 0)
   };
   list.sort(sorters[ui.sort] || sorters.recent);
   plMemo = { key, list };
