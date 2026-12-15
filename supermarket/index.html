@@ -499,6 +499,7 @@ body.kb-open .toast.show{transform:none}
         <option value="name">أبجدياً</option>
         <option value="qty">الأقل كمية</option>
         <option value="price">الأعلى سعراً</option>
+        <option value="cheap">الأقل سعراً</option>
       </select>
     </div>
     <div class="list" id="p-list"></div>
@@ -1134,7 +1135,8 @@ function productList() {
     recent: (a, b) => b.updatedAt - a.updatedAt,
     name: (a, b) => collator.compare(a.name, b.name),
     qty: (a, b) => (a.qty - a.minQty) - (b.qty - b.minQty),
-    price: (a, b) => b.retail - a.retail
+    price: (a, b) => b.retail - a.retail,
+    cheap: (a, b) => ((a.retail > 0 ? a.retail : Infinity) - (b.retail > 0 ? b.retail : Infinity)) || 0   // المواد اللي بلا سعر تنزل آخر شي
   };
   list.sort(sorters[ui.sort] || sorters.recent);
   plMemo = { key, list };
