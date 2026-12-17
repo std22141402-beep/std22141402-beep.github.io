@@ -416,6 +416,34 @@ body.kb-open .toast.show{transform:none}
   #print-area th{background:#eee}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* الديون */
+.debt-card{display:flex;align-items:center;gap:12px;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-top:10px;text-align:start}
+.debt-card .dc-ic{width:42px;height:42px;border-radius:12px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;flex-shrink:0}
+.debt-card .dc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.debt-card .dc-t b{font-size:16px;font-weight:800}
+.debt-card small,.debt-row small,.dp-row small,.dp-sum small{color:var(--ink-3);font-size:13px;font-weight:500}
+.debt-card .dc-sum{color:var(--danger);font-size:16px;font-weight:800;white-space:nowrap}
+.debt-tot{background:var(--danger-soft);color:var(--danger);border-radius:14px;padding:12px 14px;margin:4px 0 12px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.debt-tot b{font-size:20px}
+.debt-list{margin-top:6px}
+.debt-row{display:flex;align-items:center;gap:10px;width:100%;padding:12px 2px;border-top:1px solid var(--line);text-align:start}
+.debt-row .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.debt-row .t b{font-size:16px;font-weight:700}
+.debt-row .amt{font-weight:800;font-size:16px;color:var(--danger);white-space:nowrap}
+.debt-row.done .amt{color:var(--ok)}
+.debt-row.done .t b{color:var(--ink-3)}
+.dp-sum{text-align:center;padding:10px 0 14px}
+.dp-sum b{display:block;font-size:30px;font-weight:800;margin:2px 0}
+.dp-sum b.neg{color:var(--danger)}.dp-sum b.okc{color:var(--ok)}
+.dp-row{display:flex;align-items:center;gap:8px;padding:11px 2px;border-top:1px solid var(--line)}
+.dp-row .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dp-row .t b{font-size:15px}
+.dp-row .a{font-weight:800;white-space:nowrap}
+.dp-row.debt .a{color:var(--danger)}.dp-row.pay .a{color:var(--ok)}
+.seg{display:flex;gap:6px;background:var(--surface-2);padding:4px;border-radius:12px;margin-bottom:14px}
+.seg button{flex:1;height:42px;border-radius:9px;font-weight:700;font-size:15px;color:var(--ink-2)}
+.seg button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.seg button.on.pay{color:var(--ok)}.seg button.on.debt{color:var(--danger)}
 </style>
 </head>
 <body>
@@ -558,7 +586,7 @@ body.kb-open .toast.show{transform:none}
     <div class="group">
       <button class="item dz" data-act="wipe"><svg class="i"><use href="#i-trash"/></svg><span class="t">حذف كل البيانات</span></button>
     </div>
-    <p class="foot">سوبرماركت برو · الإصدار 2.5<br>بياناتك محفوظة على هذا الجهاز فقط — احفظ نسخة احتياطية بين فترة وثانية</p>
+    <p class="foot">سوبرماركت برو · الإصدار 2.6<br>بياناتك محفوظة على هذا الجهاز فقط — احفظ نسخة احتياطية بين فترة وثانية</p>
   </section>
 </main>
 
@@ -715,6 +743,46 @@ body.kb-open .toast.show{transform:none}
   </div>
 </div>
 
+<!-- Debts -->
+<div class="sheet-wrap" id="sheet-debts" role="dialog" aria-modal="true" aria-labelledby="db-title">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheet-h"><h3 id="db-title">الديون</h3><div class="row-btns"><button class="btn sm pri" data-act="debt-new"><svg class="i"><use href="#i-plus"/></svg>دين جديد</button><button class="icon-plain" data-act="close" aria-label="إغلاق"><svg class="i"><use href="#i-x"/></svg></button></div></div>
+    <div id="debt-total"></div>
+    <div class="field-search"><svg class="i"><use href="#i-search"/></svg><input id="debt-q" type="search" placeholder="ابحث باسم الشخص" autocomplete="off" enterkeyhint="search"></div>
+    <div id="debt-list" class="debt-list"></div>
+  </div>
+</div>
+<div class="sheet-wrap" id="sheet-debtp" role="dialog" aria-modal="true" aria-labelledby="dp-title">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheet-h"><h3 id="dp-title"></h3><button class="icon-plain" data-act="close" aria-label="إغلاق"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div id="dp-body"></div>
+  </div>
+</div>
+<div class="sheet-wrap" id="sheet-debtf" role="dialog" aria-modal="true" aria-labelledby="df-title">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheet-h"><h3 id="df-title">تسجيل</h3><button class="icon-plain" data-act="close" aria-label="إغلاق"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <form id="df" novalidate autocomplete="off">
+      <div class="seg"><button type="button" id="df-k-debt" data-act="df-kind" data-k="debt">دين جديد</button><button type="button" id="df-k-pay" data-act="df-kind" data-k="pay">تسديد</button></div>
+      <div class="fg"><label for="df-name">اسم الشخص *</label><input id="df-name" class="inp" list="df-names" placeholder="مثال: محمد مصطفى" enterkeyhint="next" autocomplete="off"><datalist id="df-names"></datalist></div>
+      <div class="fg"><label for="df-amt">المبلغ (د.ع) *</label><input id="df-amt" class="inp" inputmode="decimal" placeholder="مثال: 5000" enterkeyhint="next"></div>
+      <div class="fg"><label for="df-date">التاريخ</label><input id="df-date" class="inp" type="date"></div>
+      <div class="fg"><label for="df-note">ملاحظة (اختياري)</label><input id="df-note" class="inp" placeholder="مثال: أخذ مواد من المحل" enterkeyhint="done"></div>
+      <div class="sheet-actions"><button type="button" class="btn" data-act="close">إلغاء</button><button type="submit" class="btn pri">حفظ</button></div>
+    </form>
+  </div>
+</div>
+<div class="sheet-wrap" id="sheet-debtn" role="dialog" aria-modal="true" aria-labelledby="dn2-title">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sheet-h"><h3 id="dn2-title">تعديل الاسم</h3><button class="icon-plain" data-act="close" aria-label="إغلاق"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="fg"><input id="dn2-name" class="inp" maxlength="60" autocomplete="off" enterkeyhint="done"></div>
+    <div class="sheet-actions"><button class="btn" data-act="close">إلغاء</button><button class="btn pri" data-act="debt-rename-save">حفظ</button></div>
+  </div>
+</div>
+
 <!-- Device name -->
 <div class="sheet-wrap" id="sheet-devname" role="dialog" aria-modal="true" aria-labelledby="dn-title">
   <div class="sheet">
@@ -798,13 +866,21 @@ function normShortage(s) {
   if (!s || !String(s.name || '').trim()) return null;
   return { id: String(s.id || uid()), name: String(s.name).trim(), barcode: cleanCode(s.barcode || ''), qty: normDigits(s.qty == null ? '' : s.qty).trim(), note: String(s.note || ''), productId: s.productId || null, createdAt: +s.createdAt || Date.now() };
 }
+function todayISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function normDebt(e) {
+  if (!e) return null;
+  const name = String(e.name || '').trim().replace(/\s+/g, ' '), amt = Math.round((+normDigits(e.amt) || 0) * 100) / 100;
+  if (!name || !(amt > 0)) return null;
+  return { id: String(e.id || uid()), name, kind: e.kind === 'pay' ? 'pay' : 'debt', amt, date: /^\d{4}-\d{2}-\d{2}$/.test(e.date || '') ? e.date : todayISO(), note: String(e.note || ''), createdAt: +e.createdAt || Date.now() };
+}
 function normalizeDB(d) {
   d = d || {};
   return {
     v: 1,
     settings: Object.assign({ shopName: 'سوبرماركت', theme: 'auto', sound: true, lastBackup: null }, d.settings || {}),
     products: Array.isArray(d.products) ? d.products.map(normProduct).filter(Boolean) : [],
-    shortages: Array.isArray(d.shortages) ? d.shortages.map(normShortage).filter(Boolean) : []
+    shortages: Array.isArray(d.shortages) ? d.shortages.map(normShortage).filter(Boolean) : [],
+    debts: Array.isArray(d.debts) ? d.debts.map(normDebt).filter(Boolean) : []
   };
 }
 /* ---------- التخزين: IndexedDB (يتحمل عشرات الآلاف من المواد)، وlocalStorage احتياطي ---------- */
@@ -833,10 +909,10 @@ function markSaved() {
 }
 async function idbReadAll() {
   const tx = Store.idb.transaction(['products', 'meta'], 'readonly');
-  const [products, settings, shortages, sync] = await Promise.all([
-    reqP(tx.objectStore('products').getAll()), reqP(tx.objectStore('meta').get('settings')), reqP(tx.objectStore('meta').get('shortages')), reqP(tx.objectStore('meta').get('sync'))
+  const [products, settings, shortages, sync, debts] = await Promise.all([
+    reqP(tx.objectStore('products').getAll()), reqP(tx.objectStore('meta').get('settings')), reqP(tx.objectStore('meta').get('shortages')), reqP(tx.objectStore('meta').get('sync')), reqP(tx.objectStore('meta').get('debts'))
   ]);
-  return { products, settings, shortages, sync };
+  return { products, settings, shortages, sync, debts };
 }
 async function storeBoot() {
   try {
@@ -897,7 +973,7 @@ function flushNow(forceFull) {
       if (full) ps.clear();
       for (const p of changed) ps.put(p);
       if (!full) for (const id of removed) ps.delete(id);
-      ms.put(db.settings, 'settings'); ms.put(db.shortages, 'shortages'); ms.put(syncState, 'sync');
+      ms.put(db.settings, 'settings'); ms.put(db.shortages, 'shortages'); ms.put(db.debts, 'debts'); ms.put(syncState, 'sync');
       tx.oncomplete = () => { if (done) return; done = true; try { Store.bc && Store.bc.postMessage('changed'); } catch (e) { } syncSchedule(); resolve(true); };
       tx.onerror = () => fail(tx.error); tx.onabort = () => fail(tx.error);
     } catch (e) { fail(e); }
@@ -1017,6 +1093,7 @@ function renderCurrent() {
   ({ home: renderHome, products: renderProducts, shortage: renderShortage, settings: renderSettings })[ui.view]();
   renderTop();
   if (stack.includes('sheet-lookup')) renderLookup();
+  if (stack.includes('sheet-debts') || stack.includes('sheet-debtp')) debtRender();
   if (stack.includes('sheet-product')) pfQuick();
 }
 function renderTop() {
@@ -1055,7 +1132,7 @@ function renderHome() {
         <button class="tile" data-act="scan" data-target="lookup">${ico('scan')}امسح باركود</button>
         <button class="tile" data-act="import-csv">${ico('file')}استيراد من Excel</button>
         <button class="tile" data-act="demo">${ico('box')}بيانات تجريبية</button>
-      </div></div>`;
+      </div></div>` + debtCard();
     return;
   }
   const low = P.filter(isLow);
@@ -1071,7 +1148,7 @@ function renderHome() {
     <button class="stat ${low.length ? 'warn' : ''}" data-act="filter-low"><b>${fmt(low.length)}</b><span>قليلة أو نافدة</span></button>
     <button class="stat ${S.length ? 'danger' : ''}" data-act="go" data-view="shortage"><b>${fmt(S.length)}</b><span>بقائمة النقص</span></button>
     <div class="stat"><b class="sm">${fmtShort(value)}</b><span>قيمة المخزون (جملة)</span></div>
-  </div>`;
+  </div>` + debtCard();
   if (low.length) {
     const top = low.slice().sort((a, b) => (a.qty - a.minQty) - (b.qty - b.minQty)).slice(0, 6);
     h += `<div class="sec-h"><h3>قاربت تخلص</h3>${low.length > 6 ? `<button class="link" data-act="filter-low">عرض الكل (${low.length})</button>` : ''}</div><div class="list">${top.map(lowRow).join('')}</div>`;
@@ -1528,7 +1605,7 @@ async function importJSONFile(file) {
   try { data = JSON.parse(await file.text()); } catch (e) { toast('الملف مو نسخة احتياطية صالحة', { type: 'err' }); return; }
   if (!data || !Array.isArray(data.products)) { toast('الملف مو نسخة احتياطية من هذا التطبيق', { type: 'err' }); return; }
   const next = normalizeDB(data);
-  const ok = await ask({ title: 'استرجاع النسخة؟', msg: `راح تتبدل البيانات الحالية (${db.products.length} مادة) بالنسخة (${next.products.length} مادة، ${next.shortages.length} نقص).` + (syncOn() ? '\nوبما إن الجهاز متصل بالمحل المشترك، النسخة تنطبق على كل الأجهزة.' : ''), ok: 'استرجاع' });
+  const ok = await ask({ title: 'استرجاع النسخة؟', msg: `راح تتبدل البيانات الحالية (${db.products.length} مادة، ${db.debts.length} حركة دين) بالنسخة (${next.products.length} مادة، ${next.shortages.length} نقص، ${next.debts.length} حركة دين).` + (syncOn() ? '\nوبما إن الجهاز متصل بالمحل المشترك، النسخة تنطبق على كل الأجهزة.' : ''), ok: 'استرجاع' });
   if (!ok) return;
   next.settings.lastBackup = Date.now();
   db = next; save({ full: true }); applyTheme(); renderCurrent(); toast('تم استرجاع البيانات ✓');
@@ -2044,7 +2121,7 @@ const SYNC_DEFAULT_URL = 'https://supermarket-d5ccb-default-rtdb.europe-west1.fi
 const SV_TS = { '.sv': 'timestamp' };
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const Sync = {
-  url: '', code: '', lastU: 0, syncedS: {}, syncedName: null,
+  url: '', code: '', lastU: 0, syncedS: {}, syncedD: {}, remoteD: {}, syncedName: null,
   pendingFull: new Map(), pendingDel: new Set(), pendingQty: new Map(),
   remoteVer: new Map(), remoteDel: new Set(), qtyVer: new Map(), remoteS: {},
   es: [], timer: null, reconnT: null, renderT: null, retry: 0, pushing: false, live: 0, state: 'off', lastOk: 0, remoteQ: [], remoteQT: null, noQuery: false,
@@ -2128,6 +2205,7 @@ function syncLoad(s) {
   if (!s || typeof s !== 'object') return;
   Sync.url = cleanUrl(s.url); Sync.code = normCode(s.code); Sync.lastU = +s.lastU || 0;
   Sync.syncedS = s.syncedS && typeof s.syncedS === 'object' ? s.syncedS : {};
+  Sync.syncedD = s.syncedD && typeof s.syncedD === 'object' ? s.syncedD : {};
   Sync.syncedName = s.syncedName == null ? null : String(s.syncedName);
   Sync.pendingFull = new Map(Array.isArray(s.pendingFull) ? s.pendingFull : []);
   Sync.pendingDel = new Set(Array.isArray(s.pendingDel) ? s.pendingDel : []);
@@ -2135,7 +2213,7 @@ function syncLoad(s) {
 }
 function syncSnapshot() {
   return {
-    url: Sync.url, code: Sync.code, lastU: Sync.lastU, syncedS: Sync.syncedS, syncedName: Sync.syncedName,
+    url: Sync.url, code: Sync.code, lastU: Sync.lastU, syncedS: Sync.syncedS, syncedD: Sync.syncedD, syncedName: Sync.syncedName,
     pendingFull: Array.from(Sync.pendingFull), pendingDel: Array.from(Sync.pendingDel), pendingQty: Array.from(Sync.pendingQty)
   };
 }
@@ -2174,6 +2252,8 @@ function syncSchedule(ms) {
 }
 const remoteProduct = p => ({ by: deviceName(), bi: DEVICE_ID, id: p.id, barcode: p.barcode, name: p.name, category: p.category, bulk: p.bulk, pack: p.pack, retail: p.retail, qty: p.qty, minQty: p.minQty, note: p.note, createdAt: p.createdAt, updatedAt: p.updatedAt, u: SV_TS });
 const remoteShortage = s => ({ by: deviceName(), bi: DEVICE_ID, name: s.name, barcode: s.barcode, qty: s.qty, note: s.note, productId: s.productId || '', createdAt: s.createdAt });
+const remoteDebt = e => ({ by: deviceName(), bi: DEVICE_ID, name: e.name, kind: e.kind, amt: e.amt, date: e.date, note: e.note || '', createdAt: e.createdAt });
+const dJson = e => JSON.stringify([e.name, e.kind, e.amt, e.date, e.note || '', +e.createdAt || 0]);
 const sJson = s => JSON.stringify([s.name, s.barcode || '', s.qty || '', s.note || '', s.productId || '', +s.createdAt || 0]);
 
 async function syncPush() {
@@ -2199,6 +2279,10 @@ async function syncPush() {
   for (const s of db.shortages) cur[s.id] = sJson(s);
   for (const id in cur) if (Sync.syncedS[id] !== cur[id]) { const j = cur[id], s = getS(id); ops.push({ k: 's/' + id, v: remoteShortage(s), done: () => { Sync.syncedS[id] = j; } }); }
   for (const id in Sync.syncedS) if (!(id in cur)) ops.push({ k: 's/' + id, v: null, done: () => { delete Sync.syncedS[id]; } });
+  const curD = {};
+  for (const e of db.debts) curD[e.id] = dJson(e);
+  for (const id in curD) if (Sync.syncedD[id] !== curD[id]) { const j = curD[id], e = db.debts.find(x => x.id === id); ops.push({ k: 'd/' + id, v: remoteDebt(e), done: () => { Sync.syncedD[id] = j; } }); }
+  for (const id in Sync.syncedD) if (!(id in curD)) ops.push({ k: 'd/' + id, v: null, done: () => { delete Sync.syncedD[id]; } });
   const name = db.settings.shopName;
   if (name !== Sync.syncedName) ops.push({ k: 'meta/name', v: name, done: () => { Sync.syncedName = name; } });
   if (!ops.length) { syncSetState(); return; }
@@ -2232,6 +2316,7 @@ function syncConnect() {
   Sync.quiet = Sync.lastU === 0; Sync.quietS = Sync.lastU === 0;   // أول مزامنة (انضمام): بدون تنبيهات
   syncOpen(Sync.noQuery ? `${base}/p.json` : `${base}/p.json?orderBy=%22u%22&startAt=${Sync.lastU + 1}`, onRemoteProducts);
   syncOpen(`${base}/s.json`, onRemoteShortages);
+  syncOpen(`${base}/d.json`, onRemoteDebts);
   syncOpen(`${base}/meta.json`, onRemoteMeta);
   syncOpen(`${base}/devices.json`, onRemoteDevices);
   syncHeartbeatStart();
@@ -2367,6 +2452,41 @@ function onRemoteShortages(type, path, data, initial) {
   if (initial) Sync.quietS = false;
   if (evs.length) noteEvents(evs);
 }
+function onRemoteDebts(type, path, data) {
+  const segs = path.split('/').filter(Boolean);
+  let changed;
+  if (!segs.length) {
+    if (type === 'put') {
+      const prev = Sync.remoteD; Sync.remoteD = (data && typeof data === 'object') ? Object.assign({}, data) : {};
+      changed = new Set(Object.keys(prev).concat(Object.keys(Sync.remoteD), Object.keys(Sync.syncedD), db.debts.map(e => e.id)));
+    } else {
+      changed = new Set();
+      for (const k in (data || {})) { const ks = k.split('/'); const id = ks[0]; changed.add(id); if (ks.length === 1) { if (data[k] == null) delete Sync.remoteD[id]; else Sync.remoteD[id] = data[k]; } else { Sync.remoteD[id] = Object.assign({}, Sync.remoteD[id] || {}, { [ks[1]]: data[k] }); } }
+    }
+  } else {
+    const id = segs[0]; changed = new Set([id]);
+    if (segs.length === 1) { if (data == null) delete Sync.remoteD[id]; else Sync.remoteD[id] = data; }
+    else Sync.remoteD[id] = Object.assign({}, Sync.remoteD[id] || {}, { [segs[1]]: data });
+  }
+  let n = 0;
+  changed.forEach(id => {
+    const r = Sync.remoteD[id], idx = db.debts.findIndex(e => e.id === id), local = idx >= 0 ? db.debts[idx] : null;
+    const localJ = local ? dJson(local) : undefined, dirty = localJ !== Sync.syncedD[id];
+    if (r) {
+      const re = normDebt(Object.assign({}, r, { id }));
+      if (!re) return;
+      const rJ = dJson(re);
+      if (local && dirty && localJ !== rJ && Sync.syncedD[id] !== undefined) return;   // تعديلي ما انرفع بعد
+      if (local) { if (localJ !== rJ) { Object.assign(local, re); n++; } }
+      else { db.debts.push(re); n++; }
+      Sync.syncedD[id] = rJ;
+    } else if (Sync.syncedD[id] !== undefined) {
+      if (local && !dirty) { db.debts.splice(idx, 1); n++; }
+      delete Sync.syncedD[id];
+    }
+  });
+  if (n) { save(); syncRender(); } else syncPersist();
+}
 function onRemoteMeta(type, path, data) {
   let name;
   if (path === '/' || path === '') name = data && typeof data === 'object' ? data.name : undefined;
@@ -2388,7 +2508,7 @@ async function syncCreate() {
     const r = await fetch(`${url}/smpro/${code}/meta.json`, { method: 'PUT', body: JSON.stringify({ name: db.settings.shopName, created: SV_TS }) });
     if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'denied' : 'http');
   } catch (e) { toast(e.message === 'denied' ? 'قاعدة البيانات رفضت — تأكد من القواعد (Rules) بـ Firebase' : 'ما قدرت أتصل بقاعدة البيانات — تأكد من النت والرابط', { type: 'err', ms: 5000 }); return; }
-  Object.assign(Sync, { url, code, lastU: 0, syncedS: {}, syncedName: db.settings.shopName, retry: 0 });
+  Object.assign(Sync, { url, code, lastU: 0, syncedS: {}, syncedD: {}, remoteD: {}, syncedName: db.settings.shopName, retry: 0 });
   Sync.pendingFull = new Map(db.products.map(p => [p.id, p.updatedAt])); Sync.pendingDel = new Set(); Sync.pendingQty = new Map();
   syncPersist(); syncConnect(); syncPush();
   renderSettings();
@@ -2405,13 +2525,13 @@ async function syncJoin(raw) {
     meta = await r.json();
   } catch (e) { toast('ما قدرت أتصل بقاعدة البيانات — تأكد من النت', { type: 'err' }); return false; }
   if (!meta) { toast('ما لقيت محل بهذا الكود — تأكد منه', { type: 'err' }); return false; }
-  if ((db.products.length || db.shortages.length) && !(await ask({ title: 'الانضمام للمحل؟', msg: `راح تنمسح بيانات هذا الموبايل (${fmt(db.products.length)} مادة) وتنزل بيانات المحل «${meta.name || ''}».\nإذا تريدها، احفظ نسخة احتياطية أول.`, ok: 'انضمام', danger: true }))) return false;
+  if ((db.products.length || db.shortages.length || db.debts.length) && !(await ask({ title: 'الانضمام للمحل؟', msg: `راح تنمسح بيانات هذا الموبايل (${fmt(db.products.length)} مادة) وتنزل بيانات المحل «${meta.name || ''}».\nإذا تريدها، احفظ نسخة احتياطية أول.`, ok: 'انضمام', danger: true }))) return false;
   syncStreamsClose();
   Object.assign(Sync, { url: '', code: '' });            // نوقف الرفع لحد ما نفرّغ الجهاز
-  db.products = []; db.shortages = [];
+  db.products = []; db.shortages = []; db.debts = [];
   if (meta.name) db.settings.shopName = String(meta.name);
   dbVer++; structVer++; await flushNow(true);
-  Object.assign(Sync, { url, code, lastU: 0, syncedS: {}, syncedName: db.settings.shopName, remoteS: {}, retry: 0 });
+  Object.assign(Sync, { url, code, lastU: 0, syncedS: {}, syncedD: {}, remoteD: {}, syncedName: db.settings.shopName, remoteS: {}, retry: 0 });
   Sync.pendingFull = new Map(); Sync.pendingDel = new Set(); Sync.pendingQty = new Map();
   syncPersist(); syncConnect(); renderCurrent();
   toast('تم الانضمام ✓ — جاري تنزيل بيانات المحل…', { ms: 4000 });
@@ -2421,7 +2541,7 @@ async function syncLeave() {
   if (!(await ask({ title: 'فصل هذا الجهاز؟', msg: 'المواد تبقى على هذا الموبايل، بس التعديلات ما راح توصل للأجهزة الثانية ولا توصله تعديلاتهم.', ok: 'فصل', danger: true }))) return;
   try { fetch(`${Sync.url}/smpro/${Sync.code}/devices/${DEVICE_ID}.json`, { method: 'DELETE' }).catch(() => { }); } catch (e) { }
   syncStreamsClose(); clearTimeout(Sync.timer); clearInterval(Sync.devT);
-  Object.assign(Sync, { code: '', lastU: 0, syncedS: {}, syncedName: null, remoteS: {}, devices: {} });
+  Object.assign(Sync, { code: '', lastU: 0, syncedS: {}, syncedD: {}, remoteD: {}, syncedName: null, remoteS: {}, devices: {} });
   Sync.pendingFull = new Map(); Sync.pendingDel = new Set(); Sync.pendingQty = new Map();
   syncPersist(); syncSetState(); renderSettings(); toast('انفصل الجهاز عن المحل المشترك');
 }
@@ -2560,6 +2680,83 @@ function renderNotePrefs() {
   $$('.nt-sub').forEach(el => el.classList.toggle('off', !p.on));
 }
 
+/* ================= الديون ================= */
+const dateText = iso => { try { return new Date(iso + 'T12:00:00').toLocaleDateString('ar-IQ-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return iso; } };
+let debtCur = null, debtKind = 'debt';
+function debtPeople() {
+  const m = new Map();
+  for (const e of db.debts) {
+    const k = norm(e.name); let p = m.get(k);
+    if (!p) { p = { key: k, name: e.name, debt: 0, paid: 0, list: [], last: '' }; m.set(k, p); }
+    p.list.push(e);
+    if (e.kind === 'pay') p.paid += e.amt; else p.debt += e.amt;
+    if (e.date > p.last) p.last = e.date;
+  }
+  m.forEach(p => { p.debt = round2(p.debt); p.paid = round2(p.paid); p.left = round2(p.debt - p.paid); p.list.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt); p.name = p.list[0].name; });
+  return Array.from(m.values());
+}
+const debtPerson = key => debtPeople().find(p => p.key === key) || null;
+function debtCard() {
+  const ppl = debtPeople(), open = ppl.filter(p => p.left > 0), total = open.reduce((a, p) => a + p.left, 0);
+  const sub = open.length ? `${fmt(open.length)} ${open.length === 1 ? 'شخص عليه' : 'أشخاص عليهم'} دين` : (ppl.length ? 'كل الديون مسدّدة ✓' : 'سجّل ديون الزبائن وتسديدهم');
+  return `<button class="debt-card" data-act="debts"><span class="dc-ic">${ico('users')}</span><span class="dc-t"><b>الديون</b><small>${sub}</small></span>${open.length ? `<b class="dc-sum">${money(total)}</b>` : ''}</button>`;
+}
+function renderDebtList() {
+  const all = debtPeople(), q = norm($('#debt-q').value);
+  const total = all.reduce((a, p) => a + Math.max(p.left, 0), 0);
+  $('#debt-total').innerHTML = total > 0 ? `<div class="debt-tot"><span>مجموع الديون الباقية</span><b>${money(total)}</b></div>` : '';
+  const ppl = all.filter(p => !q || p.key.includes(q));
+  const open = ppl.filter(p => p.left > 0).sort((a, b) => b.left - a.left || collator.compare(a.name, b.name));
+  const done = ppl.filter(p => p.left <= 0).sort((a, b) => b.last.localeCompare(a.last));
+  const row = p => `<button class="debt-row ${p.left > 0 ? '' : 'done'}" data-act="debt-open" data-key="${esc(p.key)}"><span class="t"><b>${esc(p.name)}</b><small>آخر حركة: ${dateText(p.last)}</small></span><span class="amt">${p.left > 0 ? money(p.left) : p.left < 0 ? 'زيادة ' + money(-p.left) : 'مسدَّد ✓'}</span></button>`;
+  let h = open.map(row).join('');
+  if (done.length) h += `<div class="sec-h"><h3>المسدَّدة</h3></div>` + done.map(row).join('');
+  if (!h) h = `<p class="muted" style="padding:18px 4px;text-align:center">${all.length ? 'ما لقيت شخص بهذا الاسم' : 'ما مسجّل أي دين لحد الآن. اضغط «دين جديد» حتى تسجّل أول واحد.'}</p>`;
+  $('#debt-list').innerHTML = h;
+}
+function renderDebtPerson() {
+  const p = debtCur && debtPerson(debtCur);
+  if (!p) return false;
+  $('#dp-title').textContent = p.name;
+  $('#dp-body').innerHTML = `<div class="dp-sum"><small>${p.left > 0 ? 'المتبقي عليه' : p.left < 0 ? 'زيادة مدفوعة' : 'مسدَّد بالكامل ✓'}</small><b class="${p.left > 0 ? 'neg' : 'okc'}">${money(Math.abs(p.left))}</b><small>أخذ ${money(p.debt)} · سدّد ${money(p.paid)}</small></div>
+    <div class="sheet-actions" style="margin-top:0"><button class="btn pri" data-act="debt-pay">تسديد</button><button class="btn soft" data-act="debt-add">دين جديد</button></div>
+    ${p.left > 0 ? `<button class="btn sm soft" data-act="debt-payall" style="width:100%;margin-top:10px">سدّد الباقي كله (${money(p.left)})</button>` : ''}
+    <div class="sec-h"><h3>السجل</h3></div>
+    ${p.list.map(e => `<div class="dp-row ${e.kind}"><span class="t"><b>${e.kind === 'pay' ? 'تسديد' : 'دين'}</b><small>${dateText(e.date)}${e.note ? ' · ' + esc(e.note) : ''}</small></span><span class="a">${e.kind === 'pay' ? '−' : '+'} ${money(e.amt)}</span><button class="icon-plain" data-act="debt-del" data-id="${esc(e.id)}" aria-label="حذف">${ico('trash')}</button></div>`).join('')}
+    <div class="sheet-actions"><button class="btn sm" data-act="debt-rename">تعديل الاسم</button><button class="btn sm danger-solid" data-act="debt-del-person">حذف الشخص</button></div>`;
+  return true;
+}
+function debtRender() {
+  if (stack.includes('sheet-debts')) renderDebtList();
+  if (stack.includes('sheet-debtp') && !renderDebtPerson()) closeSheet('sheet-debtp');
+}
+function setDebtKind(k) {
+  debtKind = k;
+  $('#df-k-debt').className = k === 'debt' ? 'on debt' : ''; $('#df-k-pay').className = k === 'pay' ? 'on pay' : '';
+  $('#df-title').textContent = k === 'pay' ? 'تسجيل تسديد' : 'تسجيل دين';
+}
+function openDebtForm(kind, name, amt) {
+  setDebtKind(kind);
+  $('#df-names').innerHTML = debtPeople().map(p => `<option value="${esc(p.name)}">`).join('');
+  $('#df-name').value = name || ''; $('#df-amt').value = amt || ''; $('#df-date').value = todayISO(); $('#df-note').value = '';
+  openSheet('sheet-debtf');
+  setTimeout(() => $(name ? '#df-amt' : '#df-name').focus(), 250);
+}
+function saveDebt() {
+  const name = $('#df-name').value.trim().replace(/\s+/g, ' '), amt = toNum($('#df-amt').value);
+  if (!name) { toast('اكتب اسم الشخص', { type: 'err' }); $('#df-name').focus(); return; }
+  if (!(amt > 0)) { toast('اكتب المبلغ', { type: 'err' }); $('#df-amt').focus(); return; }
+  const ex = debtPeople().find(p => p.key === norm(name));
+  if (debtKind === 'pay' && !ex) { toast('ما لقيت دين مسجّل بهذا الاسم', { type: 'err' }); return; }
+  const e = normDebt({ name: ex ? ex.name : name, kind: debtKind, amt, date: $('#df-date').value || todayISO(), note: $('#df-note').value.trim() });
+  db.debts.push(e); save();
+  closeSheet('sheet-debtf');
+  if (stack.includes('sheet-debtp')) debtCur = norm(e.name);
+  renderCurrent();
+  const left = (debtPerson(norm(e.name)) || {}).left || 0;
+  toast(debtKind === 'pay' ? (left > 0 ? `انسجّل التسديد ✓ — باقي عليه ${money(left)}` : 'انسجّل التسديد ✓ — صار مسدَّد') : `انسجّل الدين ✓ — صار عليه ${money(left)}`, { ms: 3500 });
+}
+
 /* ================= Actions ================= */
 const A = {
   go: el => go(el.dataset.view),
@@ -2588,6 +2785,31 @@ const A = {
   'sync-join-open': () => { $('#join-code').value = ''; openSheet('sheet-join'); setTimeout(() => $('#join-code').focus(), 200); },
   'sync-join-go': async () => { const ok = await syncJoin($('#join-code').value); if (ok) closeSheet('sheet-join'); },
   'sync-leave': () => syncLeave(),
+  debts: () => { $('#debt-q').value = ''; renderDebtList(); openSheet('sheet-debts'); },
+  'debt-new': () => openDebtForm('debt', ''),
+  'debt-open': el => { debtCur = el.dataset.key; if (renderDebtPerson()) openSheet('sheet-debtp'); },
+  'debt-add': () => { const p = debtPerson(debtCur); if (p) openDebtForm('debt', p.name); },
+  'debt-pay': () => { const p = debtPerson(debtCur); if (p) openDebtForm('pay', p.name, p.left > 0 ? p.left : ''); },
+  'debt-payall': () => { const p = debtPerson(debtCur); if (!p || p.left <= 0) return; db.debts.push(normDebt({ name: p.name, kind: 'pay', amt: p.left, date: todayISO(), note: 'تسديد الباقي' })); save(); renderCurrent(); toast('صار مسدَّد بالكامل ✓'); },
+  'df-kind': el => setDebtKind(el.dataset.k),
+  'debt-del': el => {
+    const i = db.debts.findIndex(x => x.id === el.dataset.id); if (i < 0) return;
+    const e = db.debts.splice(i, 1)[0]; save(); renderCurrent();
+    toast('انحذفت الحركة', { action: { label: 'تراجع', fn: () => { db.debts.push(e); save(); renderCurrent(); } } });
+  },
+  'debt-del-person': async () => {
+    const p = debtPerson(debtCur); if (!p) return;
+    if (!(await ask({ title: 'حذف الشخص؟', msg: `راح تنمسح كل حركات «${p.name}» (${p.list.length}) من كل الأجهزة.`, ok: 'حذف', danger: true }))) return;
+    const gone = db.debts.filter(e => norm(e.name) === p.key);
+    db.debts = db.debts.filter(e => norm(e.name) !== p.key); save(); closeSheet('sheet-debtp'); renderCurrent();
+    toast('انحذف الشخص', { action: { label: 'تراجع', fn: () => { db.debts.push(...gone); save(); renderCurrent(); } } });
+  },
+  'debt-rename': () => { const p = debtPerson(debtCur); if (!p) return; $('#dn2-name').value = p.name; openSheet('sheet-debtn'); setTimeout(() => $('#dn2-name').select(), 200); },
+  'debt-rename-save': () => {
+    const name = $('#dn2-name').value.trim().replace(/\s+/g, ' '); if (!name) return;
+    db.debts.forEach(e => { if (norm(e.name) === debtCur) e.name = name; });
+    debtCur = norm(name); save(); closeSheet('sheet-debtn'); renderCurrent(); toast('تم ✓');
+  },
   notes: () => openNotes(),
   'notes-clear': () => { Notes.list = []; Notes.unread = 0; saveNotes(); renderBell(); renderNotes(); },
   'note-open': el => { const e = Notes.list[+el.dataset.i]; const p = e && e.pid && byId(e.pid); if (p) showLookup(p); },
@@ -2687,6 +2909,9 @@ $('#nt-system').addEventListener('change', async e => {
   if (perm !== 'granted') { e.target.checked = false; setNotePref('system', false); toast('الإشعارات مرفوضة — فعّلها من إعدادات الموبايل للتطبيق أو للمتصفح', { type: 'err', ms: 5000 }); return; }
   setNotePref('system', true); toast('تمام ✓ — راح توصلك الإشعارات');
 });
+$('#df').addEventListener('submit', e => { e.preventDefault(); saveDebt(); });
+$('#debt-q').addEventListener('input', renderDebtList);
+$('#dn2-name').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); A['debt-rename-save'](); } });
 $('#dev-name').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); A['dev-name-save'](); } });
 $('#join-code').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); A['sync-join-go'](); } });
 $('#rs-qty').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); resolveAdd(); } });
